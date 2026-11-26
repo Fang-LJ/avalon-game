@@ -1,3 +1,3 @@
 Component({
-  properties: { type: String, markType: String, text: String, tone: String },
+  properties: { rail: Boolean, type: String, markType: String, text: String, tone: String },
 });

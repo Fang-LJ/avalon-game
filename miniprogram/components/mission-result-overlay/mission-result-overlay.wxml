@@ -1,22 +1,15 @@
-<view wx:if="{{visible}}" class="result-overlay" catchtap="ignoreTouch" catchtouchmove="ignoreTouch">
-  <view class="result-panel">
-    <view class="result-heading">
-      <view class="result-mission">第 {{missionNo}} 个任务</view>
-      <view wx:if="{{stage !== 'RESULT'}}" class="result-step">{{stage === 'COLLECT' ? '任务牌已收齐' : stage === 'SHUFFLE' ? '正在混洗任务牌' : stage === 'SPREAD' ? '准备揭晓任务牌' : '正在揭晓任务牌'}}</view>
-    </view>
-    <view class="result-table result-count-{{cardCount}} stage-{{stage}}">
-      <view wx:for="{{cards}}" wx:key="index" class="result-card card-{{index}}" style="--card-index: {{index}};">
-        <play-card size="result" resultCount="{{cardCount}}" interactive="{{false}}"
-          front="{{stage === 'REVEAL' || stage === 'RESULT' ? (item.type === 'SUCCESS' ? successCard : failCard) : ''}}"
-          back="{{cardBack}}" flipped="{{item.flipped}}" />
-      </view>
-    </view>
-    <view class="result-footer">
-      <block wx:if="{{stage === 'RESULT'}}">
-        <view class="result-title {{status === 'SUCCESS' ? 'result-good' : 'result-evil'}}">第 {{missionNo}} 个任务{{status === 'SUCCESS' ? '成功' : '失败'}}</view>
-        <button class="result-confirm" bindtap="confirm">确认结果</button>
-      </block>
-      <view wx:else class="result-wait">请稍候，任务牌即将揭晓</view>
+<round-result-dialog wx:if="{{visible}}" title="任务结果"
+  status="{{stage === 'RESULT' ? (status === 'SUCCESS' ? '任务成功' : '任务失败') : '正在揭晓任务牌'}}"
+  tone="{{stage === 'RESULT' ? (status === 'SUCCESS' ? 'good' : 'evil') : ''}}"
+  ready="{{stage === 'RESULT'}}" bind:close="dismiss" bind:confirm="confirm">
+  <view class="result-table deck-{{stage}}">
+    <view wx:for="{{cards}}" wx:key="index" class="result-card {{item.flipped ? item.type : ''}}"
+      style="--offset: {{item.index - (cardCount - 1) / 2}}" aria-label="{{!item.flipped ? '未揭晓任务牌' : item.type === 'SUCCESS' ? '成功任务牌' : '失败任务牌'}}">
+      <image wx:if="{{item.flipped}}" class="result-card-icon" src="/assets/room-v2/card-{{item.type === 'SUCCESS' ? 'check' : 'cross'}}.svg" />
     </view>
   </view>
-</view>
+  <view class="mission-result-counts">
+    <view class="result-count-text">{{stage === 'RESULT' ? successCount + ' 张成功 · ' + failCount + ' 张失败' : ''}}</view>
+    <view class="result-anonymous">匿名任务牌 · 不对应玩家</view>
+  </view>
+</round-result-dialog>

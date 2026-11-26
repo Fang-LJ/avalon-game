@@ -1,0 +1,22 @@
+.room-page.round-page, .demo-page.round-page { min-height: 0; padding: 0; background: #101b1c; }
+.round-action-row { display: flex; gap: 9px; }
+.round-action { flex: 1; min-width: 0; width: auto; box-sizing: border-box; height: 46px; display: flex; align-items: center; justify-content: center; margin: 0; padding: 0 6px; border: 1px solid #344646; border-radius: 12px; background: #111c1d; color: #e8efec; font-size: 15px; line-height: 1.15; font-weight: 500; }
+.round-action::after, .round-sheet-button::after { border: 0; }
+.round-action.nominate { height: 48px; color: #d7b978; border-color: #d7b978; background: #3e3829; }
+.round-action.positive { border-color: #78c4aa; }
+.round-action.negative { border-color: #d7898c; }
+.round-action[disabled] { opacity: .46; }
+.round-retry { margin-top: 5px; color: #d7898c; font-size: 12px; text-align: center; }
+.round-notice { color: #d7898c; background: #192728; font-size: 12px; text-align: center; }
+.vote-summary { display: flex; justify-content: center; align-items: stretch; margin: 19px 0 9px; }
+.vote-total { flex: 1; min-width: 0; line-height: 18px; font-size: 13px; }
+.vote-total.positive { color: #78c4aa; border-right: 1px solid #344646; }
+.vote-total.negative { color: #d7898c; }
+.vote-number { font-size: 32px; font-weight: 500; line-height: 36px; }
+.vote-seat-list { margin-top: 6px; padding: 0 6px; color: #e8efec; white-space: normal; }
+.vote-privacy { color: #95a6a5; font-size: 11px; line-height: 16px; }
+.round-sheet-mask { position: fixed; inset: 0; z-index: 120; display: flex; justify-content: center; align-items: flex-end; background: rgba(5,10,11,.68); }
+.round-history-sheet { background: #192728; border: 1px solid #344646; border-radius: 14px 14px 0 0; color: #e8efec; width: 100%; padding: 14px 18px calc(12px + env(safe-area-inset-bottom)); }
+.round-history-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 16px; }
+.round-history-scroll { max-height: 65vh; }
+.round-sheet-button { margin: 0; padding: 0 12px; color: #e8efec; background: #223031; border: 1px solid #344646; border-radius: 8px; font-size: 13px; line-height: 31px; }

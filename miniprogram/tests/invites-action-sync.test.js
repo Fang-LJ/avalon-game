@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { rules } = require('../utils/presentation');
 const root = path.join(__dirname,'..');
 const read = file => fs.readFileSync(path.join(root,file),'utf8');
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -121,10 +122,10 @@ test('candidate uses opaque purple with shared white text, distinct from crown a
 const players=Array.from({length:7},(_,i)=>({playerId:i+1,seatNo:i+1,nickname:`玩家${i+1}`,me:i===0}));
 const room={roomId:7,currentGameId:9,status:'PLAYING',roomCode:'398398',myPlayerId:1,maxPlayers:7,players};
 const role={roleCode:'PERCIVAL',visiblePlayers:[{playerId:2,knowledgeType:'MERLIN_OR_MORGANA'},{playerId:5,knowledgeType:'MERLIN_OR_MORGANA'}]};
-const state={gameId:9,roomId:7,phase:'TEAM_VOTING',missionNo:1,proposalNo:1,leaderPlayerId:2,selectedPlayerIds:[1,2],hasVoted:false,votedPlayerIds:[2],hasSubmittedMission:false,missionSubmittedPlayerIds:[],onMission:true};
+const state={gameId:9,roomId:7,phase:'TEAM_VOTING',missionNo:1,proposalNo:1,leaderPlayerId:2,requiredTeamSize:2,selectedPlayerIds:[1,2],hasVoted:false,votedPlayerIds:[2],hasSubmittedMission:false,missionSubmittedPlayerIds:[],onMission:true};
 function roomPage(api={}) {
   const p=pageAt('pages/room/room.js',{'../../services/avalon':api,'../../utils/socket':{}},{getStorageSync:()=>0,showToast(){},reLaunch(){}});
-  p.active=true;p.setData({roomId:7,room:structuredClone(room),game:structuredClone(state),role:structuredClone(role),draftKey:'9-1-1-TEAM_VOTING',selectedIds:[1,2]});
+  p.active=true;p.setData({roomId:7,room:structuredClone(room),game:structuredClone(state),role:structuredClone(role),rule:rules(room.maxPlayers),draftKey:'9-1-1-TEAM_VOTING',selectedIds:[1,2]});
   p.decoratePlayers();return p;
 }
 test('vote consumes confirmed response immediately; old refresh and socket bursts cannot remove own tick',async()=>{
@@ -145,7 +146,8 @@ test('vote consumes confirmed response immediately; old refresh and socket burst
   assert.equal(p.data.busy,false);assert.equal(p.data.displayPlayers[0].actionDone,true);
   assert.equal(changes.slice(changes.indexOf(true)).includes(false),false,'own tick never flickers off');
   assert.equal(p.data.displayPlayers.filter(v=>v.actionDone).length,4);assert.equal(reads,2,'socket burst coalesced');
-  assert.match(read('pages/room/room.wxml'),/已投票，等待其他玩家/);
+  assert.equal(p.data.roundScene.summary, '已投票 4 / 7');
+  assert.match(read('styles/round-room.wxml'), /TEAM_VOTING' && !game.hasVoted/);
 });
 test('failed vote produces no optimistic tick and busy unlocks for retry',async()=>{
   const post=deferred(),p=roomPage({vote:()=>post.promise});let refreshes=0;p.refresh=async()=>refreshes++;
@@ -153,26 +155,45 @@ test('failed vote produces no optimistic tick and busy unlocks for retry',async(
   assert.equal(p.data.displayPlayers[0].actionDone,false);assert.equal(p.data.game.hasVoted,false);assert.equal(p.data.busy,false);assert.equal(refreshes,0);
 });
 test('last vote transitions phase and task controls correctly then refreshes all auxiliary data',async()=>{
-  const mission={...state,phase:'MISSION_EXECUTING',hasVoted:true,votedPlayerIds:[]};let reads=0;
+  const result={missionNo:1,proposalNo:1,approved:true,approveCount:4,rejectCount:3};
+  const mission={...state,phase:'MISSION_EXECUTING',hasVoted:true,votedPlayerIds:[],latestVoteResult:result};let reads=0;
   const p=roomPage({vote:async()=>mission,room:async()=>room,game:async()=>{reads++;return mission;},timeline:async()=>({missions:[],proposals:[]}),myRole:async()=>role});
   await p.approve();assert.equal(p.data.game.phase,'MISSION_EXECUTING');assert.equal(p.data.phaseTitle,'秘密任务');
-  assert.equal(p.data.displayPlayers[0].actionDone,false);assert.equal(p.data.missionOverlayOpen,true);assert.equal(reads,1);
+  assert.equal(p.data.displayPlayers[0].actionDone,false);assert.equal(p.data.sceneResult,'vote');assert.equal(reads,1);
+  p.closeVoteResult();assert.equal(p.data.sceneResult,'');assert.match(p.data.roundScene.summary,/任务进行中/);
+  assert.equal(reads,1,'dismissal requires no backend action');
 });
-test('mission applies confirmed own tick and closes chooser immediately while fresh GET is pending',async()=>{
+test('dark vote omits seat choices from the live DTO and history while retaining totals', async () => {
+  const votes=[{seatNo:1,choice:'APPROVE'},{seatNo:2,choice:'REJECT'}];
+  const darkRoom={...room,voteMode:'DARK'};
+  const proposal={proposalId:1,missionNo:1,proposalNo:1,leaderPlayerId:2,teamPlayerIds:[1,2],status:'APPROVED',votes};
+  const next={...state,phase:'MISSION_EXECUTING',votes,latestVoteResult:{...proposal,approved:true}};
+  const p=roomPage({room:async()=>darkRoom,game:async()=>next,myRole:async()=>role,
+    timeline:async()=>({missions:[],proposals:[proposal]})});
+  await p.fetchState();
+  assert.equal(p.data.sceneResult,'vote');
+  assert.equal(p.data.voteResult.approveCount,1);assert.equal(p.data.voteResult.rejectCount,1);
+  assert.equal('approveText' in p.data.voteResult,false);
+  assert.deepEqual(plain(p.data.game.votes),[]);
+  assert.deepEqual(plain(p.data.timeline.proposals[0].votes),[]);
+  assert.equal(p.data.entries[0].approveText,'');assert.equal(p.data.entries[0].rejectCount,1);
+});
+
+test('mission applies confirmed own tick while fresh GET is pending',async()=>{
   const post=deferred(),fresh=deferred();const submitted={...state,phase:'MISSION_EXECUTING',hasSubmittedMission:true,missionSubmittedPlayerIds:[1],votedPlayerIds:[]};
   const p=roomPage({mission:()=>post.promise,room:async()=>room,game:()=>fresh.promise,timeline:async()=>({missions:[],proposals:[]}),myRole:async()=>role});
-  p.setData({game:{...submitted,hasSubmittedMission:false,missionSubmittedPlayerIds:[]},draftKey:'9-1-1-MISSION_EXECUTING',missionOverlayOpen:true,missionChoice:'SUCCESS'});p.decoratePlayers();
-  const operation=p.submitMission();await flush();assert.equal(p.data.displayPlayers[0].actionDone,false);
-  post.resolve(submitted);await flush();assert.equal(p.data.displayPlayers[0].actionDone,true);assert.equal(p.data.missionOverlayOpen,false);
+  p.setData({game:{...submitted,hasSubmittedMission:false,missionSubmittedPlayerIds:[]},draftKey:'9-1-1-MISSION_EXECUTING'});p.decoratePlayers();
+  const operation=p.missionSuccess();await flush();assert.equal(p.data.displayPlayers[0].actionDone,false);
+  post.resolve(submitted);await flush();assert.equal(p.data.displayPlayers[0].actionDone,true);assert.equal(p.data.sceneResult,'');
   assert.equal(p.data.game.hasSubmittedMission,true);assert.equal(p.data.busy,true);
   fresh.resolve(submitted);await operation;assert.equal(p.data.busy,false);
 });
 test('last mission response advances and reuses the authoritative result reveal, not stale task ticks',async()=>{
   const result={...state,phase:'TEAM_BUILDING',missionNo:2,proposalNo:1,hasSubmittedMission:false,selectedPlayerIds:[],votedPlayerIds:[],missionSubmittedPlayerIds:[],latestMissionResult:{missionNo:1,successCount:2,failCount:0,status:'SUCCESS'}};
   const p=roomPage({mission:async()=>result,room:async()=>room,game:async()=>result,timeline:async()=>({missions:[result.latestMissionResult],proposals:[]}),myRole:async()=>role});
-  p.setData({game:{...state,phase:'MISSION_EXECUTING'},draftKey:'9-1-1-MISSION_EXECUTING',missionChoice:'SUCCESS',missionOverlayOpen:true});
-  await p.submitMission();assert.equal(p.data.game.missionNo,2);assert.equal(p.data.missionResultOpen,true);
-  assert.equal(p.data.missionResult.missionNo,1);assert.equal(p.data.missionOverlayOpen,false);assert.ok(p.data.displayPlayers.every(v=>!v.actionDone));
+  p.setData({game:{...state,phase:'MISSION_EXECUTING'},draftKey:'9-1-1-MISSION_EXECUTING'});
+  await p.missionSuccess();assert.equal(p.data.game.missionNo,2);assert.equal(p.data.missionResultOpen,true);
+  assert.equal(p.data.missionResult.missionNo,1);assert.equal(p.data.sceneResult,'mission');assert.ok(p.data.displayPlayers.every(v=>!v.actionDone));
 });
 test('stale pre-mutation GET errors cannot kick out a player after confirmed vote; fresh request still runs',async()=>{
   const old=deferred(),post=deferred();let calls=0,kicked=0;

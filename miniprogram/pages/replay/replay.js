@@ -1,9 +1,11 @@
 const api = require('../../services/avalon');
 const auth = require('../../services/auth');
 const ui = require('../../utils/presentation');
+const round = require('../../utils/round-room');
 Page({
   data: { gameId: null, replay: null, entries: [], error: '', loading: true },
   onLoad(options) {
+    this.darkVote = options.voteMode === 'DARK';
     this.setData({ gameId: Number(options.gameId) });
   },
   onShow() {
@@ -12,7 +14,8 @@ Page({
   async load() {
     this.setData({ loading: true, error: '' });
     try {
-      const replay = await api.replay(this.data.gameId);
+      const snapshot = await api.replay(this.data.gameId);
+      const replay = round.publicTimeline(snapshot, round.isDarkVote(null, snapshot, this.darkVote));
       const target = replay.players.find(
         (p) => p.playerId === replay.assassinationTargetPlayerId,
       );

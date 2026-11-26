@@ -14,10 +14,12 @@
         <text>{{cell.seatNo}}</text>
       </view>
     </view>
-    <view wx:if="{{compact}}" class="night-mission compact-mission-summary">
-      <view class="compact-result-text">{{item.resultText}}</view>
-      <view wx:if="{{item.missionCards.length}}" class="compact-mission-cards" aria-label="公开任务结果牌">
-        <image wx:for="{{item.missionCards}}" wx:for-item="card" wx:key="index" src="{{card.src}}" mode="aspectFit" class="compact-mission-card" />
+    <view wx:if="{{compact}}" class="night-mission compact-mission-summary summary-{{item.resultTone}} {{item.resultTone === 'success' || item.resultTone === 'failed' ? '' : 'summary-text-only'}}">
+      <view class="compact-result-text">{{item.resultTone === 'success' ? '任务成功' : item.resultTone === 'failed' ? '任务失败' : item.resultText}}</view>
+      <view wx:if="{{(item.resultTone === 'success' || item.resultTone === 'failed') && item.missionCards.length}}" class="compact-mission-cards" aria-label="公开任务结果牌">
+        <view wx:for="{{item.missionCards}}" wx:for-item="card" wx:key="index" class="compact-mission-card mission-status-{{card.type}}" aria-label="{{card.type === 'SUCCESS' ? '成功任务牌' : '失败任务牌'}}">
+          <view class="mission-status-mark mark-{{card.type}}" aria-hidden="{{true}}" />
+        </view>
       </view>
     </view>
     <view wx:else class="night-mission">
@@ -43,11 +45,11 @@
       <text class="proposal-label">队长</text>
       <text class="proposal-value proposal-leader">{{item.leaderText}}</text>
       <text class="proposal-label">同意</text>
-      <text class="proposal-value good">{{item.approveText || '无'}}</text>
+      <text class="proposal-value good">{{item.dark ? item.approveCount : item.approveText || '无'}}</text>
       <text class="proposal-label">队伍</text>
       <text class="proposal-value">{{item.teamSeatText}}</text>
       <text class="proposal-label">反对</text>
-      <text class="proposal-value evil">{{item.rejectText || '无'}}</text>
+      <text class="proposal-value evil">{{item.dark ? item.rejectCount : item.rejectText || '无'}}</text>
     </view>
     <view class="proposal-mission">
       <text wx:if="{{item.missionCards.length}}" class="mission-result-label {{item.mission.status === 'SUCCESS' ? 'good' : 'evil'}}">任务{{item.mission.status === 'SUCCESS' ? '成功' : '失败'}}</text>
@@ -70,8 +72,8 @@
       <view class="muted small">队伍：{{item.teamSeatText}}</view>
     </block>
     <view wx:else class="muted small">队长：{{item.leaderNickname}} · 队伍：{{item.teamText}}</view>
-    <view class="good small" wx:if="{{item.resolved}}">同意：{{item.approveText || '无'}}</view>
-    <view class="evil small" wx:if="{{item.resolved}}">反对：{{item.rejectText || '无'}}</view>
+    <view class="good small" wx:if="{{item.resolved}}">同意：{{item.dark ? item.approveCount : item.approveText || '无'}}</view>
+    <view class="evil small" wx:if="{{item.resolved}}">反对：{{item.dark ? item.rejectCount : item.rejectText || '无'}}</view>
     <view class="gold small">{{item.statusText}}</view>
     <view wx:if="{{item.mission}}" class="{{item.mission.status === 'SUCCESS' ? 'good' : 'evil'}} small">
       任务{{item.mission.status === 'SUCCESS' ? '成功' : '失败'}} · SUCCESS × {{item.mission.successCount}} / FAIL × {{item.mission.failCount}}
@@ -125,7 +127,7 @@
   <view
     wx:for="{{entries}}"
     wx:key="proposalId"
-    wx:if="{{replay || expanded || index === entries.length - 1}}"
+    wx:if="{{replay || showAll || expanded || index === entries.length - 1}}"
     class="record-wrap"
   >
     <template is="proposal-record" data="{{item, compact: false, replay}}" />
@@ -134,7 +136,7 @@
     组队与任务记录将在这里显示
   </view>
   <view
-    wx:if="{{!replay && entries.length > 1}}"
+    wx:if="{{!replay && !showAll && entries.length > 1}}"
     class="link center small"
     bindtap="toggle"
   >

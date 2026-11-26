@@ -1,4 +1,6 @@
 {
   "component": true,
-  "usingComponents": { "play-card": "/components/play-card/play-card" }
+  "usingComponents": {
+    "round-result-dialog": "/components/round-result-dialog/round-result-dialog"
+  }
 }

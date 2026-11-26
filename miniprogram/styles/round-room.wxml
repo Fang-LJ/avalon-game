@@ -1,0 +1,51 @@
+<template name="round-actions">
+  <block wx:if="{{!result}}">
+    <view class="round-action-row">
+      <button wx:if="{{game.phase === 'TEAM_BUILDING' && isLeader}}" class="round-action nominate"
+        disabled="{{busy || teamSyncError || count !== game.requiredTeamSize}}" bindtap="onRoundTeam">
+        {{teamNominated ? '确认发车' : '确认提名'}} · {{count}}/{{game.requiredTeamSize}}
+      </button>
+      <block wx:elif="{{game.phase === 'TEAM_VOTING' && !game.hasVoted}}">
+        <button class="round-action positive" disabled="{{busy}}" bindtap="approve">同意</button>
+        <button class="round-action negative" disabled="{{busy}}" bindtap="reject">反对</button>
+      </block>
+      <block wx:elif="{{game.phase === 'MISSION_EXECUTING' && game.onMission && !game.hasSubmittedMission}}">
+        <button class="round-action positive" disabled="{{busy}}" bindtap="missionSuccess">成功</button>
+        <button wx:if="{{game.evil}}" class="round-action negative" disabled="{{busy}}" bindtap="missionFail">失败</button>
+      </block>
+      <button wx:elif="{{game.phase === 'ASSASSINATION' && game.assassin}}" class="round-action negative"
+        disabled="{{busy || !target}}" bindtap="assassinate">确认刺杀{{targetName ? ' · ' + targetName : ''}}</button>
+      <button wx:elif="{{game.phase === 'LADY_OF_LAKE' && game.ladyHolder}}" class="round-action nominate"
+        disabled="{{busy || !target}}" bindtap="inspectLady">确认检查并传递</button>
+    </view>
+    <view wx:if="{{game.phase === 'TEAM_BUILDING' && teamSyncError}}" class="round-retry" bindtap="retryTeamDraft">{{teamSyncError}}</view>
+  </block>
+</template>
+
+<template name="round-vote-result">
+  <round-result-dialog title="投票结果" status="{{vote.approved ? '提名通过' : '提名未通过'}}"
+    tone="{{vote.approved ? 'good' : 'evil'}}" ready="{{true}}" bind:close="closeVoteResult" bind:confirm="closeVoteResult">
+    <view class="vote-summary">
+      <view class="vote-total positive">
+        <view class="vote-number">{{vote.approveCount}}</view><view>同意</view>
+        <view wx:if="{{!vote.dark && vote.approveText}}" class="vote-seat-list">{{vote.approveText}}</view>
+      </view>
+      <view class="vote-total negative">
+        <view class="vote-number">{{vote.rejectCount}}</view><view>反对</view>
+        <view wx:if="{{!vote.dark && vote.rejectText}}" class="vote-seat-list">{{vote.rejectText}}</view>
+      </view>
+    </view>
+    <view wx:if="{{vote.dark}}" class="vote-privacy">暗票 · 仅公布总票数</view>
+  </round-result-dialog>
+</template>
+
+<template name="round-history">
+  <view class="round-sheet-mask" catchtap="closeHistory">
+    <view class="round-history-sheet" catchtap="ignoreTap" aria-role="dialog" aria-label="本局提案记录">
+      <view class="round-history-head"><text>本局提案记录</text><button class="round-sheet-button" bindtap="closeHistory">关闭</button></view>
+      <scroll-view class="round-history-scroll" scroll-y="{{true}}" enhanced="{{true}}">
+        <game-log entries="{{entries}}" show-all="{{true}}" />
+      </scroll-view>
+    </view>
+  </view>
+</template>

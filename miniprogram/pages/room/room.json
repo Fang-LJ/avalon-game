@@ -6,8 +6,9 @@
     "knowledge-mark": "/components/knowledge-mark/knowledge-mark",
     "mission-detail-overlay": "/components/mission-detail-overlay/mission-detail-overlay",
     "mission-result-overlay": "/components/mission-result-overlay/mission-result-overlay",
-    "mission-card-overlay": "/components/mission-card-overlay/mission-card-overlay",
     "play-card": "/components/play-card/play-card",
-    "card-deal-stage": "/components/card-deal-stage/card-deal-stage"
+    "card-deal-stage": "/components/card-deal-stage/card-deal-stage",
+    "round-room": "/components/round-room/round-room",
+    "round-result-dialog": "/components/round-result-dialog/round-result-dialog"
   }
 }

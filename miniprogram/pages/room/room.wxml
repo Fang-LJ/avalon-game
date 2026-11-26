@@ -1,25 +1,20 @@
+<import src="../../styles/round-room.wxml" />
 <view
-  class="page room-page {{board ? 'night-room' : ''}} {{!game || game.phase === 'ROLE_CONFIRM' ? 'preparation-page' : ''}} {{game && game.phase !== 'ROLE_CONFIRM' && game.phase !== 'FINISHED' ? 'has-phase-actions' : ''}}"
+  class="page room-page {{board ? 'round-page' : ''}} {{!game || game.phase === 'ROLE_CONFIRM' ? 'preparation-page' : ''}}"
   wx:if="{{room}}"
 >
-  <view wx:if="{{board}}" class="night-scenery" aria-hidden="{{true}}"><image src="/assets/night-table/castle.jpg" mode="aspectFill" /><view class="night-shade" /></view>
   <page-head
-    compact="{{board}}"
+    wx:if="{{!board}}"
     contained="{{!game || game.phase === 'ROLE_CONFIRM'}}"
     title="{{game && (game.phase === 'TEAM_BUILDING' || game.phase === 'TEAM_VOTING' || game.phase === 'MISSION_EXECUTING') ? '第 ' + game.missionNo + ' 轮 · ' + phaseTitle : phaseTitle}}"
     subtitle="{{!game ? room.maxPlayers + ' 人局' : game.phase === 'ROLE_CONFIRM' ? '仅你自己可见 · 请注意遮挡屏幕' : '房间 ' + room.roomCode + ' · ' + room.maxPlayers + ' 人局'}}"
   />
-  <view wx:if="{{error}}" class="error" bindtap="refresh">{{error}}</view>
-  <view wx:if="{{game && game.phase !== 'FINISHED'}}" class="game-status-row">
-    <mission-track wx:if="{{board}}" missions="{{timeline.missions}}" current="{{game.missionNo}}" teamSizes="{{rule.teamSizes}}" bind:missiontap="openMissionDetail" />
-    <text wx:else class="muted small">确认身份</text>
+  <view wx:if="{{error && !board}}" class="error" bindtap="refresh">{{error}}</view>
+  <view wx:if="{{game && game.phase === 'ROLE_CONFIRM'}}" class="game-status-row">
+    <text class="muted small">确认身份</text>
     <view class="room-quick-actions">
-      <button wx:if="{{board}}" class="quick-action private-role-trigger" disabled="{{busy}}" bindtap="openRoleOverlay">我的身份</button>
-      <button wx:if="{{board}}" class="quick-action" disabled="{{busy}}" bindtap="openRoomMore">更多</button>
-      <block wx:else>
-        <button class="quick-action" disabled="{{busy}}" bindtap="confirmLeaveRoom">退出</button>
-        <button wx:if="{{room.host}}" class="quick-action" disabled="{{busy}}" bindtap="endGame">结束</button>
-      </block>
+      <button class="quick-action" disabled="{{busy}}" bindtap="confirmLeaveRoom">退出</button>
+      <button wx:if="{{room.host}}" class="quick-action" disabled="{{busy}}" bindtap="endGame">结束</button>
     </view>
   </view>
   <block wx:if="{{!game}}">
@@ -100,7 +95,7 @@
       </view>
     </scroll-view>
   </block>
-  <block wx:elif="{{game.phase === 'FINISHED'}}">
+  <block wx:elif="{{game.phase === 'FINISHED' && !sceneResult}}">
     <game-card tone="{{!game.winner ? 'gold' : game.winner === 'GOOD' ? 'good' : 'evil'}}">
       <view class="winner {{!game.winner ? 'gold' : game.winner === 'GOOD' ? 'good' : 'evil'}}">
         {{!game.winner ? '房主已结束本局' : (game.winner === 'GOOD' ? '正义' : '邪恶') + '阵营获胜'}}
@@ -150,166 +145,20 @@
       </button>
     </view>
   </block>
-  <block wx:else>
-    <scroll-view class="formal-game-content" scroll-y="{{true}}" enhanced="{{true}}" bounces="{{false}}" show-scrollbar="{{false}}">
-    <view class="formal-content-inner">
-    <view
-      wx:if="{{board}}"
-      class="board circular-board {{room.maxPlayers >= 9 ? 'large-table' : ''}}"
-      style="height:{{circularLayout.height}}rpx;--seat-center-top:{{circularLayout.centerTop}}rpx;"
-    >
-      <image class="table-compass" src="/assets/night-table/compass.svg" mode="aspectFit" aria-hidden="{{true}}" style="width:{{circularLayout.radius * 2 * 640 / 600}}rpx;height:{{circularLayout.radius * 2 * 640 / 600}}rpx;" />
-      <view
-        wx:for="{{displayPlayers}}"
-        wx:key="playerId"
-        class="positioned-seat"
-        style="{{item.position}}"
-      >
-        <player-seat
-          compact="{{room.maxPlayers >= 9}}"
-          formal="{{true}}"
-          dense="{{room.maxPlayers === 8}}"
-          player="{{item}}"
-          bind:select="togglePlayer"
-          guessEnabled="{{canGuessRoles && !busy}}"
-          bind:guess="openRoleGuess"
-        />
-      </view>
-      <view class="board-center {{game.phase === 'ASSASSINATION' ? 'assassination-center' : ''}} {{rejection.forced && (game.phase === 'TEAM_BUILDING' || game.phase === 'TEAM_VOTING') ? 'forced-turn' : ''}}">
-        <block wx:if="{{game.phase === 'TEAM_BUILDING'}}">
-          <view wx:if="{{teamNominated}}" class="gold">队长已提名：{{nominatedText}}</view>
-          <block wx:else>
-            <view class="gold">{{isLeader ? '请选择任务成员' : '队长正在选择任务成员'}}</view>
-            <view class="muted">本轮需要 {{game.requiredTeamSize}} 人</view>
-            <view class="good small">已选：{{selectedText || '暂无'}}</view>
-          </block>
-        </block>
-        <block wx:elif="{{game.phase === 'TEAM_VOTING'}}">
-          <view class="gold">是否同意这支队伍？</view>
-          <view class="muted small">队伍：{{selectedText}}</view>
-          <view wx:if="{{!rejection.forced}}" class="muted small">
-            {{game.hasVoted ? '已投票，等待其他玩家' : '请投票'}}
-          </view>
-        </block>
-        <block wx:elif="{{game.phase === 'MISSION_EXECUTING'}}">
-          <view class="gold">任务执行中</view>
-          <view class="muted small">{{!game.onMission ? '等待任务成员完成' : game.hasSubmittedMission ? '已完成任务，等待其他任务成员' : '请做任务'}}</view>
-        </block>
-        <block wx:elif="{{game.phase === 'ASSASSINATION'}}">
-          <view class="assassination-title">刺杀梅林阶段</view>
-          <view class="assassination-rule">刺中梅林，邪恶阵营获胜；刺错则正义阵营获胜</view>
-          <view class="assassination-selection">{{assassinationText}}</view>
-        </block>
-        <block wx:elif="{{game.phase === 'LADY_OF_LAKE'}}">
-          <view class="gold">湖中仙女</view>
-          <view class="muted small">{{game.ladyHolder ? '请选择检查目标' : '等待持有者操作'}}</view>
-        </block>
-        <block wx:else>
-          <view class="gold">第 {{game.missionNo}} 轮</view>
-          <view class="muted small">保持交流，等待当前操作完成</view>
-        </block>
-        <block wx:if="{{game.phase === 'TEAM_BUILDING' || game.phase === 'TEAM_VOTING'}}">
-          <view wx:if="{{rejection.forced}}" class="forced-heading">⚠ 强制轮</view>
-          <view wx:if="{{rejection.forced}}" class="forced-description">本轮若再次否决，邪恶阵营直接获胜</view>
-          <view class="rejection-status" aria-label="连续否决 {{game.consecutiveRejections}} / {{game.maxRejections}}">
-            <text class="rejection-label">否决</text>
-            <view wx:for="{{rejection.dots}}" wx:for-item="rejected" wx:for-index="dotIndex" wx:key="dotIndex" class="rejection-dot {{rejected ? 'rejected' : ''}}" />
-          </view>
-          <view wx:if="{{game.phase === 'TEAM_VOTING' && rejection.forced}}" class="muted small">{{game.hasVoted ? '已投票，等待其他玩家' : '请投票'}}</view>
-        </block>
-      </view>
+  <round-room wx:else scene="{{roundScene}}" busy="{{busy || !!sceneResult}}" guess-enabled="{{canGuessRoles && !busy && !sceneResult}}"
+    bind:role="openRoleOverlay" bind:history="openHistory" bind:more="openRoomMore"
+    bind:select="togglePlayer" bind:guess="openRoleGuess" bind:mission="openMissionDetail">
+    <view slot="notice" wx:if="{{error}}" class="round-notice" bindtap="refresh">{{error}}</view>
+    <view slot="actions">
+      <template is="round-actions" data="{{game, isLeader, busy, teamNominated, teamSyncError, count: selectedIds.length, result: sceneResult, target: assassinationTarget || ladyTarget, targetName}}" />
     </view>
-    <block wx:if="{{game.phase === 'LADY_OF_LAKE'}}">
-      <view class="card">
-        <view class="gold">当前持有者：{{game.ladyHolderNickname}}</view>
-        <view class="muted small">
-          第 {{game.missionNo}} 个任务结算后 · {{game.ladyHolder ?
-          '选择从未持有过湖中仙女的玩家' : '等待持有者检查阵营'}}
-        </view>
-      </view>
-      <view class="card">
-        <view class="gold">
-          {{game.ladyHolder ? (targetName ? '已选择：' + targetName :
-          '请选择检查目标') : '检查结果仅持有者可见'}}
-        </view>
-        <view class="muted small">
-          检查后自动传递 token；只得知 GOOD / EVIL，不会显示角色。
-        </view>
-      </view>
-    </block>
-    <game-log id="formal-game-log"
-      wx:if="{{board && entries.length}}"
-      compact="{{true}}"
-      gameId="{{game.gameId}}"
-      night="{{true}}"
-      maxPlayers="{{room.maxPlayers}}"
-      players="{{room.players}}"
-      maxMissionSlots="{{rule.maxMissionSlots}}"
-      entries="{{entries}}"
-    />
-    </view>
-    </scroll-view>
-    <view class="phase-actions actions">
-      <block wx:if="{{game.phase === 'TEAM_BUILDING'}}">
-        <block wx:if="{{isLeader}}">
-          <view class="{{teamDraftSupported && !teamNominated ? 'two-buttons' : ''}}">
-            <button wx:if="{{teamDraftSupported && !teamNominated}}" class="btn nomination-button"
-              disabled="{{selectedIds.length !== game.requiredTeamSize || busy || teamSyncError}}" bindtap="nominateTeam">提名人选</button>
-            <button class="btn" disabled="{{selectedIds.length !== game.requiredTeamSize || busy || teamSyncError}}" bindtap="submitTeam">确认发车</button>
-          </view>
-          <view wx:if="{{teamSyncError}}" class="team-choice-hint link" bindtap="retryTeamDraft" aria-role="button">{{teamSyncError}}</view>
-        </block>
-      </block>
-      <view wx:elif="{{game.phase === 'TEAM_VOTING'}}">
-        <view wx:if="{{!game.hasVoted}}" class="two-buttons">
-          <button class="btn success" disabled="{{busy}}" bindtap="approve">
-            同意
-          </button>
-          <button class="btn danger" disabled="{{busy}}" bindtap="reject">
-            反对
-          </button>
-        </view>
-        <button wx:else class="btn" disabled="{{true}}">
-          已投票，等待其他玩家
-        </button>
-      </view>
-      <block wx:elif="{{game.phase === 'MISSION_EXECUTING'}}">
-        <button
-          wx:if="{{game.onMission && !game.hasSubmittedMission}}"
-          class="btn ghost"
-          disabled="{{busy}}"
-          bindtap="openMissionOverlay"
-        >
-          {{viewVotes ? '返回秘密任务' : '执行秘密任务'}}
-        </button>
-        <button wx:else class="btn" disabled="{{true}}">
-          {{game.hasSubmittedMission ? '已秘密提交 · 等待其他任务成员' : '等待任务成员提交'}}
-        </button>
-      </block>
-      <button
-        wx:elif="{{game.phase === 'LADY_OF_LAKE'}}"
-        class="btn"
-        disabled="{{!game.ladyHolder || !ladyTarget || busy}}"
-        bindtap="inspectLady"
-      >
-        {{game.ladyHolder ? '确认检查并传递湖中仙女' : '等待持有者操作'}}
-      </button>
-      <button
-        wx:elif="{{game.phase === 'ASSASSINATION'}}"
-        class="btn danger"
-        disabled="{{!game.assassin || !assassinationTarget || busy}}"
-        bindtap="assassinate"
-      >
-        {{game.assassin ? '确认刺杀' + targetName : '等待刺客行动'}}
-      </button>
-    </view>
-  </block>
+  </round-room>
+  <template wx:if="{{historyOpen}}" is="round-history" data="{{entries}}" />
   <view wx:if="{{moreMenuOpen}}" class="room-more-overlay" catchtap="closeRoomMore" catchtouchmove="ignoreTap">
     <view class="room-more-dialog" catchtap="ignoreTap" aria-role="dialog" aria-label="房间操作">
       <view class="room-more-title">房间操作</view>
       <button class="room-more-close" catchtap="closeRoomMore" aria-label="关闭房间操作">×</button>
       <view class="room-more-actions">
-        <button wx:if="{{entries.length}}" class="room-more-action history-action" disabled="{{busy}}" data-action="history" bindtap="selectRoomMoreAction">全部提案</button>
         <button class="room-more-action" disabled="{{busy}}" data-action="leave" bindtap="selectRoomMoreAction">退出房间</button>
         <button wx:if="{{room.host}}" class="room-more-action danger-action" disabled="{{busy}}" data-action="end" bindtap="selectRoomMoreAction">结束对局</button>
         <button wx:if="{{canEarlyAssassination}}" class="room-more-action danger-action" disabled="{{busy}}" data-action="assassination" bindtap="selectRoomMoreAction">提前刺杀</button>
@@ -318,20 +167,10 @@
   </view>
   <role-guess-sheet wx:if="{{roleGuessSheet && canGuessRoles}}" sheet="{{roleGuessSheet}}" bind:choose="chooseRoleGuess" bind:clear="clearRoleGuess" bind:close="closeRoleGuess" />
   <mission-detail-overlay wx:if="{{missionDetail && !missionResultOpen}}" detail="{{missionDetail}}" bind:close="closeMissionDetail" />
-  <mission-card-overlay
-    wx:if="{{missionOverlayOpen && game.phase === 'MISSION_EXECUTING' && game.onMission && !game.hasSubmittedMission}}"
-    evil="{{game.evil}}" teamSize="{{game.requiredTeamSize}}" choice="{{missionChoice}}" busy="{{busy}}"
-    successCard="{{missionSuccessCard}}" failCard="{{missionFailCard}}" cardBack="{{missionCardBack}}"
-    bind:success="missionSuccess" bind:fail="missionFail" bind:submit="submitMission"
-    bind:close="closeMissionOverlay" bind:votes="toggleVotes"
-  />
-  <mission-result-overlay
-    wx:if="{{missionResultOpen && missionResult}}" visible="{{missionResultOpen}}"
+  <template wx:if="{{sceneResult === 'vote'}}" is="round-vote-result" data="{{vote: voteResult}}" />
+  <mission-result-overlay wx:if="{{sceneResult === 'mission'}}" visible="{{true}}"
     missionNo="{{missionResult.missionNo}}" successCount="{{missionResult.successCount}}"
-    failCount="{{missionResult.failCount}}" status="{{missionResult.status}}"
-    successCard="{{missionSuccessCard}}" failCard="{{missionFailCard}}" cardBack="{{missionCardBack}}"
-    bind:confirm="confirmMissionResult"
-  />
+    failCount="{{missionResult.failCount}}" status="{{missionResult.status}}" bind:confirm="confirmMissionResult" />
   <view wx:if="{{roleOverlay && role}}" class="private-overlay" catchtap="ignoreTap">
     <view class="card private-result role-overlay-card">
       <view class="muted small">仅你可见</view>

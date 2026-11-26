@@ -7,3 +7,9 @@
 .role-percival, .candidate-mark { background: #8052C1; border-color: #8052C1; }
 .guess-wrapper { position: relative; width: max-content; height: 100%; overflow: visible; }
 .guess-question { position: absolute; right: -14rpx; top: 50%; transform: translateY(-50%); font-size: var(--guess-question-font-size, 20rpx); font-weight: 900; line-height: 1; color: #E5C97A; text-shadow: 0 0 3rpx rgba(0,0,0,.35); }
+
+.role-mark.rail-mark { min-width: 20px; height: 17px; padding: 0 4px; border: 0; border-radius: 5px; font-weight: 500; color: #e8efec; }
+.rail-mark.role-evil, .rail-mark.evil-mark { background: #81464b; }
+.rail-mark.candidate-mark { min-width: 17px; border-radius: 50%; }
+.rail-guess { padding-right: 7px; height: 17px; }
+.rail-guess .guess-question { right: 0; }

@@ -3,15 +3,15 @@ const { chooseAction } = require('../../utils/demo-bot-strategy');
 const { readNavigationMetrics } = require('../../utils/guest-navigation');
 const { backToLogin } = require('../../utils/guest-content');
 const ui = require('../../utils/presentation');
+const round = require('../../utils/round-room');
 const { CARDS, roleCard } = require('../../utils/cards');
-const PHASE_NAMES = { ROLE_CONFIRM: '确认身份', TEAM_BUILDING: '队长选人', TEAM_VOTING: '组队表决',
-  MISSION_EXECUTING: '秘密任务', ASSASSINATION: '刺杀梅林', FINISHED: '体验结束' };
 Page({
-  data: { room: null, game: null, role: null, displayPlayers: [], selectedIds: [], entries: [], missions: [],
-    rule: ui.rules(5), phaseTitle: '', overlayTop: 68, canEarlyAssassination: false, hint: '', error: '', isLeader: false, selectedText: '',
-    missionChoice: '', missionOverlayOpen: false, missionResultOpen: false, missionResult: null,
+  data: { room: null, game: null, role: null, displayPlayers: [], selectedIds: [], entries: [],
+    rule: ui.rules(5), overlayTop: 68, canEarlyAssassination: false, error: '', isLeader: false,
+    missionResultOpen: false, missionResult: null, voteResult: null, sceneResult: '', roundScene: null,
+    historyOpen: false, moreMenuOpen: false, missionDetail: null,
     roleOverlay: false, targetId: null, targetName: '', finishedGroups: [], reasonText: '',
-    roleCardFront: '', roleCardBack: CARDS.back.ROLE, cards: CARDS, viewVotes: false, rejection: { dots: [] } },
+    roleCardFront: '', roleCardBack: CARDS.back.ROLE },
   onLoad() {
     this.updateLayout(); this.epoch = 0; this.createRound();
   },
@@ -20,20 +20,21 @@ Page({
   createRound() {
     this.cancelBot();
     if (this.engine) this.engine.dispose();
-    this.engine = createGame(); this.resultAck = 0; this.stageKey = null;
+    this.engine = createGame(); this.resultAck = 0; this.voteAck = 0; this.stageKey = null;
     // No waiting-room state is ever published to the page.
     this.engine.dispatch({ type: 'ADD_BOT', actorId: 1, count: 4 });
     this.engine.dispatch({ type: 'START', actorId: 1 });
-    this.setData({ error: '' }); this.syncView();
+    this.setData({ error: '', voteResult: null, selectedIds: [], historyOpen: false, moreMenuOpen: false, missionDetail: null }); this.syncView();
   },
   disposeGame(clearView = false) {
     this.pause();
     if (this.engine) this.engine.dispose();
-    this.engine = null; this.stageKey = null; this.resultAck = 0; this.confirmingAction = false;
+    this.engine = null; this.stageKey = null; this.resultAck = 0; this.voteAck = 0; this.confirmingAction = false;
     const cleared = { room: null, game: null, role: null, displayPlayers: [], selectedIds: [],
-      entries: [], missions: [], missionResult: null, missionResultOpen: false, missionOverlayOpen: false,
-      roleOverlay: false, roleCardFront: '', missionChoice: '', targetId: null, targetName: '',
-      finishedGroups: [], reasonText: '', error: '', viewVotes: false, canEarlyAssassination: false };
+      entries: [], missionResult: null, missionResultOpen: false, voteResult: null, sceneResult: '', roundScene: null,
+      roleOverlay: false, roleCardFront: '', targetId: null, targetName: '',
+      finishedGroups: [], reasonText: '', error: '', canEarlyAssassination: false,
+      historyOpen: false, moreMenuOpen: false, missionDetail: null };
     if (clearView) this.setData(cleared); else Object.assign(this.data, cleared);
   },
   onShow() { if (this.engine) { this.active = true; this.syncView(); } },
@@ -44,11 +45,17 @@ Page({
   syncView() {
     if (!this.engine || this.engine.isDisposed()) return;
     this.cancelBot();
-    const { revision, room, game, role, timeline } = this.engine.getView();
+    const { revision, room, game, role, timeline: rawTimeline } = this.engine.getView();
+    const timeline = round.publicTimeline(rawTimeline, true);
+    this.publicTimeline = timeline;
     const key = game ? `${game.gameId}:${game.phase}:${game.missionNo}:${game.proposalNo}` : 'waiting';
     const changed = key !== this.stageKey; this.stageKey = key;
     const result = game && game.latestMissionResult;
     const missionResultOpen = !!(result && result.missionNo > this.resultAck);
+    const resolved = timeline.proposals.filter(p => p.status === 'APPROVED' || p.status === 'REJECTED').at(-1);
+    const vote = resolved && round.voteResult({ ...resolved, approved: resolved.status === 'APPROVED' }, true);
+    const voteResult = vote && round.voteIndex(vote) > this.voteAck ? vote : null;
+    const sceneResult = voteResult ? 'vote' : missionResultOpen ? 'mission' : '';
     const selectedIds = game && game.phase === 'TEAM_BUILDING'
       ? (changed ? [] : this.data.selectedIds) : game && game.phase === 'ASSASSINATION'
         ? (changed ? [] : this.data.selectedIds) : game ? game.selectedPlayerIds : [];
@@ -62,30 +69,32 @@ Page({
       unselectable: !!game && (game.phase === 'ASSASSINATION'
         ? !game.assassin || !!revealed[p.playerId] : game.phase !== 'TEAM_BUILDING' || !isLeader),
     }));
-    const displayPlayers = game ? ui.seats(decorated, selectedIds, game.leaderPlayerId, 5, game.phase) : ui.lobbySeats(room.players, 5);
+    const displayPlayers = game ? round.playersForRound(decorated, selectedIds, game) : [];
     const projectedRole = role ? { ...role, visiblePlayers: role.visiblePlayers.map(p => ui.privateVisiblePlayer(p, role.roleCode)) } : null;
-    let hint = '';
-    if (game) {
-      hint = { ROLE_CONFIRM: '点击卡牌查看身份，并确认。', TEAM_BUILDING: isLeader ? `选择 ${game.requiredTeamSize} 名玩家执行任务。` : '等待队长选人…',
-        TEAM_VOTING: game.hasVoted ? '已投票，等待其他玩家…' : '请对这支队伍投赞成或反对票。',
-        MISSION_EXECUTING: game.onMission && !game.hasSubmittedMission ? '你在任务队伍中，请秘密提交任务牌。' : '等待任务成员提交…',
-        ASSASSINATION: game.assassin ? '选择一名正义玩家，确认刺杀。' : '等待刺客行动…', FINISHED: '身份已公开，查看本局结果。' }[game.phase];
-    }
-    this.setData({ revision, room, game, role: projectedRole, displayPlayers, isLeader, hint, selectedIds,
-      phaseTitle: game ? PHASE_NAMES[game.phase] : '',
-      canEarlyAssassination: !!game && game.assassin && ['TEAM_BUILDING', 'TEAM_VOTING', 'MISSION_EXECUTING'].includes(game.phase) && !missionResultOpen, selectedText: selectedIds.map(id => `${id}号`).join(' · '),
-      entries: ui.liveLogs(timeline, room.players), missions: timeline.missions, missionResult: result, missionResultOpen,
-      roleCardFront: role ? roleCard(role.roleCode) : '', rejection: ui.rejectionState(game),
+    const proposal = voteResult ? resolved : missionResultOpen
+      ? timeline.proposals.find(p => p.missionNo === result.missionNo && p.status === 'APPROVED') : null;
+    const special = game?.phase === 'ASSASSINATION' ? {
+      title: '刺杀梅林阶段', text: '刺中梅林，邪恶阵营获胜；刺错则正义阵营获胜',
+      detail: game.assassin ? (this.data.targetName ? `已选择：${this.data.targetName}` : '选择一名正义玩家') : '等待刺客行动',
+    } : null;
+    const roundScene = game && (sceneResult || round.ACTIVE_PHASES.includes(game.phase))
+      ? round.scene({ game, room, rule: this.data.rule, players: displayPlayers, isLeader,
+        missions: timeline.missions, dark: true, special, vote: voteResult,
+        mission: sceneResult === 'mission' ? result : null, proposal }) : null;
+    this.setData({ revision, room, game, role: projectedRole, displayPlayers, isLeader, selectedIds,
+      canEarlyAssassination: !!game && game.assassin && ['TEAM_BUILDING', 'TEAM_VOTING', 'MISSION_EXECUTING'].includes(game.phase) && !sceneResult,
+      entries: ui.liveLogs(timeline, room.players), missionResult: result, missionResultOpen, voteResult, sceneResult, roundScene,
+      roleCardFront: role ? roleCard(role.roleCode) : '',
       finishedGroups: game && game.phase === 'FINISHED' ? ui.finishedGroups(game.identities, game.winner) : [],
       reasonText: game ? ui.FINISH[game.finishReason] || '' : '',
-      ...(changed ? { missionChoice: '', missionOverlayOpen: false, targetId: null, targetName: '', viewVotes: false } : {}),
-      ...(game && ['ROLE_CONFIRM', 'FINISHED'].includes(game.phase) ? { roleOverlay: false } : {}),
-      ...(missionResultOpen ? { missionOverlayOpen: false, roleOverlay: false } : {}),
+      ...(changed ? { targetId: null, targetName: '' } : {}),
+      ...(sceneResult || game && ['ROLE_CONFIRM', 'FINISHED'].includes(game.phase)
+        ? { roleOverlay: false, historyOpen: false, moreMenuOpen: false, missionDetail: null } : {}),
     });
     this.scheduleBot();
   },
   scheduleBot() {
-    if (!this.active || !this.engine || this.data.missionResultOpen || this.confirmingAction || this.botTimer) return;
+    if (!this.active || !this.engine || this.data.sceneResult || this.confirmingAction || this.botTimer) return;
     const turn = this.engine.botTurn(); if (!turn) return;
     const engine = this.engine, epoch = this.epoch;
     this.botTimer = setTimeout(() => {
@@ -96,14 +105,14 @@ Page({
     }, 550);
   },
   act(action) {
-    if (!this.active || !this.engine || this.confirmingAction || this.data.missionResultOpen) return;
+    if (!this.active || !this.engine || this.confirmingAction || this.data.sceneResult) return;
     try { this.engine.dispatch({ ...action, actorId: 1 }, this.data.revision); this.setData({ error: '' }); this.syncView(); }
     catch (e) { this.setData({ error: e.message }); }
   },
   confirmRole(e) { if (this.data.game && e.detail.gameId === this.data.game.gameId) this.act({ type: 'CONFIRM' }); },
   selectSeat(e) {
     const game = this.data.game, id = e.detail.playerId;
-    if (!this.active || this.data.missionResultOpen || !game || !this.data.room.players.some(p => p.playerId === id)) return;
+    if (!this.active || this.data.sceneResult || !game || !this.data.room.players.some(p => p.playerId === id)) return;
     if (game.phase === 'TEAM_BUILDING' && this.data.isLeader) {
       const selected = this.data.selectedIds;
       if (!selected.includes(id) && selected.length >= game.requiredTeamSize) return;
@@ -112,35 +121,43 @@ Page({
       this.setData({ selectedIds: [id], targetId: id, targetName: this.data.room.players.find(p => p.playerId === id).nickname }); this.syncView();
     }
   },
-  submitTeam() { this.act({ type: 'TEAM', team: this.data.selectedIds }); },
+  onRoundTeam() { this.act({ type: 'TEAM', team: this.data.selectedIds }); },
   approve() { this.act({ type: 'VOTE', choice: 'APPROVE' }); },
   reject() { this.act({ type: 'VOTE', choice: 'REJECT' }); },
-  openMission() {
-    const g = this.data.game;
-    if (g && g.phase === 'MISSION_EXECUTING' && g.onMission && !g.hasSubmittedMission && !this.data.missionResultOpen)
-      this.setData({ missionOverlayOpen: true, viewVotes: false });
+  missionSuccess() { this.submitMission('SUCCESS'); },
+  missionFail() { this.submitMission('FAIL'); },
+  submitMission(choice) {
+    const game = this.data.game;
+    if (game?.phase !== 'MISSION_EXECUTING' || !game.onMission || game.hasSubmittedMission || (choice === 'FAIL' && !game.evil)) return;
+    this.act({ type: 'MISSION', choice });
   },
-  closeMission() { if (this.active && this.engine) this.setData({ missionOverlayOpen: false }); },
-  chooseMission(choice) {
-    const g = this.data.game;
-    if (this.active && this.engine && this.data.missionOverlayOpen && g && g.phase === 'MISSION_EXECUTING' && !g.hasSubmittedMission && (choice === 'SUCCESS' || g.evil))
-      this.setData({ missionChoice: choice });
+  closeVoteResult() {
+    if (!this.active || this.data.sceneResult !== 'vote') return;
+    this.voteAck = round.voteIndex(this.data.voteResult);
+    this.syncView();
   },
-  missionSuccess() { this.chooseMission('SUCCESS'); },
-  missionFail() { this.chooseMission('FAIL'); },
-  submitMission() { if (!this.active || !this.engine || !this.data.missionOverlayOpen) return; this.act({ type: 'MISSION', choice: this.data.missionChoice }); this.setData({ missionOverlayOpen: false }); },
   confirmResult(e) {
     const result = this.data.missionResult;
-    if (!this.active || !this.data.missionResultOpen || !result || e.detail.missionNo !== result.missionNo) return;
+    if (!this.active || this.data.sceneResult !== 'mission' || !result || e.detail.missionNo !== result.missionNo) return;
     this.resultAck = result.missionNo; this.syncView();
   },
-  toggleVotes() { if (!this.active || !this.engine || this.data.missionResultOpen) return; this.setData({ viewVotes: !this.data.viewVotes, missionOverlayOpen: false }); },
-  openHistory() { if (!this.data.viewVotes) this.toggleVotes(); },
-  openRole() { if (this.active && this.engine && this.data.role && !this.data.missionResultOpen) this.setData({ roleOverlay: true }); },
+  openHistory() { if (this.active && !this.data.sceneResult) this.setData({ historyOpen: true }); },
+  closeHistory() { this.setData({ historyOpen: false }); },
+  openMore() { if (this.active && !this.data.sceneResult) this.setData({ moreMenuOpen: true }); },
+  closeMore() { this.setData({ moreMenuOpen: false }); },
+  openMissionDetail(e) {
+    const { room, sceneResult } = this.data;
+    if (sceneResult || !room) return;
+    const detail = ui.missionDetail(this.publicTimeline, room.players, e.detail.missionNo);
+    if (detail) this.setData({ missionDetail: detail });
+    else wx.showToast({ title: '任务记录暂不可用', icon: 'none' });
+  },
+  closeMissionDetail() { this.setData({ missionDetail: null }); },
+  openRole() { if (this.active && this.engine && this.data.role && !this.data.sceneResult) this.setData({ roleOverlay: true }); },
   closeRole() { if (this.active && this.engine) this.setData({ roleOverlay: false }); },
   ignoreTap() {},
   assassinate() { this.act({ type: 'ASSASSINATE', targetId: this.data.targetId }); },
-  earlyAssassination() { if (!this.active || !this.data.canEarlyAssassination) return; this.confirmAction('提前刺杀', '立即进入刺杀阶段。刺错会让正义获胜，是否继续？', () => this.act({ type: 'EARLY_ASSASSINATION' })); },
+  earlyAssassination() { if (!this.active || !this.data.canEarlyAssassination) return; this.closeMore(); this.confirmAction('提前刺杀', '立即进入刺杀阶段。刺错会让正义获胜，是否继续？', () => this.act({ type: 'EARLY_ASSASSINATION' })); },
   confirmAction(title, content, callback) {
     if (this.confirmingAction || !this.engine) return;
     this.confirmingAction = true; this.cancelBot();

@@ -3,7 +3,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { CARDS, CARD_BASE } = require('../utils/cards');
 const { normalizeResult, resultCards, storageKey } = require('../utils/mission-result');
 const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -82,16 +81,27 @@ test('invalid incomplete or oversized totals do not manufacture result cards', (
   }
 });
 
-test('result component has no participant props, API requests or business randomization', () => {
+test('result component receives anonymous totals and displays the Figma status cards', () => {
   const { definition } = component();
-  assert.deepEqual(Object.keys(definition.properties).sort(),
-    ['missionNo','successCount','failCount','status','successCard','failCard','cardBack','visible'].sort());
+  assert.deepEqual(Object.keys(definition.properties).sort(), ['missionNo','successCount','failCount','status','visible'].sort());
   const source = read('components/mission-result-overlay/mission-result-overlay.js');
-  assert.doesNotMatch(source, /playerId|gamePlayerId|missionActions|choiceByPlayer|services|wx\.|Math.random/);
+  assert.doesNotMatch(source, /playerId|gamePlayerId|missionActions|choiceByPlayer|services|wx\./);
   const markup = read('components/mission-result-overlay/mission-result-overlay.wxml');
-  assert.match(markup, /<play-card size="result"/);
-  assert.doesNotMatch(markup, /<image|playerId|missionActions/);
-  assert.match(markup, /stage === 'REVEAL' \|\| stage === 'RESULT'/);
+  assert.match(markup, /<round-result-dialog/);
+  assert.match(markup, /assets\/room-v2\/card-/);
+  assert.doesNotMatch(markup, /play-card|playerId|missionActions/);
+});
+
+test('dismissing the mask during animation cancels the reveal exactly once', () => {
+  const { c, tick } = component();
+  c.confirm();
+  assert.equal(c.events.length, 0);
+  c.dismiss();
+  c.dismiss();
+  tick(5000);
+  assert.equal(c.events.length, 1);
+  assert.equal(c.events[0].detail.missionNo, 1);
+  assert.equal(c.data.stage, 'COLLECT');
 });
 
 for (const count of [2,3,4,5]) test(`${count} cards collect shuffle spread sequentially reveal and finish within 4 seconds`, () => {
@@ -208,16 +218,15 @@ test('MISSION_COMPLETED refreshes server totals, ignoring any event result paylo
   assert.equal(page.data.missionResult.status,'FAILED');
 });
 
-test('last member submission phase change closes private choice and opens public result', async () => {
+test('last member submission hides private actions and presents the public result', async () => {
   const { page, set }=roomFixture({ phase:'MISSION_EXECUTING',latest:null,member:true });
-  await page.fetchState(); page.missionSuccess(); assert.equal(page.data.missionOverlayOpen,true);
-  page.setData({ roleOverlay:true,viewVotes:true });
+  await page.fetchState();
+  page.setData({ roleOverlay:true,historyOpen:true });
   set({ phase:'FINISHED',latestMissionResult:result(3,1,2,'FAILED'),hasSubmittedMission:true });
-  await page.fetchState(); assert.equal(page.data.missionResultOpen,true);
-  assert.equal(page.data.missionOverlayOpen,false); assert.equal(page.data.missionChoice,'');
-  assert.equal(page.data.roleOverlay,false); assert.equal(page.data.viewVotes,false);
-  page.openRoleOverlay(); page.openMissionOverlay(); page.toggleVotes();
-  assert.equal(page.data.roleOverlay,false); assert.equal(page.data.missionOverlayOpen,false); assert.equal(page.data.viewVotes,false);
+  await page.fetchState(); assert.equal(page.data.sceneResult,'mission');
+  assert.equal(page.data.roleOverlay,false); assert.equal(page.data.historyOpen,false);
+  page.openRoleOverlay(); page.openHistory();
+  assert.equal(page.data.roleOverlay,false); assert.equal(page.data.historyOpen,false);
 });
 
 test('a newer result does not interrupt an in-progress reveal but follows confirmation', async () => {
@@ -258,35 +267,33 @@ test('fourth mission with one FAIL and server SUCCESS still displays success', a
   await page.fetchState(); assert.equal(page.data.missionResult.status,'SUCCESS');
   assert.equal(resultCards(page.data.missionResult).at(-1).type,'FAIL');
   const markup=read('components/mission-result-overlay/mission-result-overlay.wxml');
-  assert.match(markup,/status === 'SUCCESS' \? '成功' : '失败'/);
+  assert.match(markup,/status === 'SUCCESS' \? '任务成功' : '任务失败'/);
   assert.doesNotMatch(markup,/failCount\s*[><=!]/);
 });
 
-test('resources are reused and result overlay is above every existing overlay', () => {
-  for (const file of [CARDS.actions.SUCCESS,CARDS.actions.FAIL,CARDS.back.ACTION]) {
-    assert.ok(file.startsWith(CARD_BASE + '/'));
-    assert.ok(fs.existsSync(path.join(root,'../static-assets/avalon/cards/v2',file.slice(CARD_BASE.length + 1))));
-  }
+test('Figma card assets are local and the shared result dialog covers existing overlays', () => {
+  for (const file of ['card-check.svg','card-cross.svg'])
+    assert.match(read('assets/room-v2/' + file), /width="25" height="25"/);
   const markup=read('pages/room/room.wxml');
   const resultMarkup=markup.split('<mission-result-overlay')[1].split('/>')[0];
   assert.match(resultMarkup,/missionNo="\{\{missionResult.missionNo\}\}"/);
   assert.doesNotMatch(resultMarkup,/onMission|phase|playerId|missionActions/);
   assert.match(resultMarkup,/bind:confirm="confirmMissionResult"/);
-  assert.match(read('components/mission-result-overlay/mission-result-overlay.wxss'),/z-index: 100/);
+  assert.match(read('components/round-result-dialog/round-result-dialog.wxss'),/position: fixed; z-index: 140/);
 });
 
-test('2–5 result cards fit at 375 390 430px with original front ratio and safe confirmation footer', () => {
-  const css=read('components/play-card/play-card.wxss');
-  const overlayCss=read('components/mission-result-overlay/mission-result-overlay.wxss');
-  for (const [count,width,height,gap] of [[2,200,278,20],[3,170,236.3,16],[4,140,194.6,12],[5,118,164.02,12]]) {
-    assert.match(css,new RegExp(`width: ${width}rpx; height: ${height}rpx`));
-    assert.ok(Math.abs(width/height-600/834)<0.0001);
-    for (const viewport of [375,390,430])
-      assert.ok((count*width+(count-1)*gap)*viewport/750 < viewport-64*viewport/750);
+test('2–5 result cards use the design dimensions and shrink within the narrowest dialog', () => {
+  const overlay=read('components/mission-result-overlay/mission-result-overlay.wxss');
+  assert.match(overlay,/width: 47px; height: 57px; flex-shrink: 1/);
+  assert.match(overlay,/max-width: 355px/);
+  const shared=read('components/round-result-dialog/round-result-dialog.wxss');
+  assert.match(shared,/width: 305px; max-width: calc\(100vw - 36px\)/);
+  for (const viewport of [320,375,390,430]) {
+    const contentWidth=Math.min(viewport - 36,305) - 40;
+    const gap=viewport <= 355 ? 5 : 9;
+    for (let count=2;count<=5;count++)
+      assert.ok(Math.min(47,(contentWidth - gap * (count - 1)) / count) >= 40);
   }
-  assert.match(overlayCss,/safe-area-inset-top/); assert.match(overlayCss,/safe-area-inset-bottom/);
-  assert.match(overlayCss,/\.result-footer \{ flex-shrink: 0/);
-  assert.match(read('components/play-card/play-card.wxml'),/mode="aspectFit"/);
 });
 
 test('5 7 10 player client bot fixtures retain underlying result phases after confirmation', async () => {

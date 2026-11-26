@@ -5,7 +5,7 @@ const { resultCards } = require('../../utils/mission-result');
 Component({
   options: { styleIsolation: 'apply-shared' },
   properties: {
-    entries: Array, replay: Boolean, compact: Boolean, gameId: Number,
+    entries: Array, replay: Boolean, compact: Boolean, showAll: Boolean, gameId: Number,
     night: Boolean, maxPlayers: Number, players: { type: Array, value: [] },
     maxMissionSlots: { type: Number, value: 5 },
   },
@@ -32,7 +32,7 @@ Component({
       const liveEntries = (entries || []).filter(entry =>
         entry.status === 'APPROVED' || entry.status === 'REJECTED').map((entry, index) => {
           const missionCards = entry.status === 'APPROVED' && entry.resolved !== false ? resultCards(entry.mission).map(card => ({
-            index: card.index, src: CARDS.actions[card.type],
+            index: card.index, type: card.type, src: CARDS.actions[card.type],
           })) : [];
           return {
             ...entry,

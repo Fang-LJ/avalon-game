@@ -1,0 +1,9 @@
+<view class="round-modal" catchtap="close" catchtouchmove="ignore">
+  <view class="round-dialog" catchtap="ignore" aria-role="dialog" aria-label="{{title}}">
+    <view class="dialog-title">{{title}}</view>
+    <view class="dialog-status {{tone}}">{{status}}</view>
+    <view class="dialog-divider" />
+    <slot />
+    <button class="dialog-confirm" disabled="{{!ready}}" bindtap="confirm">确认</button>
+  </view>
+</view>

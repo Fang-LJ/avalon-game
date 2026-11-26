@@ -1,0 +1,60 @@
+<view wx:if="{{scene}}" class="round-room" style="padding-top:{{navTop}}px">
+  <view class="round-header">
+    <view class="round-title" style="max-width:{{navWidth}}px">{{scene.title}}</view>
+    <view class="round-subtitle">{{scene.subtitle}}</view>
+    <view class="round-toolbar">
+      <view class="round-mode">
+        <image wx:if="{{scene.dark}}" src="/assets/room-v2/lock.svg" class="round-lock" aria-hidden="{{true}}" />
+        <text>{{scene.dark ? '暗票' : '明票'}}</text>
+      </view>
+      <view class="round-links">
+        <button class="round-link role-link" disabled="{{busy}}" bindtap="openRole">我的身份</button>
+        <button class="round-link" disabled="{{busy}}" bindtap="openHistory">历史</button>
+        <button class="round-link" disabled="{{busy}}" bindtap="openMore">更多</button>
+      </view>
+    </view>
+  </view>
+  <slot name="notice" />
+  <scroll-view class="round-scroll" scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}" bounces="{{false}}">
+    <view class="round-board">
+      <view class="round-rail">
+        <player-seat wx:for="{{left}}" wx:key="playerId" rail="{{true}}" player="{{item}}" guessEnabled="{{guessEnabled}}" bind:select="select" bind:guess="guess" />
+      </view>
+      <view class="round-center">
+        <view class="round-track">
+          <view class="track-label">任务进度</view>
+          <view class="track-nodes">
+            <button wx:for="{{scene.track}}" wx:key="number" class="track-node" data-mission="{{item.number}}" bindtap="mission"
+              aria-label="第 {{item.number}} 轮，{{item.tone === 'success' ? '任务成功' : item.tone === 'failed' ? '任务失败' : item.teamSize + ' 人'}}{{item.twoFails ? '，需要两张失败牌' : ''}}">
+              <image src="/assets/room-v2/mission-{{item.tone}}.svg" class="track-disc" aria-hidden="{{true}}" />
+              <image wx:if="{{item.tone === 'success' || item.tone === 'failed'}}" src="/assets/room-v2/mission-{{item.tone === 'success' ? 'check' : 'cross'}}.svg" class="track-mark" aria-hidden="{{true}}" />
+              <text wx:else class="track-size {{item.tone}}">{{item.teamSize}}</text>
+              <text wx:if="{{item.twoFails}}" class="track-threshold" aria-hidden="{{true}}">2</text>
+            </button>
+          </view>
+        </view>
+        <view wx:if="{{scene.special}}" class="round-proposal round-special">
+          <view class="proposal-title">{{scene.special.title}}</view>
+          <view class="proposal-divider" />
+          <view class="special-copy">{{scene.special.text}}</view>
+          <view wx:if="{{scene.special.detail}}" class="proposal-label">{{scene.special.detail}}</view>
+        </view>
+        <view wx:else class="round-proposal">
+          <view class="proposal-title">{{scene.proposalTitle}}</view>
+          <view class="proposal-divider" />
+          <view class="proposal-label">当前队长</view>
+          <view class="proposal-leader">{{scene.leaderName}}</view>
+          <view class="proposal-label team-label">提名队伍 {{scene.selectedCount}} / {{scene.size}}</view>
+          <view class="proposal-slots">
+            <view wx:for="{{scene.slots}}" wx:key="index" class="proposal-slot {{item.seatNo ? 'picked' : ''}}">{{item.seatNo || '–'}}</view>
+          </view>
+        </view>
+        <view class="round-summary">{{scene.summary}}</view>
+      </view>
+      <view class="round-rail">
+        <player-seat wx:for="{{right}}" wx:key="playerId" rail="{{true}}" player="{{item}}" guessEnabled="{{guessEnabled}}" bind:select="select" bind:guess="guess" />
+      </view>
+    </view>
+  </scroll-view>
+  <view class="round-footer"><slot name="actions" /></view>
+</view>

@@ -343,6 +343,7 @@ function missionDetail(timeline, players, missionNo) {
   return { missionNo, proposalId: proposal.proposalId, proposalNo: proposal.proposalNo,
     leaderText: view.leaderText, teamSeatText: view.teamSeatText, approveText: view.approveText,
     rejectText: view.rejectText, status: mission.status,
+    ...(proposal.dark ? { dark: true, approveCount: proposal.approveCount, rejectCount: proposal.rejectCount } : {}),
     cards: cards.map(card => ({ index: card.index, src: CARDS.actions[card.type] })) };
 }
 function showRules() {

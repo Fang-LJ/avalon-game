@@ -14,8 +14,8 @@
         <view class="detail-fields">
           <text class="muted">队长</text><text class="detail-value">{{detail.leaderText}}</text>
           <text class="muted">队伍</text><text class="detail-value">{{detail.teamSeatText}}</text>
-          <text class="muted">同意</text><text class="detail-value good">{{detail.approveText || '无'}}</text>
-          <text class="muted">反对</text><text class="detail-value evil">{{detail.rejectText || '无'}}</text>
+          <text class="muted">同意</text><text class="detail-value good">{{detail.dark ? detail.approveCount : detail.approveText || '无'}}</text>
+          <text class="muted">反对</text><text class="detail-value evil">{{detail.dark ? detail.rejectCount : detail.rejectText || '无'}}</text>
         </view>
         <view class="detail-cards-title muted small">任务结果</view>
         <view class="detail-cards">

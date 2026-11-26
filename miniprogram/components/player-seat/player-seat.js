@@ -6,6 +6,7 @@ Component({
     dense: Boolean,
     lobby: Boolean,
     formal: Boolean,
+    rail: Boolean,
     hideNickname: Boolean,
     guessEnabled: Boolean,
   },

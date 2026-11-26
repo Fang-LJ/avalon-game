@@ -156,3 +156,30 @@
 
 /* Lobby-only clipping: formal-game captions retain their existing behavior. */
 .lobby-seat .seat-name { text-overflow: ellipsis; }
+
+.rail-seat { width: 100%; max-width: 76px; height: 86px; display: flex; flex-direction: column; align-items: center; padding-top: 2px; color: #e8efec; }
+.rail-avatar { position: relative; width: 50px; height: 50px; flex: none; display: flex; align-items: center; justify-content: center; }
+.rail-avatar-base, .rail-player-image { position: absolute; inset: 0; width: 50px; height: 50px; border-radius: 50%; }
+.rail-player-image { inset: 1px; width: 48px; height: 48px; }
+.rail-initial { position: relative; font-size: 22px; line-height: 26px; font-weight: 500; }
+.rail-selection { position: absolute; width: 56px; height: 56px; top: -3px; left: -3px; pointer-events: none; }
+.rail-avatar.selected-team, .rail-avatar.selected-lady, .rail-avatar.selected-assassination { box-shadow: none; }
+.rail-revealed::after, .rail-avatar.selected-lady::after, .rail-avatar.selected-assassination::after { content: ''; position: absolute; inset: -3px; border: 2px solid #d7b978; border-radius: 50%; pointer-events: none; }
+.rail-revealed::after { border-color: #d7898c; }
+.rail-number { color: #d7b978; font-size: 11px; line-height: 15px; margin-top: 4px; }
+.rail-name { width: 100%; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #95a6a5; font-size: 10px; line-height: 13px; }
+.rail-crown, .rail-done { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 50%; z-index: 2; }
+.rail-crown { top: -8px; right: -8px; width: 21px; height: 21px; background: #d7b978; }
+.rail-crown image { width: 13px; height: 13px; }
+.rail-done { right: -8px; bottom: -3px; width: 17px; height: 17px; border: 1px solid #95a6a5; background: #344b49; }
+.rail-done image { width: 11px; height: 11px; }
+.rail-identity { position: absolute; left: -4px; bottom: -5px; display: flex; align-items: center; gap: 2px; z-index: 2; }
+.rail-identity knowledge-mark { --identity-mark-size: 17px; --identity-mark-font-size: 10px; --identity-mark-padding: 4px; --guess-question-font-size: 9px; }
+.rail-self, .rail-lady { min-width: 17px; border-radius: 5px; height: 17px; padding: 0 3px; text-align: center; background: #344b49; color: #e8efec; line-height: 17px; font-size: 10px; }
+.rail-lady { position: absolute; left: -3px; top: -5px; z-index: 2; color: #e8efec; }
+.rail-disabled { opacity: .55; }
+@media (max-height: 740px) {
+  .rail-seat { height: 70px; padding-top: 0; }
+  .rail-avatar { transform: scale(.86); transform-origin: top center; margin-bottom: -7px; }
+  .rail-number { margin-top: 0; }
+}

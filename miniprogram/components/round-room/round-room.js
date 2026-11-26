@@ -1,0 +1,28 @@
+const { readNavigationMetrics } = require('../../utils/guest-navigation');
+
+Component({
+  options: { multipleSlots: true },
+  properties: { scene: Object, guessEnabled: Boolean, busy: Boolean },
+  data: { left: [], right: [], navTop: 56, navWidth: 268 },
+  observers: {
+    'scene.players'(players) {
+      if (!Array.isArray(players)) return;
+      const split = Math.ceil(players.length / 2);
+      this.setData({ left: players.slice(0, split), right: players.slice(split) });
+    },
+  },
+  lifetimes: { attached() { this.updateNavigation(); } },
+  pageLifetimes: { resize() { this.updateNavigation(); } },
+  methods: {
+    updateNavigation() {
+      const { navTop, navWidth } = readNavigationMetrics();
+      this.setData({ navTop, navWidth });
+    },
+    openRole() { this.triggerEvent('role'); },
+    openHistory() { this.triggerEvent('history'); },
+    openMore() { this.triggerEvent('more'); },
+    select(e) { this.triggerEvent('select', e.detail); },
+    guess(e) { this.triggerEvent('guess', e.detail); },
+    mission(e) { this.triggerEvent('mission', { missionNo: Number(e.currentTarget.dataset.mission) }); },
+  },
+});

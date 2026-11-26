@@ -1,4 +1,3 @@
-const { CARDS } = require('../../utils/cards');
 const { normalizeResult, resultCards } = require('../../utils/mission-result');
 
 const TIMING = { COLLECT: 400, SHUFFLE: 900, SPREAD: 400, REVEAL_GAP: 280, FLIP: 620, PAUSE: 400 };
@@ -9,9 +8,6 @@ Component({
     successCount: Number,
     failCount: Number,
     status: String,
-    successCard: { type: String, value: CARDS.actions.SUCCESS },
-    failCard: { type: String, value: CARDS.actions.FAIL },
-    cardBack: { type: String, value: CARDS.back.ACTION },
     visible: Boolean,
   },
   data: { stage: 'COLLECT', cards: [], cardCount: 0 },
@@ -59,6 +55,11 @@ Component({
       this.animationKey = key;
       this.confirmRequested = false;
       const cards = resultCards(result);
+      // The deck comes only from counts. Shuffling it cannot associate a card with a seat.
+      for (let index = cards.length - 1; index > 0; index--) {
+        const swap = Math.floor(Math.random() * (index + 1));
+        [cards[index].type, cards[swap].type] = [cards[swap].type, cards[index].type];
+      }
       this.setData({ stage: 'COLLECT', cards, cardCount: cards.length });
       if (this.hidden) return this.recoverAnimation();
       this.later(TIMING.COLLECT, function () {
@@ -86,10 +87,13 @@ Component({
       if (this.data.visible && this.data.cards.length) this.showResult();
     },
     confirm() {
-      if (!this.data.visible || this.hidden || this.detached || this.data.stage !== 'RESULT' || this.confirmRequested) return;
+      if (this.data.stage === 'RESULT') this.dismiss();
+    },
+    dismiss() {
+      if (!this.data.visible || this.hidden || this.detached || this.confirmRequested) return;
+      this.cancelTimer();
       this.confirmRequested = true;
       this.triggerEvent('confirm', { missionNo: this.data.missionNo });
     },
-    ignoreTouch() {},
   },
 });
