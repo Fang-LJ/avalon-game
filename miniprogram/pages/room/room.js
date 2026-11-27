@@ -314,7 +314,7 @@ Page({
       finishedGroups: game.phase === 'FINISHED' ? ui.finishedGroups(game.identities, game.winner) : [],
       missionDetail: ['ROLE_CONFIRM', 'FINISHED'].includes(game.phase) ? null : this.data.missionDetail,
       ...(newPhase && game.phase === 'ASSASSINATION'
-        ? { roleOverlay: false, ladyResult: null, ladyResultGameId: null, missionDetail: null } : {}),
+        ? { roleOverlay: false, missionDetail: null } : {}),
       // Keep the existing result reveal authoritative and atomic with the advanced server phase.
       ...this.missionResultUpdate(game),
       ...(['ASSASSINATION', 'FINISHED', 'ROLE_CONFIRM'].includes(game.phase)
@@ -892,15 +892,28 @@ Page({
   },
   closeHistory() { this.setData({ historyOpen: false }); },
   inspectLady() {
-    if (!this.data.ladyTarget) return;
+    const { game, room, ladyTarget } = this.data;
+    if (!game || !room || !ladyTarget) return;
+    const { gameId } = game;
+    const inspectorId = room.myPlayerId;
+    const isCurrentInspector = () => this.active !== false &&
+      this.data.game?.gameId === gameId && this.data.room?.myPlayerId === inspectorId;
     return this.run(async () => {
-      const gameId = this.data.game.gameId;
-      const result = await api.inspectLady(gameId, this.data.ladyTarget);
-      this.setData({ ladyResult: result, ladyResultGameId: gameId });
+      if (!isCurrentInspector()) return;
+      const { alignment, targetPlayerId, targetSeatNo, targetNickname } = await api.inspectLady(gameId, ladyTarget);
+      if (!isCurrentInspector()) return;
+      const side = alignment === 'GOOD' ? { alignmentLabel: '正义阵营', tone: 'good' }
+        : alignment === 'EVIL' ? { alignmentLabel: '邪恶阵营', tone: 'evil' } : null;
+      if (!side) return;
+      const target = this.data.room.players.find(player => player.playerId === (targetPlayerId ?? ladyTarget));
+      const seatNo = targetSeatNo ?? target?.seatNo;
+      const nickname = targetNickname || target?.nickname;
+      const targetLabel = [seatNo != null ? `${seatNo} 号` : '', nickname].filter(Boolean).join(' · ');
+      this.setData({ ladyResult: { targetLabel, ...side, inspectorId }, ladyResultGameId: gameId });
     });
   },
   dismissLady() {
-    this.setData({ ladyResult: null });
+    this.setData({ ladyResult: null, ladyResultGameId: null });
   },
   roomMoreScope() {
     const { roomId, room, game } = this.data;

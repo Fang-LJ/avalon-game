@@ -60,8 +60,8 @@ function playersForRound(players, selected, game) {
       ...ui.privateKnowledge(player), initial: player.isBot ? '机' : ui.initial(player.nickname),
       seatLabel: String(player.seatNo).padStart(2, '0'), selected: chosen,
       selectionClass: chosen ? selection : '', leader: player.playerId === game.leaderPlayerId,
-      lady: game.ladyHolderPlayerId != null && player.playerId === game.ladyHolderPlayerId ||
-        game.ladyHolderSeatNo != null && player.seatNo === game.ladyHolderSeatNo,
+      lady: game.ladyEnabled !== false && (game.ladyHolderPlayerId != null && player.playerId === game.ladyHolderPlayerId ||
+        game.ladyHolderSeatNo != null && player.seatNo === game.ladyHolderSeatNo),
     };
   });
 }

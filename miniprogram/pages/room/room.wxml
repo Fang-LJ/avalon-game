@@ -1,6 +1,6 @@
 <import src="../../styles/round-room.wxml" />
 <view
-  class="page room-page {{board ? 'round-page' : ''}} {{!game || game.phase === 'ROLE_CONFIRM' ? 'preparation-page' : ''}}"
+  class="page room-page {{board ? 'round-page' : ''}} {{ladyResult ? 'round-result-theme' : ''}} {{!game || game.phase === 'ROLE_CONFIRM' ? 'preparation-page' : ''}}"
   wx:if="{{room}}"
 >
   <page-head
@@ -192,18 +192,15 @@
       <button class="btn" bindtap="closeRoleOverlay">我已查看</button>
     </view>
   </view>
-  <view wx:if="{{ladyResult}}" class="private-overlay">
-    <view class="card private-result">
-      <view class="muted small">湖中仙女结果（仅你可见）</view>
-      <view
-        class="{{ladyResult.alignment === 'GOOD' ? 'good' : 'evil'}} result-alignment"
-      >
-        {{ladyResult.targetNickname}} 属于：{{ladyResult.alignment}}
-      </view>
-      <view class="muted small">湖中仙女已传给该玩家，对局已自动推进。</view>
-      <button class="btn" bindtap="dismissLady">我已知晓</button>
+  <round-result-dialog wx:if="{{ladyResult && ladyResultGameId === game.gameId && ladyResult.inspectorId === room.myPlayerId && !sceneResult}}"
+    title="湖中仙女" status="仅你可见" tone="muted" ready="{{true}}"
+    bind:close="dismissLady" bind:confirm="dismissLady">
+    <view class="lady-result-copy">
+      <view class="lady-result-target">{{ladyResult.targetLabel}}</view>
+      <view class="lady-result-alignment {{ladyResult.tone}}">{{ladyResult.alignmentLabel}}</view>
+      <view class="lady-result-hint">湖中仙女已转交给该玩家</view>
     </view>
-  </view>
+  </round-result-dialog>
 </view>
 <view wx:else class="page">
   <page-head title="阿瓦隆" subtitle="正在进入房间…" />

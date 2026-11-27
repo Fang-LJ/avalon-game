@@ -1,7 +1,7 @@
 .result-table { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 62px; margin: 14px 0 10px; }
 .result-card { box-sizing: border-box; width: 47px; height: 57px; flex-shrink: 1; border: 1px solid #527c8c; border-radius: 7px; display: flex; align-items: center; justify-content: center; background: #233c42; transition: transform .38s ease, background-color .24s ease; }
-.result-card.SUCCESS { background: #233d36; border-color: #78c4aa; }
-.result-card.FAIL { background: #3e2a2d; border-color: #d7898c; }
+.result-card.SUCCESS { background: #233d36; border-color: var(--round-good); }
+.result-card.FAIL { background: #3e2a2d; border-color: var(--round-evil); }
 .result-card-icon { width: 25px; height: 25px; animation: reveal .32s ease both; }
 .deck-COLLECT .result-card { transform: translateX(calc(var(--offset) * -48px)); }
 .deck-SHUFFLE .result-card { animation: shuffle .44s ease-in-out 2; }
@@ -12,5 +12,5 @@
 @keyframes reveal { from { transform: rotateY(90deg); } to { transform: rotateY(0); } }
 .mission-result-counts { min-height: 35px; font-size: 13px; line-height: 19px; }
 .result-count-text { min-height: 19px; }
-.result-anonymous { color: #95a6a5; font-size: 11px; line-height: 16px; }
+.result-anonymous { color: var(--round-muted); font-size: 11px; line-height: 16px; }
 @media (max-width: 355px) { .result-table { gap: 5px; } }

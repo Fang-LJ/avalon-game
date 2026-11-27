@@ -6,14 +6,13 @@
     <image wx:if="{{player.selected && player.selectionClass === 'selected-team'}}" class="rail-selection" src="/assets/room-v2/selection.svg" aria-hidden="{{true}}" />
     <view wx:if="{{player.leader}}" class="rail-crown" aria-label="队长"><image src="/assets/room-v2/crown.svg" aria-hidden="{{true}}" /></view>
     <view wx:if="{{player.actionDone}}" class="rail-done" aria-label="已完成"><image src="/assets/room-v2/action-done.svg" aria-hidden="{{true}}" /></view>
-    <view class="rail-identity">
-      <knowledge-mark wx:if="{{player.markType || player.knowledgeType}}" rail="{{true}}" type="{{player.knowledgeType}}" markType="{{player.markType}}" text="{{player.markText}}" tone="{{player.markClass}}" />
-      <text wx:if="{{player.me}}" class="rail-self">我</text>
+    <view wx:if="{{player.markType || player.knowledgeType}}" class="rail-identity">
+      <knowledge-mark rail="{{true}}" type="{{player.knowledgeType}}" markType="{{player.markType}}" text="{{player.markText}}" tone="{{player.markClass}}" />
     </view>
     <text wx:if="{{player.lady}}" class="rail-lady" aria-label="湖中仙女">仙</text>
   </view>
   <view class="rail-number">{{player.seatLabel}}</view>
-  <view class="rail-name">{{player.nickname}}</view>
+  <view class="rail-name {{player.me ? 'rail-name-self' : ''}}">{{player.nickname}}</view>
 </view>
 <view wx:else
   class="seat {{lobby ? 'lobby-seat' : ''}} {{compact ? 'compact' : ''}} {{formal ? 'formal' : ''}} {{dense ? 'dense' : ''}} {{player.empty ? 'empty-seat' : ''}} {{player.disabled ? 'disabled' : ''}}"

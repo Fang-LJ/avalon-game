@@ -467,13 +467,20 @@ test('all core room phase controls still invoke existing API methods', async () 
     ]),
   );
 });
-test('Lady chooser excludes past holders and result stays private to current page', async () => {
+test('Lady result is localized, uses the room seat fallback, and survives advancement within its game', async () => {
+  let inspections = 0;
   const p = pageAt('pages/room/room.js', {
     '../../services/avalon': {
-      inspectLady: async () => ({ targetNickname: '乙', alignment: 'EVIL' }),
+      inspectLady: async (gameId, targetId) => {
+        inspections++;
+        assert.equal(gameId, 5);
+        assert.equal(targetId, 2);
+        return { targetNickname: '乙', alignment: 'EVIL' };
+      },
     },
     '../../utils/socket': {},
   });
+  p.active = true;
   p.setData({
     room: {
       myPlayerId: 1,
@@ -481,27 +488,51 @@ test('Lady chooser excludes past holders and result stays private to current pag
         { playerId: 1, seatNo: 1, nickname: '甲' },
         { playerId: 2, seatNo: 2, nickname: '乙' },
       ],
-      maxPlayers: 5,
+      maxPlayers: 10,
     },
     game: {
       gameId: 5,
       phase: 'LADY_OF_LAKE',
+      ladyEnabled: true,
       ladyHolder: true,
+      ladyHolderPlayerId: 1,
       ladyEligibleTargetIds: [2],
     },
-    selectedIds: [],
   });
   p.decoratePlayers();
-  assert.equal(p.data.ladyPlayers.length, 1);
-  assert.equal(p.data.ladyPlayers[0].playerId, 2);
+  assert.deepEqual(p.data.displayPlayers.filter(player => !player.disabled).map(player => player.playerId), [2]);
   p.togglePlayer({ detail: { playerId: 1 } });
   assert.equal(p.data.ladyTarget, null);
   p.togglePlayer({ detail: { playerId: 2 } });
-  p.run = (t) => t();
+  p.run = (task) => task();
   await p.inspectLady();
-  assert.equal(p.data.ladyResult.alignment, 'EVIL');
+  assert.equal(p.data.ladyResult.targetLabel, '2 号 · 乙');
+  assert.equal(p.data.ladyResult.alignmentLabel, '邪恶阵营');
+  assert.equal(p.data.ladyResult.tone, 'evil');
+  assert.equal(p.data.ladyResult.inspectorId, 1);
   assert.equal(p.data.entries.length, 0);
+
+  p.setData(p.gameStateUpdate({ ...p.data.game, phase: 'ASSASSINATION', ladyHolderPlayerId: 2 }));
+  p.decoratePlayers();
+  assert.equal(p.data.ladyResultGameId, 5);
+  assert.deepEqual(p.data.displayPlayers.filter(player => player.lady).map(player => player.playerId), [2]);
   p.dismissLady();
+  assert.equal(inspections, 1);
+  assert.equal(p.data.ladyResult, null);
+  assert.equal(p.data.ladyResultGameId, null);
+});
+test('Lady inspection response from a previous game is discarded', async () => {
+  let resolve;
+  const p = pageAt('pages/room/room.js', {
+    '../../services/avalon': { inspectLady: () => new Promise(accept => { resolve = accept; }) },
+    '../../utils/socket': {},
+  });
+  p.run = (task) => task();
+  p.setData({ game: { gameId: 5 }, room: { myPlayerId: 1 }, ladyTarget: 2 });
+  const request = p.inspectLady();
+  p.setData({ game: { gameId: 6 } });
+  resolve({ alignment: 'GOOD', targetSeatNo: 2, targetNickname: '乙' });
+  await request;
   assert.equal(p.data.ladyResult, null);
 });
 test('stale socket callbacks cannot close or reconnect a newer page session', () => {
