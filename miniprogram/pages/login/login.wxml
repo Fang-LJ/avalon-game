@@ -1,25 +1,27 @@
-<view class="page ui-v3-page login-page">
+<view class="page parchment-page login-page">
   <view class="brand" style="padding-top: {{brandTop}}px;">
     <view class="brand-mark">
-      <image src="/assets/ui-v3/ac574.svg" aria-hidden="{{true}}" />
       <text>A</text>
     </view>
-    <view class="brand-name">阿瓦隆</view>
+    <view class="brand-name">圆桌秘境</view>
     <view class="brand-english">AVALON</view>
+    <view class="brand-tagline">一场关于信任与谎言的桌游</view>
   </view>
   <view class="guest-features">
     <button wx:for="{{guestFeatures}}" wx:key="key" class="guest-feature" data-key="{{item.key}}" bindtap="openGuestFeature">
       <image class="feature-icon" src="/assets/ui-v3/{{item.icon}}.svg" mode="aspectFit" aria-hidden="{{true}}" />
-      <text>{{item.label}}</text>
+      <view class="feature-copy">
+        <view class="feature-title">{{item.label}}</view>
+        <view class="feature-description">{{item.description}}</view>
+      </view>
     </button>
   </view>
   <view class="login-actions">
-    <button class="v3-primary login-button" bindtap="login" loading="{{busy || checking}}" disabled="{{!agreed || busy || checking}}">微信授权登录</button>
+    <button class="parchment-primary login-button" bindtap="login" loading="{{busy || checking}}" disabled="{{!agreed || busy || checking}}">微信授权登录</button>
     <view class="error center" wx:if="{{error}}">{{error}}</view>
     <view class="agreement-area">
       <button class="agreement-checkbox {{agreed ? 'checked' : ''}}" aria-role="checkbox" aria-checked="{{agreed}}" aria-label="同意用户服务协议和隐私政策" bindtap="toggleAgreement">
-        <view class="agreement-circle">
-          <image wx:if="{{agreed}}" src="/assets/ui-v3/faae0.svg" class="consent-checked" aria-hidden="{{true}}" />
+        <view class="agreement-box">
           <text wx:if="{{agreed}}">✓</text>
         </view>
       </button>

@@ -1,29 +1,55 @@
-@import "../../styles/ui-v3.wxss";
-.profile-page { display: flex; flex-direction: column; padding-bottom: max(72px, calc(38px + env(safe-area-inset-bottom))); }
+@import "../../styles/parchment-page.wxss";
+
+.profile-page { display: flex; flex-direction: column; padding-bottom: calc(30px + env(safe-area-inset-bottom)); }
+.profile-page > .v3-nav-wrap { position: sticky; top: 0; z-index: 30; flex-shrink: 0; background: var(--round-bg); }
+.profile-state { padding: 18px 16px; color: var(--round-muted); }
 .profile-content { flex-shrink: 0; }
-.profile-avatar-section { margin-top: 103.846rpx; padding-bottom: 67.308rpx; border-bottom: 1px solid var(--border); }
-.avatar-button { display: flex; flex-direction: column; align-items: center; width: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: var(--text); line-height: 1; }
-.avatar-button::after { border: 0; }
-.profile-avatar { width: 112px; height: 112px; font-size: 36px; line-height: 52px; }
-.profile-avatar .v3-avatar-base { width: 112px; height: 112px; }
-.avatar-edit-badge { position: absolute; z-index: 2; right: -6px; bottom: -3px; width: 35px; height: 35px; }
-.avatar-edit-bg { position: absolute; left: 0; top: 0; width: 35px; height: 35px; }
-.avatar-edit-camera { position: absolute; left: 8px; top: 7px; width: 19px; height: 19px; }
-.avatar-hint { margin-top: 20px; color: var(--muted); font-size: 13px; font-weight: 500; line-height: 19px; }
-.profile-field { margin-top: 46.154rpx; }
-.nickname-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 15px; font-weight: 500; line-height: 22px; }
-.wechat-nickname { display: block; flex-shrink: 0; margin: -8px 0 -8px 0; padding: 8px 0 8px 12px; border: 0; background: transparent; color: var(--gold); font-size: 13px; font-weight: 500; line-height: 22px; }
-.wechat-nickname::after { border: 0; }
-.nickname-input { width: 100%; height: 60px; margin-top: 17px; padding: 0 16px; border: 1px solid var(--border); border-radius: 28.846rpx; background: var(--elevated); color: var(--text); font-size: 18px; font-weight: 500; line-height: 60px; }
-.input-placeholder { color: var(--muted); }
-.nickname-hint { margin: 12px 2px 0; color: var(--muted); font-size: 12px; line-height: 17px; }
-.profile-actions { flex-shrink: 0; margin-top: calc(103.846rpx + 16px); }
-.profile-skip { width: 100%; min-height: 44px; margin: 12px 0 0; padding: 12px 0; border: 0; background: transparent; color: var(--muted); font-size: 13px; font-weight: 500; line-height: 19px; }
-.profile-skip::after { border: 0; }
-.avatar-sheet-mask { position: fixed; z-index: 100; inset: 0; display: flex; align-items: flex-end; background: rgba(0, 0, 0, .6); }
-.avatar-sheet { width: 100%; padding: 18px 38.462rpx max(27px, env(safe-area-inset-bottom)); border: 1px solid var(--border); border-radius: 22px 22px 0 0; background: var(--bg); }
-.avatar-sheet-title { margin-bottom: 18px; font-size: 18px; font-weight: 700; line-height: 26px; }
-.avatar-source { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 55px; margin: 0; padding: 14px 15px; border: 1px solid var(--border); border-radius: 14px; background: var(--elevated); color: var(--text); font-size: 15px; font-weight: 500; line-height: 22px; text-align: left; }
-.avatar-source + .avatar-source { margin-top: 14px; }
-.avatar-source::after { border: 0; }
+.profile-avatar-section { margin-top: 32px; padding-bottom: 28px; border-bottom: 1px solid var(--round-strong-border); }
+.avatar-button { display: flex; flex-direction: column; align-items: center; width: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: var(--round-text); line-height: 1; }
+.avatar-button::after, .wechat-nickname::after, .profile-skip::after, .avatar-source::after { border: 0; }
+.profile-avatar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  height: 112px;
+  border: 1.5px solid var(--round-gold-border);
+  border-radius: 50%;
+  background: var(--round-avatar-bg);
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 52px;
+}
+.profile-avatar-photo { width: 100%; height: 100%; border-radius: 50%; }
+.avatar-edit-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 35px;
+  height: 35px;
+  border: 1px solid var(--round-gold-border);
+  border-radius: 50%;
+  background: var(--round-card);
+}
+.avatar-edit-camera { width: 19px; height: 19px; }
+.avatar-hint { margin-top: 15px; color: var(--round-muted); font-size: 13px; line-height: 19px; }
+.profile-field { margin-top: 20px; }
+.nickname-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; font-weight: 600; line-height: 22px; }
+.wechat-nickname { display: block; flex-shrink: 0; margin: -8px 0; padding: 8px 0 8px 12px; border: 0; background: transparent; color: var(--round-gold); font-size: 13px; font-weight: 600; line-height: 22px; }
+.nickname-input { width: 100%; height: 49px; margin-top: 12px; padding: 0 12px; border: 1px solid var(--round-border); border-radius: 8px; background: var(--round-card); color: var(--round-text); font-size: 17px; }
+.input-placeholder { color: var(--round-muted); }
+.nickname-hint { margin: 8px 2px 0; color: var(--round-muted); font-size: 12px; line-height: 17px; }
+.profile-actions { flex-shrink: 0; margin-top: 32px; }
+.profile-skip { width: 100%; min-height: 44px; margin: 8px 0 0; padding: 12px 0; border: 0; background: transparent; color: var(--round-muted); font-size: 13px; line-height: 19px; }
+.avatar-sheet-mask { position: fixed; z-index: 100; inset: 0; display: flex; align-items: flex-end; background: var(--round-mask); }
+.avatar-sheet { width: 100%; padding: 18px 38.462rpx max(24px, env(safe-area-inset-bottom)); border: 1px solid var(--round-strong-border); border-radius: 10px 10px 0 0; background: var(--round-card); }
+.avatar-sheet-title { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--round-divider); font-size: 18px; font-weight: 700; line-height: 26px; }
+.avatar-source { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 10px 12px; border: 1px solid var(--round-border); border-radius: 8px; background: var(--round-card); color: var(--round-text); font-size: 15px; font-weight: 500; line-height: 22px; text-align: left; }
+.avatar-source + .avatar-source { margin-top: 10px; }
 .avatar-source image { width: 22px; height: 22px; flex-shrink: 0; }
+.avatar-source[disabled], .nickname-input[disabled] { background: var(--round-avatar-bg) !important; color: var(--round-disabled-text) !important; opacity: 1; }
+.avatar-button[disabled], .wechat-nickname[disabled], .profile-skip[disabled] { background: transparent !important; color: var(--round-disabled-text) !important; opacity: 1; }

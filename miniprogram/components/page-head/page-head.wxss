@@ -31,3 +31,5 @@
 .v3-head .subtitle { margin-top: 0; padding-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; line-height: 20px; }
 .v3-head .v3-back-title { display: flex; align-items: center; gap: 10px; font-size: 24px; line-height: 35px; }
 .v3-back-icon { width: 21px; height: 21px; flex-shrink: 0; }
+
+.parchment-back-icon { width: 10px; height: 10px; margin: 0 4px; flex-shrink: 0; border: solid var(--round-gold); border-width: 0 0 2px 2px; transform: rotate(45deg); }

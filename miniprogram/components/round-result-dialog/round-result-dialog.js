@@ -4,6 +4,7 @@ Component({
     status: String,
     tone: String,
     ready: Boolean,
+    danger: Boolean,
     showCancel: Boolean,
     closeOnMask: { type: Boolean, value: true },
     confirmText: { type: String, value: '确认' },

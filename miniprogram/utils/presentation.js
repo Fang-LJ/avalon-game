@@ -333,15 +333,16 @@ function missionDetail(timeline, players, missionNo) {
     ...(proposal.dark ? { dark: true, approveCount: proposal.approveCount, rejectCount: proposal.rejectCount } : {}),
     cards: cards.map(({ index, type }) => ({ index, type })) };
 }
+const RULES_TEXT = '5–10 人 · 后端自动裁定。队长选人，全员严格过半通过后执行任务；正义只能出成功，邪恶可出成功或失败。三个任务失败或必做轮提案被否决：邪恶获胜。三个成功后刺杀梅林决定胜负；刺客也可提前发动刺杀。进入刺杀后所有邪恶身份公开，不能返回任务，刺中梅林邪恶胜，否则正义胜。7 人以上第 4 任务需 2 张失败票。仅 10 人局在第 2/3/4 任务后使用湖中仙女。梅林看不到莫德雷德；派西维尔看到梅林/莫甘娜；刺杀前奥伯伦与邪恶同伴互不可见。';
 function showRules() {
   wx.showModal({
     title: '规则与角色说明',
-    content:
-      '5–10 人 · 后端自动裁定。队长选人，全员严格过半通过后执行任务；正义只能出成功，邪恶可出成功或失败。三个任务失败或必做轮提案被否决：邪恶获胜。三个成功后刺杀梅林决定胜负；刺客也可提前发动刺杀。进入刺杀后所有邪恶身份公开，不能返回任务，刺中梅林邪恶胜，否则正义胜。7 人以上第 4 任务需 2 张失败票。仅 10 人局在第 2/3/4 任务后使用湖中仙女。梅林看不到莫德雷德；派西维尔看到梅林/莫甘娜；刺杀前奥伯伦与邪恶同伴互不可见。',
+    content: RULES_TEXT,
     showCancel: false,
   });
 }
 module.exports = {
+  RULES_TEXT,
   ROLE_CONFIGS,
   ROLE_MARKS,
   roleConfig,

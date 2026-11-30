@@ -9,5 +9,6 @@
 .dialog-actions { display: flex; gap: 9px; }
 .dialog-confirm, .dialog-cancel { flex: 1; min-width: 0; box-sizing: border-box; width: 100%; height: 35px; margin: 9px 0 0; padding: 0 6px; border: 1px solid var(--round-text); border-radius: 8px; background: var(--round-text); color: var(--round-card); font-size: 14px; font-weight: 600; line-height: 33px; }
 .dialog-cancel { background: var(--round-card); border-color: var(--round-border); color: var(--round-text); }
+.dialog-confirm.is-danger { background: var(--round-card); border-color: var(--round-evil); color: var(--round-evil); }
 .dialog-cancel::after, .dialog-confirm::after { border: 0; }
 .dialog-confirm[disabled] { background: var(--round-avatar-bg) !important; border-color: var(--round-border); color: var(--round-disabled-text) !important; font-weight: 400; opacity: 1; }

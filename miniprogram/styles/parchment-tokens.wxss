@@ -1,0 +1,24 @@
+/* Imported by parchment pages and the bottom navigation only. */
+page, .parchment-tab-bar {
+  --round-bg: #F0EBE1;
+  --round-card: #F9F6EC;
+  --round-panel: #E9E3D3;
+  --round-avatar-bg: #E5DFD1;
+  --round-strong-border: #B8AF9E;
+  --round-border: #CDC4B3;
+  --round-divider: #D9D0C0;
+  --round-text: #29271F;
+  --round-muted: #686254;
+  --round-seat: #777063;
+  --round-gold: #80602B;
+  --round-disabled-text: #9C9486;
+  --round-gold-border: #A17B36;
+  --round-blue: #28699C;
+  --round-picked-bg: #E3EAF0;
+  --round-good: #287652;
+  --round-good-panel: #DFE9DF;
+  --round-evil: #B43B4A;
+  --round-evil-panel: #F1DFDC;
+  --round-mask: rgba(41, 39, 31, 0.32);
+  --round-dialog-radius: 10px;
+}

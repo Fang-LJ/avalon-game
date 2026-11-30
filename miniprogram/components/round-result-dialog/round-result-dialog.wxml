@@ -6,7 +6,7 @@
     <slot />
     <view class="dialog-actions">
       <button wx:if="{{showCancel}}" class="dialog-cancel" bindtap="close">取消</button>
-      <button class="dialog-confirm" disabled="{{!ready}}" bindtap="confirm">{{confirmText}}</button>
+      <button class="dialog-confirm {{danger ? 'is-danger' : ''}}" disabled="{{!ready}}" bindtap="confirm">{{confirmText}}</button>
     </view>
   </view>
 </view>

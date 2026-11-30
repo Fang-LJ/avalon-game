@@ -9,11 +9,17 @@ Page({
     contentTop: 88,
     error: '',
     mockLogin: false,
+    dialog: '',
+    rulesText: ui.RULES_TEXT,
   },
   onShow() {
     if (!auth.requireSession()) return;
-    this.setData({ contentTop: readNavigationMetrics().contentTop });
+    this.updateLayout();
     this.load();
+  },
+  onResize() { this.updateLayout(); },
+  updateLayout() {
+    this.setData({ contentTop: readNavigationMetrics().contentTop });
   },
   async load() {
     try {
@@ -34,7 +40,8 @@ Page({
   history() {
     wx.reLaunch({ url: '/pages/history/history' });
   },
-  rules: ui.showRules,
+  rules() { this.setData({ dialog: 'rules' }); },
+  closeDialog() { this.setData({ dialog: '' }); },
   agreement() { wx.navigateTo({ url: '/pages/legal/legal?type=agreement' }); },
   privacy() { wx.navigateTo({ url: '/pages/legal/legal?type=privacy' }); },
   about() {
@@ -45,7 +52,10 @@ Page({
       showCancel: false,
     });
   },
-  logout() {
+  logout() { this.setData({ dialog: 'logout' }); },
+  confirmLogout() {
+    if (this.data.dialog !== 'logout') return;
+    this.closeDialog();
     auth.logout();
     wx.reLaunch({ url: '/pages/login/login' });
   },

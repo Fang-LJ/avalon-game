@@ -1,22 +1,26 @@
-<view class="page ui-v3-page ui-v3-tabs history-page">
-  <view class="v3-nav-wrap">
-  <page-head v3="{{true}}" title="历史战绩" />
-  </view>
-  <view class="v3-card history-overview">
-    <view class="overview-row overview-label"><text>对局概览</text><text>胜率</text></view>
-    <view class="overview-row overview-values"><view class="history-total">{{stats ? stats.totalGames : '—'}} 场已结算</view><view class="history-rate">{{stats ? stats.winRate : 0}}%</view></view>
+<view class="page parchment-page parchment-tabs history-page" style="padding-top:{{contentTop}}px;">
+  <view class="parchment-heading">历史战绩</view>
+  <view class="parchment-card history-overview">
+    <view class="overview-row overview-label"><text>已结算对局</text><text>胜率</text></view>
+    <view class="overview-row overview-values"><view class="history-total">{{stats ? stats.totalGames : '—'}}</view><view class="history-rate">{{stats ? stats.winRate : 0}}%</view></view>
     <view class="record-bar"><view class="record-wins" style="width:{{recordWinPercent}}%;"></view><view class="record-losses" style="width:{{recordLossPercent}}%;"></view></view>
-    <view class="record-legend"><text class="good">● {{stats ? stats.wins : 0}} 胜</text><text class="evil">{{stats ? stats.losses : 0}} 负 ●</text></view>
+    <view class="overview-row record-legend"><text class="good">{{stats ? stats.wins : 0}} 胜</text><text class="evil">{{stats ? stats.losses : 0}} 负</text></view>
   </view>
   <view class="history-filters">
     <button wx:for="{{filters}}" wx:key="key" class="record-filter filter-{{item.tone}} {{alignment === item.key ? 'selected' : ''}}" data-key="{{item.key}}" bindtap="filter" aria-pressed="{{alignment === item.key}}">
       <text>{{item.label}}</text>
     </button>
   </view>
-  <view wx:for="{{items}}" wx:key="gameId" class="outcome-card history-game outcome-{{item.outcome}}" data-id="{{item.gameId}}" bindtap="replay">
-    <view class="outcome-title"><text class="outcome-role {{item.roleTone}}">{{item.roleName}}</text><text class="outcome-size">· {{item.playerCount}}人局</text></view>
-    <view class="outcome-result">{{item.outcomeText}}</view>
-    <view class="outcome-meta"><text class="outcome-time">{{item.timeText}}</text><text class="outcome-replay">查看复盘 →</text></view>
+  <view wx:for="{{items}}" wx:key="gameId" class="parchment-card history-game outcome-{{item.outcome}}" data-id="{{item.gameId}}" bindtap="replay">
+    <view class="history-game-head">
+      <view class="history-game-player"><text class="history-role role-{{item.roleTone}}">{{item.roleName}}</text><text class="history-size"> · {{item.playerCount}} 人局</text></view>
+      <text class="history-badge">{{item.outcome === 'win' ? '胜利' : item.outcome === 'loss' ? '失败' : '已结束'}}</text>
+    </view>
+    <view class="history-result">{{item.outcomeText}}</view>
+    <view class="history-meta">
+      <text>{{item.timeText}}{{item.roomCode ? ' · 房间 ' + item.roomCode : ''}}</text>
+      <text class="history-replay">查看复盘 ›</text>
+    </view>
   </view>
   <view wx:if="{{error}}" class="error" bindtap="retry">{{error}}</view>
   <view wx:elif="{{loading}}" class="empty">正在加载…</view>

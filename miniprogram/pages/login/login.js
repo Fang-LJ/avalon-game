@@ -13,10 +13,10 @@ Page({
     currentMockKey: '1',
     brandTop: 90,
     guestFeatures: [
-      { key: 'rules', label: '游戏规则', icon: '32b52' },
-      { key: 'roles', label: '角色介绍', icon: 'a8b8f' },
-      { key: 'configuration', label: '人数配置', icon: '89d50' },
-      { key: 'demo', label: '体验玩法', icon: '4ca01' },
+      { key: 'rules', label: '游戏规则', description: '了解玩法', icon: '32b52' },
+      { key: 'roles', label: '角色介绍', description: '认识各个角色', icon: 'a8b8f' },
+      { key: 'configuration', label: '人数配置', description: '查看任务人数', icon: '89d50' },
+      { key: 'demo', label: '体验玩法', description: '无需登录', icon: '4ca01' },
     ],
   },
   onLoad() {

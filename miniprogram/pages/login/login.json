@@ -1,4 +1,7 @@
 {
   "navigationStyle": "custom",
-  "backgroundColor": "#0d1711"
+  "backgroundColor": "#F0EBE1",
+  "navigationBarTextStyle": "black",
+  "navigationBarBackgroundColor": "#F0EBE1",
+  "backgroundTextStyle": "dark"
 }

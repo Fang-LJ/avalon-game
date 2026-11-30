@@ -2,5 +2,9 @@
   "navigationBarTitleText": "协议阅读",
   "usingComponents": {
     "guest-header": "/components/guest-header/guest-header"
-  }
+  },
+  "navigationBarTextStyle": "black",
+  "navigationBarBackgroundColor": "#F0EBE1",
+  "backgroundColor": "#F0EBE1",
+  "backgroundTextStyle": "dark"
 }

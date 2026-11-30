@@ -1,8 +1,10 @@
 const api = require('../../services/avalon');
 const auth = require('../../services/auth');
 const { historyCard } = require('../../utils/history-presentation');
+const { readNavigationMetrics } = require('../../utils/guest-navigation');
 Page({
   data: {
+    contentTop: 88,
     stats: null,
     items: [],
     page: 0,
@@ -13,9 +15,15 @@ Page({
     recordWinPercent: 0,
     recordLossPercent: 0,
     filters: [
+      { key: '', tone: 'all', label: '全部' },
       { key: 'GOOD', tone: 'good', label: '正义' },
       { key: 'EVIL', tone: 'evil', label: '邪恶' },
     ],
+  },
+  onLoad() { this.updateLayout(); },
+  onResize() { this.updateLayout(); },
+  updateLayout() {
+    this.setData({ contentTop: readNavigationMetrics().contentTop });
   },
   onShow() {
     if (!auth.requireSession()) return;
@@ -59,10 +67,10 @@ Page({
   },
   filter(e) {
     const key = e.currentTarget.dataset.key;
-    if (key !== 'GOOD' && key !== 'EVIL') return;
-    this.setData({
-      alignment: this.data.alignment === key ? '' : key,
-    });
+    if (key !== '' && key !== 'GOOD' && key !== 'EVIL') return;
+    const alignment = this.data.alignment === key ? '' : key;
+    if (alignment === this.data.alignment) return;
+    this.setData({ alignment });
     return this.load(true);
   },
   more() {

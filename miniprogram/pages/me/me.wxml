@@ -1,15 +1,15 @@
-<view class="page ui-v3-page ui-v3-tabs me-page" style="padding-top:{{contentTop}}px;">
+<view class="page parchment-page parchment-tabs me-page" style="padding-top:{{contentTop}}px;">
+  <view class="parchment-heading">我的</view>
   <view wx:if="{{error}}" class="error" bindtap="load">{{error}}</view>
-  <view class="v3-card profile-entry" bindtap="editProfile">
-    <view class="v3-avatar me-avatar">
-      <image class="v3-avatar-base" src="/assets/ui-v3/ee5b8.svg" aria-hidden="{{true}}" />
-      <image wx:if="{{profile.avatarUrl}}" class="v3-avatar-photo" src="{{profile.avatarUrl}}" mode="aspectFill" />
-      <text wx:else class="v3-avatar-letter">{{profile.initial || 'A'}}</text>
+  <view class="parchment-card profile-entry" bindtap="editProfile">
+    <view class="me-avatar">
+      <image wx:if="{{profile.avatarUrl}}" class="me-avatar-photo" src="{{profile.avatarUrl}}" mode="aspectFill" />
+      <text wx:else>{{profile.initial || 'A'}}</text>
     </view>
     <view class="profile-copy"><view class="profile-name">{{profile.nickname || '正在加载…'}}</view><view class="profile-connection">{{mockLogin ? '本地测试账号' : '微信账号已连接'}}</view></view>
     <image class="edit-profile-icon" src="/assets/ui-v3/62e26.svg" aria-label="编辑头像与昵称" />
   </view>
-  <view class="v3-card my-data">
+  <view class="parchment-card my-data">
     <view class="my-data-title">我的战绩</view>
     <view class="my-metrics">
       <view class="my-metric"><view class="metric-value">{{stats ? stats.totalGames : '—'}}</view><view class="metric-label">总对局</view></view>
@@ -18,15 +18,21 @@
     </view>
   </view>
   <view class="menu-group-label">游戏</view>
-  <view class="v3-card settings-menu">
+  <view class="parchment-card settings-menu">
     <view class="settings-row" bindtap="history"><text>历史战绩</text><image src="/assets/ui-v3/4a70d.svg" aria-hidden="{{true}}" /></view>
     <view class="settings-row" bindtap="rules"><text>规则与角色说明</text><image src="/assets/ui-v3/4a70d.svg" aria-hidden="{{true}}" /></view>
   </view>
   <view class="menu-group-label">更多</view>
-  <view class="v3-card settings-menu">
+  <view class="parchment-card settings-menu">
     <view class="settings-row" bindtap="agreement"><text>用户服务协议</text><image src="/assets/ui-v3/4a70d.svg" aria-hidden="{{true}}" /></view>
     <view class="settings-row" bindtap="privacy"><text>隐私政策</text><image src="/assets/ui-v3/4a70d.svg" aria-hidden="{{true}}" /></view>
   </view>
   <button class="logout-button" bindtap="logout">退出登录</button>
   <app-tab-bar active="me" v3="{{true}}" />
+  <round-result-dialog wx:if="{{dialog === 'logout'}}" title="退出登录" ready="{{true}}" danger="{{true}}" show-cancel="{{true}}" confirm-text="退出登录" bindclose="closeDialog" bindconfirm="confirmLogout">
+    <view class="me-dialog-copy">确定退出当前账号吗？</view>
+  </round-result-dialog>
+  <round-result-dialog wx:elif="{{dialog === 'rules'}}" title="规则与角色说明" ready="{{true}}" bindclose="closeDialog" bindconfirm="closeDialog">
+    <scroll-view scroll-y="{{true}}" class="me-dialog-copy rules-copy">{{rulesText}}</scroll-view>
+  </round-result-dialog>
 </view>

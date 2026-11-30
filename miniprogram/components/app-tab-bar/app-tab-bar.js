@@ -3,9 +3,9 @@ Component({
   properties: { active: String, v3: Boolean },
   data: {
     v3Icons: {
-      index: { index: '469dc', history: '704a9', me: '3bb5b' },
-      history: { index: 'd397d', history: '37192', me: '3bb5b' },
-      me: { index: 'b731c', history: '0dad3', me: 'fe44b' },
+      index: { inactive: 'ui-v3-round2/d397d', active: 'ui-v3-round2/469dc' },
+      history: { inactive: 'ui-v3-round2/704a9', active: 'ui-v3-round2/37192' },
+      me: { inactive: 'ui-v3-round2/3bb5b', active: 'ui-v3/fe44b' },
     },
     tabs: [
       { key: 'index', icon: '⌂', label: '首页' },

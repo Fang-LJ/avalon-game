@@ -1,11 +1,39 @@
-/* Shared by home and history; keep personal result distinct from winning camp. */
-.ui-v3-page .outcome-card { min-height: 109px; padding: 12px 16px; border: 1.5px solid #354a3c; border-radius: 34.615rpx; background: #17241c; }
-.ui-v3-page .outcome-win { border-color: var(--good); }
-.ui-v3-page .outcome-loss { border-color: var(--evil); }
-.outcome-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; line-height: 24px; }
-.outcome-role { font-size: 18px; font-weight: 700; }
-.outcome-size { color: var(--text); font-size: 16px; font-weight: 500; }
-.outcome-result { margin-top: 12px; color: var(--text); font-size: 16px; font-weight: 500; line-height: 22px; }
-.outcome-meta { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-top: 12px; color: var(--muted); font-size: 11px; line-height: 16px; }
-.outcome-time { min-width: 0; overflow-wrap: anywhere; }
-.outcome-replay { flex-shrink: 0; color: var(--gold); font-weight: 500; }
+.history-game {
+  --history-outcome: var(--round-muted);
+  --history-badge: var(--round-panel);
+  position: relative;
+  margin-bottom: 10px;
+  padding: 12px 15px;
+  border-radius: 8px;
+}
+.outcome-win { --history-outcome: var(--round-good); --history-badge: var(--round-good-panel); }
+.outcome-loss { --history-outcome: var(--round-evil); --history-badge: var(--round-evil-panel); }
+.history-game::before {
+  position: absolute;
+  top: 11px;
+  bottom: 11px;
+  left: 0;
+  width: 3px;
+  border-radius: 1.5px;
+  background: var(--history-outcome);
+  content: '';
+}
+.history-game-head, .history-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.history-game-player { min-width: 0; overflow-wrap: anywhere; }
+.history-role { font-size: 15px; font-weight: 700; }
+.history-size, .history-meta { color: var(--round-muted); font-size: 12px; }
+.history-badge {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--history-badge);
+  color: var(--history-outcome);
+  font-size: 11px;
+  font-weight: 600;
+}
+.history-result { margin-top: 6px; font-size: 16px; font-weight: 600; }
+.history-meta { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--round-divider); }
+.history-replay { flex-shrink: 0; color: var(--round-gold); }
+
+.role-good { color: var(--round-blue); }
+.role-evil { color: var(--round-evil); }

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="393" height="465" viewBox="0 0 393 465" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#E5DDCE"/><stop offset=".58" stop-color="#E9E0CF"/><stop offset="1" stop-color="#F0EBE1"/>
+    </linearGradient>
+    <radialGradient id="moon">
+      <stop stop-color="#FFF3CE"/><stop offset=".91" stop-color="#F5E6BB"/><stop offset="1" stop-color="#E5D3A4"/>
+    </radialGradient>
+    <path id="pine" d="M0 0l-8 19h4l-9 15h5l-10 18h36L8 34h5L4 19h4Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h393v465H0z"/>
+  <circle cx="286" cy="155" r="62" fill="url(#moon)"/>
+  <g fill="none" stroke="#AB8C55" opacity=".56" transform="translate(350 79)">
+    <circle r="55" stroke-width=".6"/><circle r="43" stroke-width=".75"/><circle r="32" stroke-width=".6"/>
+    <path d="M-50 0H50M0-49V50M-23-23l46 46m0-46L-23 23" stroke-width=".6"/>
+    <path d="M0-32l5 26 27 6-27 5-5 27-5-27-27-5 27-6Z" fill="#C1AD84" stroke-width=".8"/>
+  </g>
+  <path fill="#CFC4AD" d="M0 235l39-33 34 15 44-51 44 43 32-20 33 39 48-43 24 12 48-38 47 42v219H0Z"/>
+  <path fill="#C4BBA6" d="M0 285l59-49 30 10 51-34 48 48 33-29 79 32 48-27 45 21v157H0Z"/>
+  <g fill="#B0A58A">
+    <path fill-rule="evenodd" d="M212 300v-96h12v-21h-5l12-30 11 30h-5v21h8v-43h12v-14h-12l18-41 18 41h-12v14h10v45h14v-28h8v-12h-11l18-36 18 36h-12v12h12v53h13v-24h-4l9-22 9 22h-4v19h17v81Zm18-92h6v-9q-3-7-6 0Zm27-31h6v-9q-3-7-6 0Zm12 15h6v-9q-3-7-6 0Zm37 0h6v-9q-3-7-6 0Zm-55 57h6v-9q-3-7-6 0Zm31 0h6v-9q-3-7-6 0Zm67 0h6v-9q-3-7-6 0Z"/>
+    <path d="M268 112v-10h16l-6 5 6 5Zm34 20v-10h15l-5 5 5 5Z"/>
+  </g>
+  <path fill="#BDB49E" d="M0 306q67-45 132-10 53 27 110-1 84-31 151 9v161H0Z"/>
+  <g fill="#AAA18A" opacity=".74" transform="translate(0 -80) scale(1 1.35)">
+    <use xlink:href="#pine" x="10" y="281"/><use xlink:href="#pine" x="33" y="297"/><use xlink:href="#pine" x="73" y="286"/>
+    <use xlink:href="#pine" x="111" y="312"/><use xlink:href="#pine" x="164" y="295"/><use xlink:href="#pine" x="184" y="306"/>
+    <use xlink:href="#pine" x="337" y="281"/><use xlink:href="#pine" x="371" y="308"/>
+  </g>
+  <path fill="#B3A993" d="M0 359q46-11 96 9t99 0q42-10 87 8t111-7v96H0Z"/>
+</svg>

@@ -1,39 +1,47 @@
-<view class="page ui-v3-page ui-v3-tabs home-page">
-  <image class="home-scenery" src="/assets/ui-v3-round2/home-castle.jpg" mode="aspectFill" aria-hidden="{{true}}" />
-  <view class="home-scenery-fade" aria-hidden="{{true}}"></view>
-  <view class="home-greeting" style="padding-top:{{headerTop - 30}}px;">
-    <view class="greeting-title">{{greeting}}</view>
-    <view class="greeting-name">{{profile.nickname || ''}}</view>
-  </view>
-  <view class="home-hero">
-    <view class="hero-tag">✦ 圆桌秘境</view>
-    <view class="hero-title">今晚，谁在隐藏身份？</view>
-    <view class="hero-ornament"><image src="/assets/ui-v3-round2/5175b.svg" aria-hidden="{{true}}" /></view>
-    <view class="hero-description">5–10 人在线阿瓦隆 · 房间制 · 自动规则裁定</view>
-  </view>
-  <view class="home-actions">
-    <button class="home-action create-action" bindtap="create">
-      <image class="action-icon" src="/assets/ui-v3-round2/08cc9.svg" aria-hidden="{{true}}" />
-      <view class="action-copy"><view class="action-title">创建房间</view><view class="action-caption">发起一局</view></view>
-    </button>
-    <button class="home-action join-action" bindtap="join">
-      <image class="action-icon" src="/assets/ui-v3-round2/07ff8.svg" aria-hidden="{{true}}" />
-      <view class="action-copy"><view class="action-title">加入房间</view><view class="action-caption">输入房间号</view></view>
-    </button>
-  </view>
-  <button wx:if="{{currentRoom}}" class="return-room v3-card" bindtap="returnRoom">返回房间 {{currentRoom.roomCode}}</button>
-  <view class="recent">
-    <view class="recent-heading"><view class="v3-section-title">最近对局</view><button class="all-history" bindtap="history">全部战绩</button></view>
-    <view wx:if="{{error}}" class="error" bindtap="load">{{error}}</view>
-    <view wx:elif="{{loading}}" class="v3-card v3-state">正在加载…</view>
-    <view wx:elif="{{recent}}" class="outcome-card outcome-{{recent.outcome}}" bindtap="replay">
-      <view class="outcome-title"><text class="outcome-role {{recent.roleTone}}">{{recent.roleName}}</text><text class="outcome-size">· {{recent.playerCount}}人局</text></view>
-      <view class="outcome-result">{{recent.outcomeText}}</view>
-      <view class="outcome-meta"><text class="outcome-time">{{recent.timeText}} · 房间 {{recent.roomCode}}</text><text class="outcome-replay">查看复盘 →</text></view>
+<view class="page parchment-page parchment-tabs home-page">
+  <view class="home-landscape">
+    <image class="home-scenery" src="/assets/ui-v3-round2/home-castle-warm.svg" mode="scaleToFill" aria-hidden="{{true}}" />
+    <view class="home-scenery-fade" aria-hidden="{{true}}"></view>
+    <view class="home-greeting" style="padding-top:{{headerTop - 10}}px;">
+      <view class="greeting-title">{{greeting}}</view>
+      <view class="greeting-name">{{profile.nickname || ''}}</view>
     </view>
-    <view wx:else class="v3-card v3-state">还没有完成的对局，邀请好友开始第一局吧。</view>
+    <view class="home-hero">
+      <view class="hero-tag">✦ 圆桌秘境</view>
+      <view class="hero-title">今晚，谁在隐藏身份？</view>
+      <view class="hero-ornament" aria-hidden="{{true}}" />
+      <view class="hero-description">5–10 人在线阿瓦隆 · 房间制 · 自动规则裁定</view>
+    </view>
+    <view class="home-actions">
+      <button class="home-action create-action" bindtap="create">
+        <image class="action-icon" src="/assets/ui-v3-round2/08cc9.svg" aria-hidden="{{true}}" />
+        <view class="action-copy"><view class="action-title">创建房间</view><view class="action-caption">发起一局</view></view>
+      </button>
+      <button class="home-action join-action" bindtap="join">
+        <image class="action-icon" src="/assets/ui-v3-round2/07ff8.svg" aria-hidden="{{true}}" />
+        <view class="action-copy"><view class="action-title">加入房间</view><view class="action-caption">输入房间号</view></view>
+      </button>
+    </view>
   </view>
-  <view class="rules-entry v3-card" bindtap="rules">
+  <button wx:if="{{currentRoom}}" class="return-room parchment-card" bindtap="returnRoom">返回房间 {{currentRoom.roomCode}}</button>
+  <view class="recent">
+    <view class="recent-heading"><view class="recent-title">最近对局</view><button class="all-history" bindtap="history">全部战绩</button></view>
+    <view wx:if="{{error}}" class="error" bindtap="load">{{error}}</view>
+    <view wx:elif="{{loading}}" class="parchment-card recent-state">正在加载…</view>
+    <view wx:elif="{{recent}}" class="parchment-card history-game outcome-{{recent.outcome}}" bindtap="replay">
+      <view class="history-game-head">
+        <view class="history-game-player"><text class="history-role role-{{recent.roleTone}}">{{recent.roleName}}</text><text class="history-size"> · {{recent.playerCount}} 人局</text></view>
+        <text class="history-badge">{{recent.outcome === 'win' ? '胜利' : recent.outcome === 'loss' ? '失败' : '已结束'}}</text>
+      </view>
+      <view class="history-result">{{recent.outcomeText}}</view>
+      <view class="history-meta">
+        <view><view>{{recent.timeText}}</view><view wx:if="{{recent.roomCode}}">房间 {{recent.roomCode}}</view></view>
+        <text class="history-replay">查看复盘 ›</text>
+      </view>
+    </view>
+    <view wx:else class="parchment-card recent-state">还没有完成的对局，邀请好友开始第一局吧。</view>
+  </view>
+  <view class="rules-entry parchment-card" bindtap="rules">
     <image class="guide-icon" src="/assets/ui-v3-round2/5b292.svg" aria-hidden="{{true}}" />
     <view class="guide-copy"><view class="guide-title">怎么玩？</view><view class="guide-description">规则说明 · 角色说明 · 任务人数表</view></view>
     <image class="guide-chevron" src="/assets/ui-v3-round2/697fe.svg" aria-hidden="{{true}}" />
@@ -50,7 +58,7 @@
       <view wx:if="{{joinError}}" class="join-error" aria-role="alert">{{joinError}}</view>
       <view class="join-dialog-actions">
         <button class="join-cancel" bindtap="closeJoin" disabled="{{joining}}">取消</button>
-        <button class="v3-primary join-submit" bindtap="submitJoin" loading="{{joining}}" disabled="{{!joinValid || joining}}">加入房间</button>
+        <button class="parchment-primary join-submit" bindtap="submitJoin" loading="{{joining}}" disabled="{{!joinValid || joining}}">加入房间</button>
       </view>
     </view>
   </view>

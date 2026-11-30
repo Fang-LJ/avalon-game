@@ -1,20 +1,33 @@
-@import "../../styles/ui-v3.wxss";
+@import "../../styles/parchment-page.wxss";
 @import "../../styles/history-card.wxss";
-.history-page .history-overview { min-height: 141px; padding: 16px; border-radius: 42.308rpx; background: var(--soft); }
+
+.history-overview { padding: 14px 16px; }
 .overview-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.overview-label { color: var(--muted); font-size: 13px; font-weight: 500; line-height: 18px; }
-.overview-values { margin-top: 7px; }
-.history-total { min-width: 0; font-size: 23px; font-weight: 700; line-height: 34px; overflow-wrap: anywhere; }
-.history-rate { flex-shrink: 0; color: var(--gold); font-size: 26px; font-weight: 700; line-height: 37px; text-align: right; }
-.record-bar { display: flex; height: 8px; margin-top: 8px; border-radius: 4px; overflow: hidden; background: var(--border); }
-.record-wins { background: var(--good); }
-.record-losses { background: var(--evil); }
-.record-legend { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 12px; font-weight: 500; line-height: 17px; }
-.history-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30.769rpx; margin-top: 28rpx; margin-bottom: 24rpx; }
-.record-filter { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; height: 48px; margin: 0; padding: 0 6px; border: 1px solid var(--gold); border-radius: 28.846rpx; background: var(--elevated); color: var(--gold); font-size: 16px; font-weight: 500; line-height: 18px; }
+.overview-label { color: var(--round-muted); font-size: 13px; }
+.overview-values { margin-top: 3px; font: 700 36px/43px Georgia, serif; }
+.history-rate { color: var(--round-gold); text-align: right; }
+.record-bar { display: flex; height: 7px; overflow: hidden; margin-top: 9px; border-radius: 3.5px; background: var(--round-panel); }
+.record-wins { background: var(--round-good); }
+.record-losses { background: #DFA8AF; }
+.record-legend { margin-top: 7px; font-size: 12px; font-weight: 500; }
+
+.history-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0 12px; }
+.record-filter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 35px;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid var(--round-border);
+  border-radius: 6px;
+  background: var(--round-card);
+  color: var(--round-text);
+  font-size: 14px;
+  line-height: 18px;
+}
 .record-filter::after { border: 0; }
-.filter-good { border-color: var(--good); color: var(--good); }
-.filter-evil { border-color: var(--evil); color: var(--evil); }
-.filter-good.selected { background: var(--good); color: var(--bg); }
-.filter-evil.selected { background: var(--evil); color: var(--bg); }
-.history-game { margin-bottom: 24rpx; }
+.filter-good { color: var(--round-blue); }
+.filter-evil { color: var(--round-evil); }
+.record-filter.selected { border-color: var(--round-text); background: var(--round-text); color: var(--round-card); font-weight: 600; }

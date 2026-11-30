@@ -1,16 +1,15 @@
-<view class="page ui-v3-page profile-page">
+<view class="page parchment-page profile-page">
   <view class="v3-nav-wrap">
-  <page-head v3="{{true}}" back="{{true}}" title="完善个人资料" />
+  <page-head parchment="{{true}}" v3="{{true}}" back="{{true}}" title="{{mode === 'edit' ? '编辑资料' : '完善个人资料'}}" />
   </view>
-  <view wx:if="{{loading}}" class="v3-card v3-state" bindtap="load">正在加载资料…</view>
+  <view wx:if="{{loading}}" class="parchment-card profile-state" bindtap="load">正在加载资料…</view>
   <view wx:else class="profile-content">
     <view class="profile-avatar-section">
       <button class="avatar-button" bindtap="openAvatarSheet" disabled="{{uploading || saving}}" aria-label="更换头像">
-        <view class="v3-avatar profile-avatar">
-          <image class="v3-avatar-base" src="/assets/ui-v3/ce155.svg" aria-hidden="{{true}}" />
-          <image wx:if="{{avatarUrl}}" class="v3-avatar-photo" src="{{avatarUrl}}" mode="aspectFill" />
-          <text wx:else class="v3-avatar-letter">{{initial || 'A'}}</text>
-          <view class="avatar-edit-badge"><image class="avatar-edit-bg" src="/assets/ui-v3/c8350.svg" aria-hidden="{{true}}" /><image class="avatar-edit-camera" src="/assets/ui-v3/24793.svg" aria-hidden="{{true}}" /></view>
+        <view class="profile-avatar">
+          <image wx:if="{{avatarUrl}}" class="profile-avatar-photo" src="{{avatarUrl}}" mode="aspectFill" />
+          <text wx:else class="profile-avatar-letter">{{initial || 'A'}}</text>
+          <view class="avatar-edit-badge"><image class="avatar-edit-camera" src="/assets/ui-v3/24793.svg" aria-hidden="{{true}}" /></view>
         </view>
         <view class="avatar-hint">{{uploading ? '上传中' : '点击更换头像'}}</view>
       </button>
@@ -23,7 +22,7 @@
   </view>
   <view wx:if="{{error}}" class="error center" bindtap="{{!nickname && !uploading && !saving ? 'load' : ''}}">{{error}}</view>
   <view class="profile-actions">
-    <button class="v3-primary" loading="{{saving}}" disabled="{{loading || !canSave || uploading || saving}}" bindtap="save">{{uploading ? '上传中' : '保存资料'}}</button>
+    <button class="parchment-primary" loading="{{saving}}" disabled="{{loading || !canSave || uploading || saving}}" bindtap="save">{{uploading ? '上传中' : '保存资料'}}</button>
     <button wx:if="{{mode === 'first'}}" class="profile-skip" bindtap="skip" disabled="{{loading || uploading || saving}}">跳过，使用默认资料</button>
   </view>
   <view wx:if="{{avatarSheetOpen}}" class="avatar-sheet-mask" catchtap="closeAvatarSheet">

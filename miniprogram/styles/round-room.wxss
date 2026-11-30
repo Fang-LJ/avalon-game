@@ -1,40 +1,21 @@
 /* Imported only by the official room, practice room, and room creation pages. */
+@import "./parchment-tokens.wxss";
+
 page {
-  --round-bg: #F0EBE1;
-  --round-card: #F9F6EC;
-  --round-panel: #E9E3D3;
-  --round-avatar-bg: #E5DFD1;
-  --round-strong-border: #B8AF9E;
-  --round-border: #CDC4B3;
-  --round-divider: #D9D0C0;
-  --round-text: #29271F;
-  --round-muted: #686254;
   --round-initial: #514B40;
-  --round-seat: #777063;
-  --round-gold: #80602B;
-  --round-disabled-text: #9C9486;
   --round-mode-border: #B8A57E;
   --round-crown-bg: #D9B56B;
-  --round-gold-border: #A17B36;
   --round-gold-panel: #E9DCB9;
   --round-done-border: #9E998E;
-  --round-blue: #28699C;
   --round-selection: #287AB0;
-  --round-picked-bg: #E3EAF0;
   --round-picked-border: #9CB6CA;
-  --round-good: #287652;
-  --round-good-panel: #DFE9DF;
-  --round-evil: #B43B4A;
-  --round-evil-panel: #F1DFDC;
   --round-role-text: #FFFFFF;
   --round-role-good: #176CA4;
   --round-role-evil: #D03348;
   --round-role-lady: #137E70;
   --round-role-candidate: #7545BA;
-  --round-mask: rgba(41, 39, 31, 0.32);
   --round-art-shadow: none;
   --round-history-radius: 7px;
-  --round-dialog-radius: 10px;
   --bg: var(--round-bg);
   --elevated: var(--round-card);
   --soft: var(--round-panel);

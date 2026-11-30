@@ -1,0 +1,67 @@
+@import "./parchment-tokens.wxss";
+
+page {
+  --bg: var(--round-bg);
+  --elevated: var(--round-card);
+  --soft: var(--round-panel);
+  --border: var(--round-border);
+  --text: var(--round-text);
+  --muted: var(--round-muted);
+  --gold: var(--round-gold);
+  --good: var(--round-good);
+  --evil: var(--round-evil);
+  background: var(--round-bg);
+  color: var(--round-text);
+}
+
+.parchment-page {
+  padding: 0 38.462rpx max(24px, env(safe-area-inset-bottom));
+  font-size: 14px;
+}
+
+.parchment-tabs {
+  padding-bottom: calc(87px + max(15px, env(safe-area-inset-bottom)));
+}
+
+.parchment-heading {
+  margin-bottom: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--round-strong-border);
+  font-size: 25px;
+  line-height: 35px;
+  font-weight: 700;
+}
+
+.parchment-card {
+  border: 1px solid var(--round-border);
+  border-radius: 9px;
+  background: var(--round-card);
+}
+
+.parchment-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 49px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--round-text);
+  border-radius: 8px;
+  background: var(--round-text);
+  color: var(--round-card);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.parchment-primary::after { border: 0; }
+.parchment-primary[disabled] {
+  border-color: var(--round-border);
+  background: var(--round-avatar-bg) !important;
+  color: var(--round-disabled-text) !important;
+  opacity: 1;
+}
+
+.parchment-page .error { padding: 12px 0; color: var(--round-evil); font-size: 13px; }
+.parchment-page .footer-note, .parchment-page .empty { color: var(--round-muted); font-size: 12px; }
