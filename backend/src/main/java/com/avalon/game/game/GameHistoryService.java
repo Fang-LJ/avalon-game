@@ -7,6 +7,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /** Read models intentionally separate public live data from participant-only ended-game secrets. */
 @Service
@@ -17,7 +20,8 @@ public class GameHistoryService {
 
     public Timeline timeline(long userId, long gameId) {
         List<GamePlayerRow> players = participants(userId, gameId);
-        return new Timeline(gameId, proposals(gameId, players), repository.missions(gameId).stream()
+        GameRow game = repository.game(gameId, false).orElseThrow();
+        return new Timeline(gameId, game.rules().voteMode(), proposals(game, players), repository.missions(gameId).stream()
                 .filter(m -> "SUCCESS".equals(m.status()) || "FAILED".equals(m.status())).toList());
     }
 
@@ -31,11 +35,11 @@ public class GameHistoryService {
         // Never move these secret queries above the membership and finished checks.
         List<ReplayMission> missions = repository.missions(gameId).stream()
                 .map(m -> new ReplayMission(m, repository.missionActions(m.id()))).toList();
-        return new Replay(gameId, game.code(), game.playerCount(), game.winner(), game.finishReason(),
+        return new Replay(gameId, game.rules().voteMode(), game.code(), game.playerCount(), game.winner(), game.finishReason(),
                 game.startedAt(), game.finishedAt(), game.assassinationTargetGamePlayerId(),
                 players.stream().map(p -> new Identity(p.id(), p.seatNo(), p.nickname(), p.role(),
                         p.role() == null ? "" : p.role().label(), p.alignment())).toList(),
-                proposals(gameId, players), missions, repository.ladyActions(gameId));
+                proposals(game, players), missions, repository.ladyActions(gameId));
     }
 
     private List<GamePlayerRow> participants(long userId, long gameId) {
@@ -46,23 +50,26 @@ public class GameHistoryService {
         return players;
     }
 
-    private List<PublicProposal> proposals(long gameId, List<GamePlayerRow> players) {
-        return repository.proposals(gameId).stream().map(p -> {
-            GamePlayerRow leader = players.stream().filter(gp -> gp.id() == p.leaderGamePlayerId()).findFirst().orElseThrow();
+    private List<PublicProposal> proposals(GameRow game, List<GamePlayerRow> players) {
+        Map<Long, GamePlayerRow> participants = players.stream().collect(Collectors.toMap(GamePlayerRow::id, p -> p));
+        return repository.proposals(game.id()).stream().map(p -> {
+            GamePlayerRow leader = participants.get(p.leaderGamePlayerId());
+            List<Integer> seats = p.teamPlayerIds().stream().map(participants::get).filter(Objects::nonNull)
+                    .map(GamePlayerRow::seatNo).filter(Objects::nonNull).toList();
             boolean resolved = "APPROVED".equals(p.status()) || "REJECTED".equals(p.status());
             return new PublicProposal(p.id(), p.missionNo(), p.proposalNo(), leader.id(), leader.seatNo(),
-                    leader.nickname(), p.teamPlayerIds(), p.status(), resolved ? p.approveCount() : null,
-                    resolved ? p.rejectCount() : null, resolved ? repository.votes(p.id()) : List.of());
+                    leader.nickname(), p.teamPlayerIds(), seats, p.status(), resolved ? p.approveCount() : null,
+                    resolved ? p.rejectCount() : null, resolved && game.rules().openVotes() ? repository.votes(p.id()) : List.of());
         }).toList();
     }
 
     public record PublicProposal(long proposalId, int missionNo, int proposalNo, long leaderPlayerId,
-                                 int leaderSeatNo, String leaderNickname, List<Long> teamPlayerIds,
+                                 int leaderSeatNo, String leaderNickname, List<Long> teamPlayerIds, List<Integer> teamSeatNos,
                                  String status, Integer approveCount, Integer rejectCount, List<VoteView> votes) {}
-    public record Timeline(long gameId, List<PublicProposal> proposals, List<MissionRow> missions) {}
+    public record Timeline(long gameId, String voteMode, List<PublicProposal> proposals, List<MissionRow> missions) {}
     public record Identity(long playerId, int seatNo, String nickname, Role roleCode, String roleName, Alignment alignment) {}
     public record ReplayMission(MissionRow mission, List<MissionActionRow> actions) {}
-    public record Replay(long gameId, String roomCode, int playerCount, Winner winner, String finishReason,
+    public record Replay(long gameId, String voteMode, String roomCode, int playerCount, Winner winner, String finishReason,
                          LocalDateTime startedAt, LocalDateTime finishedAt, Long assassinationTargetPlayerId,
                          List<Identity> players, List<PublicProposal> proposals, List<ReplayMission> missions,
                          List<LadyActionRow> ladyActions) {}

@@ -1,47 +1,93 @@
-/* Scoped to active rounds and result dialogs, including a private result after settlement. */
-.round-page, .round-result-theme {
-  --round-bg: #192626;
-  --round-card: #233334;
-  --round-panel: #2b3c3c;
-  --round-border: #405555;
-  --round-text: #e8efec;
-  --round-muted: #aabab8;
-  --round-gold: #d7b978;
-  --round-good: #78c4aa;
-  --round-evil: #d7898c;
-  --round-mask: rgba(5,10,11,.68);
-}
-.round-page {
+/* Imported only by the official room, practice room, and room creation pages. */
+page {
+  --round-bg: #F0EBE1;
+  --round-card: #F9F6EC;
+  --round-panel: #E9E3D3;
+  --round-avatar-bg: #E5DFD1;
+  --round-strong-border: #B8AF9E;
+  --round-border: #CDC4B3;
+  --round-divider: #D9D0C0;
+  --round-text: #29271F;
+  --round-muted: #686254;
+  --round-initial: #514B40;
+  --round-seat: #777063;
+  --round-gold: #80602B;
+  --round-disabled-text: #9C9486;
+  --round-mode-border: #B8A57E;
+  --round-crown-bg: #D9B56B;
+  --round-gold-border: #A17B36;
+  --round-gold-panel: #E9DCB9;
+  --round-done-border: #9E998E;
+  --round-blue: #28699C;
+  --round-selection: #287AB0;
+  --round-picked-bg: #E3EAF0;
+  --round-picked-border: #9CB6CA;
+  --round-good: #287652;
+  --round-good-panel: #DFE9DF;
+  --round-evil: #B43B4A;
+  --round-evil-panel: #F1DFDC;
+  --round-role-text: #FFFFFF;
+  --round-role-good: #176CA4;
+  --round-role-evil: #D03348;
+  --round-role-lady: #137E70;
+  --round-role-candidate: #7545BA;
+  --round-mask: rgba(41, 39, 31, 0.32);
+  --round-art-shadow: none;
+  --round-history-radius: 7px;
+  --round-dialog-radius: 10px;
   --bg: var(--round-bg);
   --elevated: var(--round-card);
   --soft: var(--round-panel);
   --border: var(--round-border);
-  --accent: var(--round-panel);
+  --accent: var(--round-text);
+  --selection: var(--round-selection);
   --text: var(--round-text);
   --muted: var(--round-muted);
   --gold: var(--round-gold);
   --good: var(--round-good);
   --evil: var(--round-evil);
+  background: var(--round-bg);
+  color: var(--round-text);
+  font-weight: 500;
 }
 .room-page.round-page, .demo-page.round-page { min-height: 0; padding: 0; background: var(--round-bg); }
 .round-action-row { display: flex; gap: 9px; }
-.round-action { flex: 1; min-width: 0; width: auto; box-sizing: border-box; height: 46px; display: flex; align-items: center; justify-content: center; margin: 0; padding: 0 6px; border: 1px solid var(--round-border); border-radius: 12px; background: var(--round-bg); color: var(--round-text); font-size: 15px; line-height: 1.15; font-weight: 500; }
+.round-action { flex: 1; min-width: 0; width: auto; box-sizing: border-box; height: 46px; display: flex; align-items: center; justify-content: center; margin: 0; padding: 0 6px; border: 1.2px solid var(--round-border); border-radius: 8px; background: var(--round-card); color: var(--round-text); font-size: 15px; line-height: 1.15; font-weight: 600; }
 .round-action::after, .round-sheet-button::after { border: 0; }
-.round-action.nominate { height: 48px; color: var(--round-gold); border-color: var(--round-gold); background: #3e3829; }
-.round-action.positive { border-color: var(--round-good); }
-.round-action.negative { border-color: var(--round-evil); }
-.round-action[disabled] { opacity: .46; }
+.round-action.positive { border-color: var(--round-good); color: var(--round-good); }
+.round-action.negative { border-color: var(--round-evil); color: var(--round-evil); }
+.round-action.nominate, .round-action.assassinate, .round-action.inspect,
+.room-page .btn, .demo-page .btn, .create-page .btn {
+  background: var(--round-text);
+  border-color: var(--round-text);
+  border-radius: 8px;
+  color: var(--round-card);
+  font-weight: 600;
+}
+.room-page .btn.ghost, .demo-page .btn.ghost {
+  background: var(--round-card);
+  border-color: var(--round-border);
+  color: var(--round-text);
+}
+.round-action[disabled], .room-more-action[disabled],
+.room-page button.btn[disabled], .demo-page button.btn[disabled], .create-page button.btn[disabled] {
+  background: var(--round-avatar-bg) !important;
+  border-color: var(--round-border);
+  color: var(--round-disabled-text) !important;
+  opacity: 1;
+}
 .round-retry { margin-top: 5px; color: var(--round-evil); font-size: 12px; text-align: center; }
 .round-notice { color: var(--round-evil); background: var(--round-card); font-size: 12px; text-align: center; }
 .vote-summary { display: flex; justify-content: center; align-items: stretch; margin: 19px 0 9px; }
 .vote-total { flex: 1; min-width: 0; line-height: 18px; font-size: 13px; }
-.vote-total.positive { color: var(--round-good); border-right: 1px solid var(--round-border); }
+.vote-total.positive { color: var(--round-good); border-right: 1px solid var(--round-divider); }
 .vote-total.negative { color: var(--round-evil); }
 .vote-number { font-size: 32px; font-weight: 500; line-height: 36px; }
-.vote-seat-list { margin-top: 6px; padding: 0 6px; color: var(--round-text); white-space: normal; }
+.vote-seat-list { margin-top: 6px; padding: 0 6px; color: inherit; white-space: normal; }
 .vote-privacy { color: var(--round-muted); font-size: 11px; line-height: 16px; }
 .round-sheet-mask { position: fixed; inset: 0; z-index: 120; display: flex; justify-content: center; align-items: flex-end; background: var(--round-mask); }
-.round-history-sheet { background: var(--round-card); border: 1px solid var(--round-border); border-radius: 14px 14px 0 0; color: var(--round-text); width: 100%; padding: 14px 18px calc(12px + env(safe-area-inset-bottom)); }
-.round-history-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 16px; }
+.round-history-sheet { background: var(--round-bg); border: 1px solid var(--round-strong-border); border-radius: 10px 10px 0 0; color: var(--round-text); width: 100%; padding: 14px 18px calc(12px + env(safe-area-inset-bottom)); }
+.round-history-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--round-divider); font-size: 16px; }
 .round-history-scroll { max-height: 65vh; }
-.round-sheet-button { margin: 0; padding: 0 12px; color: var(--round-text); background: var(--round-panel); border: 1px solid var(--round-border); border-radius: 8px; font-size: 13px; line-height: 31px; }
+.round-sheet-button { margin: 0; padding: 0 12px; color: var(--round-text); background: var(--round-card); border: 1px solid var(--round-border); border-radius: 8px; font-size: 13px; line-height: 31px; }
+.round-confirmation-copy { color: var(--round-text); font-size: 14px; line-height: 1.6; text-align: left; }

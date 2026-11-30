@@ -34,7 +34,7 @@ class AssassinationTargetTest {
     }
     GamePlayerRow player(Role role){return players.stream().filter(p->p.role()==role).findFirst().orElseThrow();}
     void phase(String status,Phase phase){
-        var game=new GameRow(50,"123456",100,10,"AVALON_V1",status,phase,2,1,player(Role.MERLIN).id(),0,1,0,null,null,null,null,null,null,null);
+        var game=new GameRow(50,"123456",100,10,"AVALON_V1",status,phase,2,1,player(Role.MERLIN).id(),0,1,0,null,null,null,null,null,null,null, RoomRules.DEFAULT, List.of());
         when(repository.game(50,true)).thenReturn(Optional.of(game));when(repository.game(50,false)).thenReturn(Optional.of(game));
     }
     @Test void selectedTargetAndSwitchArePublicToAllViewersButDoNotSettleOrWriteHistory() throws Exception {

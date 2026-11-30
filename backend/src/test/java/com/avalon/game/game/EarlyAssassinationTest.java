@@ -41,7 +41,7 @@ class EarlyAssassinationTest {
     GamePlayerRow player(Role role) { return players.stream().filter(p -> p.role()==role).findFirst().orElseThrow(); }
     void phase(String status, Phase phase, int goodScore) {
         var row = new GameRow(50, "123456", 100, 10, "AVALON_V1", status, phase, 2, 1,
-                player(Role.MERLIN).id(), 0, goodScore, 0, null, null, null, null, null, null, null);
+                player(Role.MERLIN).id(), 0, goodScore, 0, null, null, null, null, null, null, null, RoomRules.DEFAULT, List.of());
         when(repository.game(50, true)).thenReturn(Optional.of(row));
         when(repository.game(50, false)).thenReturn(Optional.of(row));
     }

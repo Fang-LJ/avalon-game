@@ -88,7 +88,8 @@ test('result component receives anonymous totals and displays the Figma status c
   assert.doesNotMatch(source, /playerId|gamePlayerId|missionActions|choiceByPlayer|services|wx\./);
   const markup = read('components/mission-result-overlay/mission-result-overlay.wxml');
   assert.match(markup, /<round-result-dialog/);
-  assert.match(markup, /assets\/room-v2\/card-/);
+  assert.match(markup, /<mission-card/);
+  assert.match(read('components/mission-card/mission-card.wxml'), /assets\/room-v2\/card-/);
   assert.doesNotMatch(markup, /play-card|playerId|missionActions/);
 });
 
@@ -284,7 +285,7 @@ test('Figma card assets are local and the shared result dialog covers existing o
 
 test('2–5 result cards use the design dimensions and shrink within the narrowest dialog', () => {
   const overlay=read('components/mission-result-overlay/mission-result-overlay.wxss');
-  assert.match(overlay,/width: 47px; height: 57px; flex-shrink: 1/);
+  assert.match(read('components/mission-card/mission-card.wxss'), /width: 40px; height: 54px/);
   assert.match(overlay,/max-width: 355px/);
   const shared=read('components/round-result-dialog/round-result-dialog.wxss');
   assert.match(shared,/width: 305px; max-width: calc\(100vw - 36px\)/);
@@ -292,7 +293,7 @@ test('2–5 result cards use the design dimensions and shrink within the narrowe
     const contentWidth=Math.min(viewport - 36,305) - 40;
     const gap=viewport <= 355 ? 5 : 9;
     for (let count=2;count<=5;count++)
-      assert.ok(Math.min(47,(contentWidth - gap * (count - 1)) / count) >= 40);
+      assert.ok(40 * count + gap * (count - 1) <= contentWidth);
   }
 });
 

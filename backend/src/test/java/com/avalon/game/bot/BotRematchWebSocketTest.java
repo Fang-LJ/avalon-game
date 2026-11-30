@@ -1,5 +1,6 @@
 package com.avalon.game.bot;
 
+import com.avalon.game.game.RoomRules;
 import com.avalon.game.auth.JwtService;
 import com.avalon.game.game.AvalonRepository;
 import com.avalon.game.game.AvalonRepository.*;
@@ -43,7 +44,7 @@ class BotRematchWebSocketTest {
         verify(repository).setPlayerOnline(501,false);
     }
     private GameRow game(long id) {
-        return new GameRow(id,"123456",101,5,"AVALON_V1","WAITING",null,1,1,null,0,0,0,null,null,null,null,null,null,null);
+        return new GameRow(id,"123456",101,5,"AVALON_V1","WAITING",null,1,1,null,0,0,0,null,null,null,null,null,null,null, RoomRules.DEFAULT, java.util.List.of());
     }
     private GamePlayerRow player(long id,long game) {
         return new GamePlayerRow(id,game,101,1,"房主",null,null,false,true,null);

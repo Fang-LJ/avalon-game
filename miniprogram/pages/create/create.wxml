@@ -29,10 +29,15 @@
   </view>
   <view class="card room-settings">
     <view class="form-title">房间设置</view>
-    <view class="muted">
-      • 房间号自动生成
-      <view>• 开局后身份随机分配</view>
-      <view>• 对局记录自动保存</view>
+    <view wx:for="{{groups}}" wx:for-item="group" wx:key="key" class="rule-group">
+      <view>{{group.name}}</view>
+      <view class="rule-options">
+        <button wx:for="{{group.options}}" wx:key="value" class="rule-option {{settings[group.key] === item.value ? 'selected' : ''}}"
+          data-key="{{group.key}}" data-index="{{index}}" bindtap="selectRule">{{item.label}}</button>
+      </view>
+      <block wx:for="{{group.options}}" wx:key="value">
+        <view wx:if="{{settings[group.key] === item.value}}" class="muted small rule-description">{{item.description}}</view>
+      </block>
     </view>
   </view>
   <view class="create-actions actions">

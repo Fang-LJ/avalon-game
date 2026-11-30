@@ -13,9 +13,9 @@
         <button class="round-action positive" disabled="{{busy}}" bindtap="missionSuccess">成功</button>
         <button wx:if="{{game.evil}}" class="round-action negative" disabled="{{busy}}" bindtap="missionFail">失败</button>
       </block>
-      <button wx:elif="{{game.phase === 'ASSASSINATION' && game.assassin}}" class="round-action negative"
+      <button wx:elif="{{game.phase === 'ASSASSINATION' && game.assassin}}" class="round-action assassinate"
         disabled="{{busy || !target}}" bindtap="assassinate">确认刺杀{{targetName ? ' · ' + targetName : ''}}</button>
-      <button wx:elif="{{game.phase === 'LADY_OF_LAKE' && game.ladyHolder}}" class="round-action nominate"
+      <button wx:elif="{{game.phase === 'LADY_OF_LAKE' && game.ladyHolder}}" class="round-action inspect"
         disabled="{{busy || !target}}" bindtap="inspectLady">确认检查并传递</button>
     </view>
     <view wx:if="{{game.phase === 'TEAM_BUILDING' && teamSyncError}}" class="round-retry" bindtap="retryTeamDraft">{{teamSyncError}}</view>
@@ -48,4 +48,12 @@
       </scroll-view>
     </view>
   </view>
+</template>
+
+<template name="round-confirmation">
+  <round-result-dialog title="{{roomConfirmation.title}}" ready="{{true}}" show-cancel="{{true}}"
+    close-on-mask="{{false}}" confirm-text="{{roomConfirmation.confirmText}}"
+    bind:close="dismissRoomConfirmation" bind:confirm="acceptRoomConfirmation">
+    <view class="round-confirmation-copy">{{roomConfirmation.content}}</view>
+  </round-result-dialog>
 </template>

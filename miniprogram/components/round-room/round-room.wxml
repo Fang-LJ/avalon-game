@@ -39,8 +39,12 @@
           <view class="special-copy">{{scene.special.text}}</view>
           <view wx:if="{{scene.special.detail}}" class="proposal-label">{{scene.special.detail}}</view>
         </view>
-        <view wx:else class="round-proposal">
+        <view wx:else class="round-proposal {{scene.forced ? 'forced-proposal' : ''}}">
           <view class="proposal-title">{{scene.proposalTitle}}</view>
+          <block wx:if="{{scene.forced}}">
+            <view class="forced-title">本轮为必做轮</view>
+            <view class="forced-note">若提案未通过，邪恶阵营获胜</view>
+          </block>
           <view class="proposal-divider" />
           <view class="proposal-label">当前队长</view>
           <view class="proposal-leader">{{scene.leaderName}}</view>

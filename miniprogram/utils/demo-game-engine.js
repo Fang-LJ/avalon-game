@@ -1,10 +1,15 @@
 const ui = require('./presentation');
 const { alignment, ABILITIES } = require('./guest-content');
+const { defaults, groups } = require('./room-rules');
 const copy = value => JSON.parse(JSON.stringify(value));
 let sequence = 0;
 const requireAction = (condition, message) => { if (!condition) throw new Error(message); };
 
-function createGame({ random = Math.random } = {}) {
+function createGame({ random = Math.random, voteMode = defaults.voteMode, maxRejections = defaults.maxRejections,
+  leaderMode = defaults.leaderMode } = {}) {
+  const settings = { voteMode, maxRejections, leaderMode };
+  requireAction(groups.every(group => group.options.some(option => option.value === settings[group.key])), '无效的房间规则');
+  let leaderOrder = [];
   const gameId = ++sequence, rule = ui.rules(5);
   // Secret roles, votes and mission choices never leave this closure unprojected.
   const players = [{ playerId: 1, seatNo: 1, nickname: '体验玩家', avatarUrl: '/assets/guest/default-avatar.svg', me: true, isBot: false }];
@@ -14,7 +19,7 @@ function createGame({ random = Math.random } = {}) {
   const ids = () => players.map(p => p.playerId);
   const member = id => players.find(p => p.playerId === id);
   const phaseIs = expected => requireAction(phase === expected, '当前阶段不能执行此操作');
-  const nextLeader = () => { leader = leader % 5 + 1; };
+  const nextLeader = () => { leader = leaderOrder[(leaderOrder.indexOf(leader) + 1) % leaderOrder.length]; };
   const finish = (side, why) => { phase = 'FINISHED'; winner = side; reason = why; };
   const visiblePlayers = viewer => players.filter(p => {
     if (viewer.roleCode === 'MERLIN') return alignment(p.roleCode) === 'EVIL' && p.roleCode !== 'MORDRED';
@@ -49,7 +54,17 @@ function createGame({ random = Math.random } = {}) {
           const j = Math.floor(random() * (i + 1)); [roles[i], roles[j]] = [roles[j], roles[i]];
         }
         players.forEach((p, i) => { p.roleCode = roles[i]; });
-        leader = Math.floor(random() * 5) + 1; phase = 'ROLE_CONFIRM'; break;
+        leaderOrder = ids();
+        if (leaderMode === 'RANDOM') {
+          for (let i = leaderOrder.length - 1; i > 0; i--) {
+            const j = Math.floor(random() * (i + 1));
+            [leaderOrder[i], leaderOrder[j]] = [leaderOrder[j], leaderOrder[i]];
+          }
+          leader = leaderOrder[0];
+        } else {
+          leader = leaderOrder[Math.floor(random() * leaderOrder.length)];
+        }
+        phase = 'ROLE_CONFIRM'; break;
       }
       case 'CONFIRM':
         phaseIs('ROLE_CONFIRM'); requireAction(!confirmed.includes(actor.playerId), '身份已经确认');
@@ -68,11 +83,11 @@ function createGame({ random = Math.random } = {}) {
         if (Object.keys(votes).length === 5) {
           const approvals = Object.values(votes).filter(v => v === 'APPROVE').length;
           const proposal = proposals[proposals.length - 1];
-          proposal.votes = players.map(p => ({ seatNo: p.seatNo, choice: votes[p.playerId] }));
+          if (voteMode === 'OPEN') proposal.votes = players.map(p => ({ seatNo: p.seatNo, choice: votes[p.playerId] }));
           proposal.approveCount = approvals; proposal.rejectCount = 5 - approvals;
           proposal.status = approvals >= 3 ? 'APPROVED' : 'REJECTED';
           if (approvals >= 3) phase = 'MISSION_EXECUTING';
-          else if (++rejections >= 5) finish('EVIL', 'FIVE_REJECTED_TEAMS');
+          else if (++rejections >= maxRejections) finish('EVIL', maxRejections === 3 ? 'THREE_REJECTED_TEAMS' : 'FIVE_REJECTED_TEAMS');
           else { proposalNo++; nextLeader(); team = []; phase = 'TEAM_BUILDING'; }
         }
         break;
@@ -117,16 +132,16 @@ function createGame({ random = Math.random } = {}) {
     };
     const revealed = ['ASSASSINATION', 'FINISHED'].includes(phase)
       ? players.filter(p => alignment(p.roleCode) === 'EVIL').map(p => ({ playerId: p.playerId, roleCode: p.roleCode })) : [];
-    return copy({ revision, room: { players: publicPlayers, maxPlayers: 5, currentPlayers: players.length, myPlayerId: viewerId }, role,
+    return copy({ revision, room: { ...settings, players: publicPlayers, maxPlayers: 5, currentPlayers: players.length, myPlayerId: viewerId }, role,
       game: phase === 'WAITING' ? null : { gameId, phase, missionNo: round, proposalNo, consecutiveRejections: rejections,
-        maxRejections: 5, leaderPlayerId: leader, requiredTeamSize: rule.teamSizes[round - 1], confirmedPlayerIds: confirmed,
+        ...settings, leaderPlayerId: leader, requiredTeamSize: rule.teamSizes[round - 1], confirmedPlayerIds: confirmed,
         goodScore, evilScore, selectedPlayerIds: team, votedPlayerIds: Object.keys(votes).map(Number),
         missionSubmittedPlayerIds: Object.keys(actions).map(Number), hasVoted: !!votes[viewerId], hasSubmittedMission: !!actions[viewerId],
         onMission: team.includes(viewerId), evil: alignment(viewer.roleCode) === 'EVIL', assassin: viewer.roleCode === 'ASSASSIN',
         latestMissionResult: latestResult, winner, finishReason: reason, assassinationTargetPlayerId: assassinationTarget,
         revealedEvilIdentities: revealed, identities: phase === 'FINISHED' ? players.map(p => ({ ...p,
           roleName: ui.ROLE_NAMES[p.roleCode], alignment: alignment(p.roleCode) })) : [] },
-      timeline: { proposals, missions } });
+      timeline: { voteMode, proposals, missions } });
   }
   function botTurn() {
     if (disposed) return null;

@@ -1,0 +1,219 @@
+package com.avalon.game.game;
+
+import com.avalon.game.auth.AuthInterceptor;
+import com.avalon.game.auth.JwtService;
+import com.avalon.game.common.BusinessException;
+import com.avalon.game.common.GlobalExceptionHandler;
+import com.avalon.game.game.AvalonRepository.GamePlayerRow;
+import com.avalon.game.game.GameTypes.MissionChoice;
+import com.avalon.game.game.GameTypes.VoteChoice;
+import com.avalon.game.room.RoomController;
+import com.avalon.game.room.RoomService;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.*;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import javax.sql.DataSource;
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+class RoomRulesIntegrationTest {
+    AnnotationConfigApplicationContext context;
+    AvalonRepository repo;
+    RoomService rooms;
+    GameService games, otherClient;
+    GameHistoryService history;
+    long host, id;
+    List<GamePlayerRow> players;
+
+    @BeforeEach void setup() throws Exception {
+        context = new AnnotationConfigApplicationContext(TeamDraftIntegrationTest.Config.class);
+        TeamDraftIntegrationTest.initializeSchema(context.getBean(DataSource.class));
+        repo = context.getBean(AvalonRepository.class);
+        rooms = context.getBean(RoomService.class);
+        games = context.getBean("games", GameService.class);
+        otherClient = context.getBean("second", GameService.class);
+        history = new GameHistoryService(repo);
+        host = repo.insertUser("WECHAT", "host", "房主");
+    }
+
+    @AfterEach void close() {
+        context.getBean(JdbcTemplate.class).execute("shutdown");
+        context.close();
+    }
+
+    void start(int count, RoomRules rules) {
+        var room = rooms.create(host, count, null, rules);
+        id = room.roomId();
+        for (int seat = 2; seat <= count; seat++) {
+            long member = repo.insertUser("WECHAT", "member" + seat, "玩家" + seat);
+            var joined = rooms.join(member, room.roomCode(), null);
+            assertEquals(rules, new RoomRules(joined.voteMode(), joined.maxRejections(), joined.leaderMode()));
+        }
+        games.start(host, id);
+        players = repo.players(id);
+        for (var p : players) games.confirmRole(p.userId(), id);
+    }
+
+    GameService.GameState state() { return otherClient.state(host, id); }
+    GamePlayerRow member(long playerId) { return players.stream().filter(p -> p.id() == playerId).findFirst().orElseThrow(); }
+    void propose() {
+        var s = state();
+        games.submitTeam(member(s.leaderPlayerId()).userId(), id,
+                players.stream().limit(s.requiredTeamSize()).map(GamePlayerRow::id).toList());
+    }
+    void vote(boolean pass) {
+        for (var p : players) games.vote(p.userId(), id, pass ? VoteChoice.APPROVE : VoteChoice.REJECT);
+    }
+    void completeMission() {
+        for (long player : state().selectedPlayerIds()) games.mission(member(player).userId(), id, MissionChoice.SUCCESS);
+    }
+
+    @ParameterizedTest @CsvSource({"OPEN,5,SEQUENTIAL", "DARK,3,RANDOM"})
+    void everyBallotStillRequiredAndDarkDirectionsStayPrivateThroughReplay(String mode, int limit, String leaders) {
+        start(5, new RoomRules(mode, limit, leaders));
+        int expectedDetails = mode.equals("OPEN") ? 5 : 0;
+        for (int attempt = 1; attempt <= limit; attempt++) {
+            assertEquals(attempt, state().proposalNo());
+            assertEquals(limit, state().maxRejections());
+            long leader = state().leaderPlayerId();
+            propose();
+            for (var p : players.subList(0, 4)) games.vote(p.userId(), id, VoteChoice.REJECT);
+            var partial = state();
+            assertEquals("TEAM_VOTING", partial.phase());
+            assertEquals(4, partial.votedPlayerIds().size());
+            assertTrue(partial.votes().isEmpty());
+            var live = history.timeline(host, id).proposals().getLast();
+            assertTrue(live.votes().isEmpty());
+            assertNull(live.rejectCount());
+            games.vote(players.getLast().userId(), id, VoteChoice.APPROVE);
+            var result = state().latestVoteResult();
+            assertEquals(4, result.rejectCount());
+            assertEquals(1, result.approveCount());
+            assertEquals(expectedDetails, result.votes().size());
+            assertEquals(expectedDetails, history.timeline(host, id).proposals().getLast().votes().size());
+            if (attempt == limit) assertEquals(leader, state().leaderPlayerId());
+        }
+        assertEquals("EVIL", state().winner());
+        assertEquals(limit == 3 ? "THREE_REJECTED_TEAMS" : "FIVE_REJECTED_TEAMS", state().finishReason());
+        assertEquals(expectedDetails, state().votes().size());
+        var replay = history.replay(host, id);
+        assertEquals(mode, replay.voteMode());
+        for (var proposal : replay.proposals()) {
+            assertEquals(expectedDetails, proposal.votes().size());
+            assertEquals(List.of(1, 2), proposal.teamSeatNos());
+            assertEquals(5, repo.votes(proposal.proposalId()).size());
+        }
+        var rematch = games.restart(host, id);
+        assertEquals(mode, rematch.voteMode());
+        assertEquals(limit, rematch.maxRejections());
+        assertEquals(leaders, rematch.leaderMode());
+        assertTrue(repo.game(rematch.roomId(), false).orElseThrow().leaderOrder().isEmpty());
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"SEQUENTIAL", "RANDOM"})
+    void leaderCycleContinuesAcrossMandatoryApprovalAndMissionReset(String mode) {
+        start(5, new RoomRules("DARK", 5, mode));
+        List<Long> order = new ArrayList<>(repo.game(id, false).orElseThrow().leaderOrder());
+        if (mode.equals("SEQUENTIAL")) {
+            players.forEach(p -> order.add(p.id()));
+            Collections.rotate(order, -order.indexOf(state().leaderPlayerId()));
+        }
+        assertEquals(5, order.size());
+        assertEquals(new HashSet<>(players.stream().map(GamePlayerRow::id).toList()), new HashSet<>(order));
+        for (int i = 0; i < 5; i++) {
+            assertEquals(order.get(i), state().leaderPlayerId());
+            propose();
+            vote(i == 4);
+        }
+        assertEquals("MISSION_EXECUTING", state().phase());
+        assertEquals(order.getLast(), state().leaderPlayerId());
+        completeMission();
+        assertEquals(2, state().missionNo());
+        assertEquals(1, state().proposalNo());
+        assertEquals(0, state().consecutiveRejections());
+        assertEquals(order.getFirst(), state().leaderPlayerId());
+        assertEquals(0, history.timeline(host,id).proposals().getLast().votes().size());
+        assertEquals(1, history.timeline(host,id).missions().size());
+    }
+
+    @Test void thirdProposalCanPassAndLadyTransferAdvancesExactlyOnce() {
+        start(10, new RoomRules("OPEN", 3, "RANDOM"));
+        var order = repo.game(id,false).orElseThrow().leaderOrder();
+        assertEquals(GameRulesEngine.initialLadyHolderSeat(state().leaderSeatNo(), 10), state().ladyHolderSeatNo());
+        for (int i = 0; i < 2; i++) { propose(); vote(false); }
+        propose(); vote(true); completeMission();
+        assertEquals(2, state().missionNo());
+        assertEquals(1, state().proposalNo());
+        assertEquals(order.get(3), state().leaderPlayerId());
+        propose(); vote(true); completeMission();
+        var s = state();
+        assertEquals("LADY_OF_LAKE", s.phase());
+        assertEquals(order.get(3), s.leaderPlayerId());
+        long inspector = member(s.ladyHolderPlayerId()).userId();
+        long target = games.state(inspector, id).ladyEligibleTargetIds().getFirst();
+        games.inspectWithLady(inspector, id, target);
+        assertThrows(BusinessException.class, () -> otherClient.inspectWithLady(inspector, id, target));
+        assertEquals(3, state().missionNo());
+        assertEquals(order.get(4), state().leaderPlayerId());
+        assertEquals(order, new AvalonRepository(context.getBean(JdbcTemplate.class)).game(id,false).orElseThrow().leaderOrder());
+    }
+
+    @Test void racingLastBallotsResolveOnceAndBroadcastNoPersonalChoices() throws Exception {
+        start(5, new RoomRules("DARK", 3, "RANDOM"));
+        var order = repo.game(id, false).orElseThrow().leaderOrder();
+        var emitted = new java.util.concurrent.CopyOnWriteArrayList<com.avalon.game.realtime.RoomEventPublisher.RoomEvent>();
+        context.addApplicationListener(event -> {
+            if (event instanceof org.springframework.context.PayloadApplicationEvent<?> payload
+                    && payload.getPayload() instanceof com.avalon.game.realtime.RoomEventPublisher.RoomEvent roomEvent)
+                emitted.add(roomEvent);
+        });
+        propose();
+        for (var p : players.subList(0,4)) games.vote(p.userId(), id, VoteChoice.REJECT);
+        var go = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<Boolean> ballot = () -> {
+                go.await();
+                try { games.vote(players.getLast().userId(), id, VoteChoice.APPROVE); return true; }
+                catch (BusinessException expected) { return false; }
+            };
+            var a = pool.submit(ballot);
+            var b = pool.submit(ballot);
+            go.countDown();
+            assertNotEquals(a.get(), b.get());
+        }
+        assertEquals(2, state().proposalNo());
+        assertEquals(order.get(1), state().leaderPlayerId());
+        assertEquals(1, emitted.stream().filter(e -> "VOTE_COMPLETED".equals(e.type())).count());
+        assertTrue(emitted.stream().allMatch(e -> e.teamDraft() == null));
+    }
+
+    @Test void oldClientAndInvalidCreationRequests() throws Exception {
+        var jwt = mock(JwtService.class);
+        when(jwt.parse("host")).thenReturn(host);
+        var mvc = MockMvcBuilders.standaloneSetup(new RoomController(rooms))
+                .setControllerAdvice(new GlobalExceptionHandler()).addInterceptors(new AuthInterceptor(jwt)).build();
+        for (String fragment : List.of("\"voteMode\":\"BAD\"", "\"maxRejections\":4", "\"maxRejections\":3.5",
+                "\"maxRejections\":4294967299", "\"leaderMode\":\"OTHER\"")) {
+            mvc.perform(post("/api/avalon/room/create").header("Authorization", "Bearer host")
+                    .contentType("application/json").content("{\"maxPlayers\":5," + fragment + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+        long customHost = repo.insertUser("WECHAT", "custom", "自定义房主");
+        when(jwt.parse("custom")).thenReturn(customHost);
+        mvc.perform(post("/api/avalon/room/create").header("Authorization", "Bearer custom")
+                .contentType("application/json").content("{\"maxPlayers\":5,\"voteMode\":\"DARK\",\"maxRejections\":3,\"leaderMode\":\"RANDOM\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.voteMode").value("DARK"))
+                .andExpect(jsonPath("$.data.maxRejections").value(3)).andExpect(jsonPath("$.data.leaderMode").value("RANDOM"));
+        mvc.perform(post("/api/avalon/room/create").header("Authorization", "Bearer host")
+                .contentType("application/json").content("{\"maxPlayers\":5}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.voteMode").value("OPEN")).andExpect(jsonPath("$.data.maxRejections").value(5))
+                .andExpect(jsonPath("$.data.leaderMode").value("SEQUENTIAL"));
+    }
+}

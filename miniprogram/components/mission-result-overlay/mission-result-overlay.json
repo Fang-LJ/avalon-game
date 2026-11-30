@@ -1,6 +1,7 @@
 {
   "component": true,
   "usingComponents": {
-    "round-result-dialog": "/components/round-result-dialog/round-result-dialog"
+    "round-result-dialog": "/components/round-result-dialog/round-result-dialog",
+    "mission-card": "/components/mission-card/mission-card"
   }
 }

@@ -1,5 +1,6 @@
 package com.avalon.game.room;
 
+import com.avalon.game.game.RoomRules;
 import com.avalon.game.common.BusinessException;
 import com.avalon.game.game.AvalonRepository;
 import com.avalon.game.game.AvalonRepository.GamePlayerRow;
@@ -33,7 +34,7 @@ class RoomServiceTest {
         RoomService.RoomView expected = view(1, 1, 1, false);
         when(repository.nickname(100)).thenReturn("房主");
         when(repository.waitingRoomCodeExists(anyString())).thenReturn(false);
-        when(repository.insertWaitingGame(anyString(), eq(100L), eq(5))).thenReturn(1L);
+        when(repository.insertWaitingGame(anyString(), eq(100L), eq(5), eq(RoomRules.DEFAULT))).thenReturn(1L);
         doReturn(expected).when(spy).get(100, 1);
 
         assertSame(expected, spy.create(100, 5, "不应采用客户端昵称"));
@@ -55,7 +56,7 @@ class RoomServiceTest {
     @Test void oldFinishedGameUrlResolvesToNewestRematchLobbyForSameUser() {
         GameRow old = game("FINISHED", 100);
         GameRow replacement = new GameRow(2, "123456", 100, 5, "AVALON_V1", "WAITING", null,
-                1, 1, null, 0, 0, 0, null, null, null, null, null, null, null);
+                1, 1, null, 0, 0, 0, null, null, null, null, null, null, null, RoomRules.DEFAULT, List.of());
         GamePlayerRow me = new GamePlayerRow(20, 2, 100, 1, "P1", null, null, false, true, null);
         when(repository.game(1, false)).thenReturn(Optional.of(old));
         when(repository.latestGameForRoomCodeAndUser("123456", 100)).thenReturn(Optional.of(replacement));
@@ -236,7 +237,7 @@ class RoomServiceTest {
     }
 
     private RoomService.RoomView view(long id,int members,int seated,boolean canStart) {
-        return new RoomService.RoomView(id,"123456",5,"WAITING",null,true,10,1,members,seated,List.of(),canStart);
+        return new RoomService.RoomView(id,"123456",5,"WAITING",null,true,10,1,members,seated,List.of(),canStart, "OPEN", 5, "SEQUENTIAL");
     }
     private void prepareFinishedGame(GamePlayerRow leaving, List<GamePlayerRow> remaining, long owner) {
         when(repository.game(1, true)).thenReturn(Optional.of(game("FINISHED", owner)));
@@ -245,7 +246,7 @@ class RoomServiceTest {
     }
     private GameRow game(String status,long owner) {
         Phase phase="PLAYING".equals(status)?Phase.TEAM_BUILDING:"FINISHED".equals(status)?Phase.FINISHED:null;
-        return new GameRow(1,"123456",owner,5,"AVALON_V1",status,phase,1,1,null,0,0,0,null,null,null,null,null,null,null);
+        return new GameRow(1,"123456",owner,5,"AVALON_V1",status,phase,1,1,null,0,0,0,null,null,null,null,null,null,null, RoomRules.DEFAULT, List.of());
     }
     private GamePlayerRow player(long id,long userId,Integer seat) {
         return new GamePlayerRow(id,1,userId,seat,"P"+id,null,null,false,true,null);

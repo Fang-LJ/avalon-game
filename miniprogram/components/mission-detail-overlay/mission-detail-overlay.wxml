@@ -14,12 +14,12 @@
         <view class="detail-fields">
           <text class="muted">队长</text><text class="detail-value">{{detail.leaderText}}</text>
           <text class="muted">队伍</text><text class="detail-value">{{detail.teamSeatText}}</text>
-          <text class="muted">同意</text><text class="detail-value good">{{detail.dark ? detail.approveCount : detail.approveText || '无'}}</text>
-          <text class="muted">反对</text><text class="detail-value evil">{{detail.dark ? detail.rejectCount : detail.rejectText || '无'}}</text>
+          <text class="good">同意</text><text class="detail-value good">{{detail.dark ? detail.approveCount + '票' : detail.approveText || '无'}}</text>
+          <text class="evil">反对</text><text class="detail-value evil">{{detail.dark ? detail.rejectCount + '票' : detail.rejectText || '无'}}</text>
         </view>
         <view class="detail-cards-title muted small">任务结果</view>
         <view class="detail-cards">
-          <image wx:for="{{detail.cards}}" wx:key="index" src="{{item.src}}" mode="aspectFit" class="detail-card-image" />
+          <mission-card wx:for="{{detail.cards}}" wx:key="index" type="{{item.type}}" />
         </view>
       </view>
     </scroll-view>

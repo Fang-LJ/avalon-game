@@ -2,6 +2,7 @@ package com.avalon.game.room;
 
 import com.avalon.game.common.BusinessException;
 import com.avalon.game.game.AvalonRepository;
+import com.avalon.game.game.RoomRules;
 import com.avalon.game.game.AvalonRepository.GamePlayerRow;
 import com.avalon.game.game.AvalonRepository.GameRow;
 import com.avalon.game.realtime.RoomEventPublisher;
@@ -28,13 +29,18 @@ public class RoomService {
 
     @Transactional
     public RoomView create(long userId, int maxPlayers, String nickname) {
+        return create(userId, maxPlayers, nickname, RoomRules.DEFAULT);
+    }
+
+    @Transactional
+    public RoomView create(long userId, int maxPlayers, String nickname, RoomRules rules) {
         com.avalon.game.game.GameRuleConfig.forPlayers(maxPlayers);
         ensureNoActiveRoom(userId);
         String name = normalizedNickname(null, repository.nickname(userId));
         for (int attempt = 0; attempt < 20; attempt++) {
             String code = String.format("%06d", random.nextInt(1_000_000));
             if (repository.waitingRoomCodeExists(code)) continue;
-            long gameId = repository.insertWaitingGame(code, userId, maxPlayers);
+            long gameId = repository.insertWaitingGame(code, userId, maxPlayers, rules);
             repository.insertGamePlayer(gameId, userId, name, 1);
             return get(userId, gameId);
         }
@@ -215,7 +221,8 @@ public class RoomService {
         return new RoomView(selectedGame.id(), selectedGame.code(), selectedGame.playerCount(), selectedGame.status(), currentGameId,
                 selectedGame.ownerUserId() == userId, me.id(), me.seatNo(), players.size(), seatedPlayers, players,
                 players.size() == selectedGame.playerCount() && allSeatsCovered
-                        && selectedGame.ownerUserId() == userId && "WAITING".equals(selectedGame.status()));
+                        && selectedGame.ownerUserId() == userId && "WAITING".equals(selectedGame.status()),
+                selectedGame.rules().voteMode(), selectedGame.rules().maxRejections(), selectedGame.rules().leaderMode());
     }
 
     public GameRow requireRoom(long id, boolean lock) {
@@ -246,14 +253,23 @@ public class RoomService {
         return value.length() > 32 ? value.substring(0, 32) : value;
     }
 
-    public record CreateRequest(int maxPlayers, String nickname) {}
+    public record CreateRequest(int maxPlayers, String nickname, String voteMode,
+                                com.fasterxml.jackson.databind.JsonNode maxRejections, String leaderMode) {
+        RoomRules rules() {
+            if (maxRejections != null && !maxRejections.isNull() && !(maxRejections.isIntegralNumber() && maxRejections.canConvertToInt()))
+                throw new BusinessException("PARAM_ERROR", "强制轮次数必须为 3 或 5");
+            return new RoomRules(voteMode == null ? RoomRules.DEFAULT.voteMode() : voteMode,
+                    maxRejections == null || maxRejections.isNull() ? RoomRules.DEFAULT.maxRejections() : maxRejections.intValue(),
+                    leaderMode == null ? RoomRules.DEFAULT.leaderMode() : leaderMode);
+        }
+    }
     public record JoinRequest(String roomCode, String nickname) {}
     public record SeatRequest(Integer seatNo) {}
     public record PlayerView(long playerId, boolean me, String nickname, String avatarUrl,
                              Integer seatNo, boolean seated, boolean host, boolean online, boolean isBot) {}
     public record RoomView(long roomId, String roomCode, int maxPlayers, String status, Long currentGameId, boolean host,
                            long myPlayerId, Integer mySeatNo, int currentPlayers, int seatedPlayers,
-                           List<PlayerView> players, boolean canStart) {
+                           List<PlayerView> players, boolean canStart, String voteMode, int maxRejections, String leaderMode) {
         public boolean isTestGame() { return players.stream().anyMatch(PlayerView::isBot); }
     }
 }

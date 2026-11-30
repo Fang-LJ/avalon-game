@@ -1,3 +1,4 @@
+@import "../../styles/round-room.wxss";
 .create-page {
   display: flex;
   flex-direction: column;
@@ -16,25 +17,34 @@
   padding: 16rpx 0;
   text-align: center;
   border-radius: 23rpx;
-  background: var(--soft);
+  background: var(--round-card);
+  border: 1px solid var(--round-border);
+  color: var(--round-text);
   font-weight: 700;
 }
 .count.active {
-  background: var(--gold);
-  color: var(--bg);
+  background: var(--round-text);
+  border-color: var(--round-text);
+  color: var(--round-card);
 }
 .rule-preview {
-  margin-top: 66rpx;
+  margin-top: 20rpx;
 }
 .rule-title {
   font-size: 31rpx;
   font-weight: 700;
 }
 .room-settings {
-  margin-top: 48rpx;
+  margin-top: 20rpx;
 }
 .create-actions {
   margin-top: auto;
-  padding-top: 100rpx;
+  padding-top: 30rpx;
   padding-bottom: 85rpx;
 }
+
+.rule-group { margin-top: 20rpx; }
+.rule-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12rpx; margin: 8rpx 0; }
+.rule-option { margin: 0; padding: 4rpx; background: var(--round-card); color: var(--round-text); border: 1px solid var(--round-border); border-radius: 9px; font-size: 26rpx; }
+.rule-option.selected { background: var(--round-gold-panel); border-color: var(--round-gold-border); color: var(--round-gold); }
+.rule-option::after { border: 0; }

@@ -1,4 +1,5 @@
 package com.avalon.game.room;
+import com.avalon.game.game.RoomRules;
 import com.avalon.game.common.BusinessException;
 import com.avalon.game.game.AvalonRepository;
 import com.avalon.game.game.AvalonRepository.GameRow;
@@ -14,7 +15,7 @@ class InvitePreviewTest {
  final AvalonRepository repository = mock(AvalonRepository.class);
  final RoomEventPublisher events = mock(RoomEventPublisher.class);
  final RoomService service = new RoomService(repository, events);
- GameRow game(String status) { return new GameRow(1,"000123",100,5,"AVALON_V1",status,null,1,1,null,0,0,0,null,null,null,null,null,null,null); }
+ GameRow game(String status) { return new GameRow(1,"000123",100,5,"AVALON_V1",status,null,1,1,null,0,0,0,null,null,null,null,null,null,null, RoomRules.DEFAULT, List.of()); }
  GamePlayerRow player(long userId, Integer seat) { return new GamePlayerRow(userId,1,userId,seat,"SecretNickname",com.avalon.game.game.GameTypes.Role.MERLIN,com.avalon.game.game.GameTypes.Alignment.GOOD,false,true,null); }
  @Test void nonMemberOnlySeesOccupancyAndCounts() throws Exception {
   when(repository.waitingGameByCode("000123", false)).thenReturn(Optional.of(game("WAITING")));

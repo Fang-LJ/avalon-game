@@ -3,6 +3,7 @@ const auth = require('../../services/auth');
 const socket = require('../../utils/socket');
 const invite = require('../../utils/invite');
 const ui = require('../../utils/presentation');
+const { ruleSummary } = require('../../utils/room-rules');
 const round = require('../../utils/round-room');
 const deduction = require('../../utils/role-guesses');
 const teamDraft = require('../../utils/team-draft');
@@ -17,8 +18,12 @@ const PHASES = {
   ASSASSINATION: '刺杀梅林',
   FINISHED: '游戏结束',
 };
+const roomConfirmation = require('../../utils/room-confirmation');
+
 Page({
+  ...roomConfirmation,
   data: {
+    roomConfirmation: null,
     roomId: null,
     room: null,
     game: null,
@@ -98,9 +103,11 @@ Page({
   },
   onHide() {
     this.stop();
+    this.dismissRoomConfirmation();
   },
   onUnload() {
     this.stop();
+    this.dismissRoomConfirmation();
   },
   stop() {
     this.active = false;
@@ -176,6 +183,7 @@ Page({
     const changed =
       room.currentGameId !== (this.data.game && this.data.game.gameId);
     if (changed) {
+      this.dismissRoomConfirmation();
       this.closeTeamSync();
       this.setData({
         moreMenuOpen: false,
@@ -213,6 +221,7 @@ Page({
       moreMenuOpen: this.data.moreMenuOpen && room.roomId === this.data.roomId && room.status === this.data.room?.status,
       room,
       roomId: room.roomId,
+      roomRulesText: ruleSummary(room),
       rule: ui.rules(room.maxPlayers),
       error: '',
     });
@@ -715,13 +724,13 @@ Page({
   },
   requestEarlyAssassination() {
     const { game, role, roomId, busy } = this.data;
-    if (this.active === false || busy || this.earlyAssassinationDialog || !ui.canStartEarlyAssassination(game, role)) return;
+    if (this.active === false || busy || this.data.roomConfirmation || this.earlyAssassinationDialog || !ui.canStartEarlyAssassination(game, role)) return;
     this.earlyAssassinationDialog = true;
     let handled = false;
-    wx.showModal({
+    this.showRoomConfirmation({
       title: '发动提前刺杀？',
       content: '所有邪恶玩家的具体身份将向全员公开。发动后不可撤销，不能回到任务阶段。刺中梅林：邪恶获胜；刺杀失败：正义获胜。',
-      confirmText: '发动刺杀', confirmColor: '#c95d68',
+      confirmText: '发动刺杀',
       success: result => {
         if (handled) return;
         handled = true;
@@ -734,7 +743,6 @@ Page({
               ui.canStartEarlyAssassination(this.data.game, this.data.role)) return api.startAssassination(game.gameId);
         }, { waitForCurrent: true });
       },
-      fail: () => { this.earlyAssassinationDialog = false; },
     });
   },
   async runLobbyBotMutation(task, adding) {
@@ -778,11 +786,11 @@ Page({
   },
   endGame() {
     const { room, game, busy } = this.data;
-    if (!room || !room.host || busy || this.roomConfirmationOpen || this.data.botAdding || this.data.botRemoving || (game && game.phase === 'FINISHED')) return;
+    if (!room || !room.host || busy || this.data.roomConfirmation || this.roomConfirmationOpen || this.data.botAdding || this.data.botRemoving || (game && game.phase === 'FINISHED')) return;
     const roomId = room.roomId;
     const gameId = game?.gameId;
     this.roomConfirmationOpen = true;
-    wx.showModal({
+    this.showRoomConfirmation({
       complete: () => { this.roomConfirmationOpen = false; },
       title: game ? '结束当前对局？' : '关闭等待房间？',
       content: room.testGame ? '结束测试局后返回首页，临时游戏数据会清理，不保留记录。' :
@@ -924,7 +932,7 @@ Page({
     return this.active !== false && d.board && d.room && d.game &&
       !['ROLE_CONFIRM', 'FINISHED'].includes(d.game.phase) &&
       !d.busy && !d.sceneResult && !d.historyOpen && !d.roleOverlay &&
-      !d.missionDetail && !d.roleGuessSheet && !d.ladyResult &&
+      !d.missionDetail && !d.roleGuessSheet && !d.ladyResult && !d.roomConfirmation &&
       !this.earlyAssassinationDialog && !this.roomConfirmationOpen;
   },
   openRoomMore() {
@@ -975,7 +983,7 @@ Page({
         ui.isRevealedEvil(game, this.data.assassinationTarget)) return;
     const id = this.data.assassinationTarget,
       gameId = this.data.game.gameId;
-    wx.showModal({
+    this.showRoomConfirmation({
       title: '确认刺杀',
       content: `确定刺杀「${this.data.targetName}」？提交后不可更改。`,
       confirmText: '确认刺杀',
@@ -1011,11 +1019,11 @@ Page({
     });
   },
   confirmLeaveRoom() {
-    if (this.data.busy || this.roomConfirmationOpen || !this.data.room) return;
+    if (this.data.busy || this.data.roomConfirmation || this.roomConfirmationOpen || !this.data.room) return;
     const roomId = this.data.roomId;
     const gameId = this.data.game && this.data.game.gameId;
     this.roomConfirmationOpen = true;
-    wx.showModal({
+    this.showRoomConfirmation({
       complete: () => { this.roomConfirmationOpen = false; },
       title: '退出当前房间？',
       content: '退出后你将暂时离线，对局仍会继续；如果有待完成的操作，可能影响其他玩家。确认退出吗？',

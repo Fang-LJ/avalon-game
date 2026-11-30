@@ -285,7 +285,7 @@ class BotGameIntegrationTest {
     }
     @Test void expiredFinishedTestGameIsPurgedWithoutTouchingHumanOnlyGame() {
         long id=lobby(5); games.start(host,id); playToFinish(id);
-        long humanGame=repository.insertWaitingGame("987654",outsider,5);
+        long humanGame=repository.insertWaitingGame("987654",outsider,5, RoomRules.DEFAULT);
         repository.finish(humanGame,Winner.GOOD,"ASSASSINATION_MISSED",null);
         bots.cleanUp(id); assertTrue(repository.game(id,false).isPresent());
         jdbc.update("update t_avalon_game set finished_at=? where id=?",java.time.LocalDateTime.now().minusMinutes(10),id);
@@ -298,7 +298,7 @@ class BotGameIntegrationTest {
         long id=lobby(5); games.start(host,id);
         repository.deleteBotTestGame(id);
         assertTrue(repository.game(id,false).isPresent());
-        long humanGame=repository.insertWaitingGame("987654",outsider,5);
+        long humanGame=repository.insertWaitingGame("987654",outsider,5, RoomRules.DEFAULT);
         repository.closeGame(humanGame); repository.deleteBotTestGame(humanGame);
         assertTrue(repository.game(humanGame,false).isPresent());
     }
@@ -346,7 +346,7 @@ class BotGameIntegrationTest {
         List<GamePlayerRow> players=repository.players(id);
         List<Role> roles=GameRuleConfig.forPlayers(10).roles();
         for(int i=0;i<10;i++) repository.assignRole(id,players.get(i).id(),roles.get(i));
-        repository.startGame(id,players.get(1).id(),players.get(2).id());
+        repository.startGame(id,players.get(1).id(),players.get(2).id(),List.of());
         playToFinish(id);
         assertEquals(3,repository.game(id,false).orElseThrow().goodScore());
         assertEquals(2,repository.ladyActionCount(id));

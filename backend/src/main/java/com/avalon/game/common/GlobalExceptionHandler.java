@@ -15,7 +15,7 @@ public class GlobalExceptionHandler {
                 : "FORBIDDEN".equals(e.getCode()) ? HttpStatus.FORBIDDEN : HttpStatus.BAD_REQUEST;
         return ResponseEntity.status(status).body(ApiResponse.fail(e.getCode(), e.getMessage()));
     }
-    @ExceptionHandler({MethodArgumentNotValidException.class, ConstraintViolationException.class})
+    @ExceptionHandler({MethodArgumentNotValidException.class, ConstraintViolationException.class, org.springframework.http.converter.HttpMessageNotReadableException.class})
     public ResponseEntity<ApiResponse<Void>> validation(Exception e) {
         String message = e instanceof MethodArgumentNotValidException manv && manv.getBindingResult().getFieldError() != null
                 ? manv.getBindingResult().getFieldError().getDefaultMessage() : "请求参数不正确";

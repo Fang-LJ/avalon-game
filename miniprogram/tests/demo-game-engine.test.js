@@ -6,8 +6,8 @@ const { createGame } = require('../utils/demo-game-engine');
 const { chooseAction } = require('../utils/demo-bot-strategy');
 const { configuration } = require('../utils/guest-content');
 function rng(seed) { return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }; }
-function game(seed = 42, confirm = true) {
-  const engine = createGame({ random: rng(seed) });
+function game(seed = 42, confirm = true, settings = {}) {
+  const engine = createGame({ random: rng(seed), ...settings });
   engine.dispatch({ type: 'ADD_BOT', actorId: 1, count: 4 }); engine.dispatch({ type: 'START', actorId: 1 });
   if (confirm) for (let id = 1; id <= 5; id++) engine.dispatch({ type: 'CONFIRM', actorId: id });
   return engine;
@@ -172,5 +172,43 @@ test('all six configuration pages match Java team sizes/failure thresholds and e
     assert.ok(match); const nums = value => value.split(',').map(Number);
     assert.deepEqual(c.teamSizes,nums(match[1])); assert.deepEqual(c.tasks.map(t=>t.fails),nums(match[2]));
     assert.equal(c.lady, match[3]==='true'); assert.equal(c.roles.reduce((sum,r)=>sum+r.quantity,0),n);
+  }
+});
+
+test('custom dark random rotation cycles across mandatory approvals and resets for new tasks', () => {
+  const e = game(42, true, { voteMode: 'DARK', maxRejections: 3, leaderMode: 'RANDOM' });
+  const leaders = [];
+  for (const approve of [false, false, true, false, false, true]) {
+    const g = e.getView().game;
+    leaders.push(g.leaderPlayerId);
+    const team = [1, 2, 3].slice(0, g.requiredTeamSize);
+    submit(e, team); vote(e, approve ? 5 : 0);
+    const p = e.getView(2).timeline.proposals.at(-1);
+    assert.deepEqual(p.votes, []);
+    assert.equal(p.rejectCount, approve ? 0 : 5);
+    if (approve) {
+      assert.equal(g.proposalNo, 3);
+      for (const actorId of team) e.dispatch({ type: 'MISSION', actorId, choice: 'SUCCESS' });
+      assert.equal(e.getView().game.proposalNo, 1);
+    }
+  }
+  assert.equal(new Set(leaders.slice(0, 5)).size, 5);
+  assert.equal(leaders[5], leaders[0]);
+  for (let i = 0; i < 3; i++) { submit(e); vote(e, 1); }
+  assert.equal(e.getView().game.finishReason, 'THREE_REJECTED_TEAMS');
+});
+
+test('mandatory notice is scoped to the configured proposal in nomination and voting', () => {
+  const { scene } = require('../utils/round-room');
+  const view = (phase, proposalNo, maxRejections) => scene({
+    game: { phase, missionNo: 4, proposalNo, maxRejections, requiredTeamSize: 5 },
+    room: { maxPlayers: 10 }, rule: { teamSizes: [3, 4, 4, 5, 5] }, players: [],
+  });
+  for (const limit of [3, 5]) {
+    for (const phase of ['TEAM_BUILDING', 'TEAM_VOTING']) {
+      assert.equal(view(phase, limit, limit).forced, true);
+      assert.equal(view(phase, limit - 1, limit).forced, false);
+    }
+    assert.equal(view('MISSION_EXECUTING', limit, limit).forced, false);
   }
 });

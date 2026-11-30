@@ -6,12 +6,12 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const { ROUTES, ROLES } = require('../utils/guest-content');
 function fixture(name = 'demo-room', { pages = [{}], random = Math.random } = {}) {
-  let page, modal; const timers = new Map(), callbacks = [], calls = []; let serial = 0;
+  let page; const timers = new Map(), callbacks = [], calls = []; let serial = 0;
   const fail = operation => () => { throw Error(`Guest attempted ${operation}`); };
   const wx = { login: fail('login'), request: fail('network request'), connectSocket: fail('WebSocket'),
     setStorageSync: fail('storage write'), getStorageSync: fail('token read'), removeStorageSync: fail('storage delete'),
     getUserProfile: fail('WeChat identity'), getWindowInfo: () => ({ statusBarHeight: 47 }),
-    getMenuButtonBoundingClientRect: () => ({ bottom: 79 }), showModal: value => { modal = value; },
+    getMenuButtonBoundingClientRect: () => ({ bottom: 79 }),
     navigateBack: () => calls.push('back'), reLaunch: o => calls.push(o.url), navigateTo: o => calls.push(o.url) };
   const math = Object.create(Math); math.random = random;
   const cache = new Map();
@@ -38,7 +38,7 @@ function fixture(name = 'demo-room', { pages = [{}], random = Math.random } = {}
   page.onLoad?.(); page.onShow?.();
   const tick = () => { const [id, fn] = timers.entries().next().value || []; if (fn) { timers.delete(id); fn(); return true; } return false; };
   const drain = () => { for (let i = 0; i < 20 && tick(); i++); assert.ok(timers.size <= 1); };
-  return { page, renders, wx, timers, callbacks, calls, tick, drain, modal: () => modal };
+  return { page, renders, wx, timers, callbacks, calls, tick, drain, modal: () => page.data.roomConfirmation || undefined };
 }
 function playing() {
   const f = fixture(); f.drain();
@@ -105,10 +105,10 @@ test('early-assassination cancellation and backgrounding resume bots; stale moda
   f.drain(); p.confirmRole({ detail: { gameId: p.data.game.gameId } });
   assert.equal(p.data.role.roleCode, 'ASSASSIN'); assert.ok(p.data.canEarlyAssassination);
   p.earlyAssassination(); assert.equal(f.timers.size, 0); assert.equal(p.data.game.phase, 'TEAM_BUILDING');
-  p.onHide(); f.modal().success({ confirm: false }); p.onShow();
+  p.onHide(); p.onShow();
   assert.equal(p.confirmingAction, false);
-  p.earlyAssassination(); const modal = f.modal(); p.exit(); const before = structuredClone(p.data);
-  modal.success({ confirm: true }); modal.fail(); for (const cb of f.callbacks) cb();
+  p.earlyAssassination(); p.exit(); const before = structuredClone(p.data);
+  p.acceptRoomConfirmation(); p.dismissRoomConfirmation(); for (const cb of f.callbacks) cb();
   assert.deepEqual(p.data, before); assert.equal(f.timers.size, 0);
 });
 test('settlement restart replaces the engine, redeals identities and refuses every previous timer callback', () => {
@@ -165,13 +165,13 @@ for (const name of ['guide', 'roles', 'configuration', 'demo-room']) test(`${nam
   if (name === 'demo-room') f.page.exit(); else f.page.back();
   assert.deepEqual(f.calls, ['back']);
 });
-test('human assassin requires confirmation, can cancel or fail, and can select and finish a legal strike', () => {
+test('human assassin requires confirmation, can cancel, and can select and finish a legal strike', () => {
   const f = fixture('demo-room', { random: () => 0.2 }), p = f.page; f.drain();
   p.earlyAssassination(); assert.equal(f.modal(), undefined);
   p.confirmRole({ detail: { gameId: p.data.game.gameId } });
-  p.earlyAssassination(); f.modal().fail(); assert.equal(p.confirmingAction, false); assert.equal(f.timers.size, 1);
-  p.earlyAssassination(); f.modal().success({ confirm: false }); assert.equal(p.data.game.phase, 'TEAM_BUILDING');
-  p.earlyAssassination(); f.modal().success({ confirm: true }); assert.equal(p.data.game.phase, 'ASSASSINATION');
+  p.earlyAssassination(); p.dismissRoomConfirmation(); assert.equal(p.confirmingAction, false); assert.equal(f.timers.size, 1);
+  p.earlyAssassination(); p.dismissRoomConfirmation(); assert.equal(p.data.game.phase, 'TEAM_BUILDING');
+  p.earlyAssassination(); p.acceptRoomConfirmation(); assert.equal(p.data.game.phase, 'ASSASSINATION');
   assert.equal(p.data.canEarlyAssassination, false);
   p.selectSeat({ detail: { playerId: 1 } }); assert.equal(p.data.targetId, null);
   const target = p.data.room.players.find(v => !p.data.game.revealedEvilIdentities.some(e => e.playerId === v.playerId));

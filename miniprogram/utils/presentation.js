@@ -1,3 +1,4 @@
+const { resultCards } = require('./mission-result');
 const ROLE_NAMES = {
   MERLIN: '梅林',
   PERCIVAL: '派西维尔',
@@ -10,6 +11,7 @@ const ROLE_NAMES = {
 };
 const FINISH = {
   HOST_ENDED: '房主结束对局 · 不计胜负',
+  THREE_REJECTED_TEAMS: '连续三次组队被否决',
   FIVE_REJECTED_TEAMS: '连续五次组队被否决',
   THREE_FAILED_MISSIONS: '三个任务失败',
   MERLIN_ASSASSINATED: '刺客刺中梅林',
@@ -262,8 +264,8 @@ function logs(timeline, players, replay = false) {
     return {
       ...p,
       teamText: p.teamPlayerIds.map(label).join(' · '),
-      teamSeatText: p.teamPlayerIds.map(id => byId[id]?.seatNo ?? String(id)).join(' · '),
-      leaderText: `${p.leaderSeatNo ?? byId[p.leaderPlayerId]?.seatNo ?? ''}号 ${p.leaderNickname || byId[p.leaderPlayerId]?.nickname || ''}`,
+      teamSeatText: (p.teamSeatNos || p.teamPlayerIds.map(id => byId[id]?.seatNo)).filter(Number.isInteger).join(' · '),
+      leaderText: `${p.leaderSeatNo ?? byId[p.leaderPlayerId]?.seatNo ?? ''} 号 · ${p.leaderNickname || byId[p.leaderPlayerId]?.nickname || ''}`,
       resolved: p.status === 'APPROVED' || p.status === 'REJECTED',
       approveText: p.votes
         .filter((v) => v.choice === 'APPROVE')
@@ -276,9 +278,10 @@ function logs(timeline, players, replay = false) {
       statusText: {
         VOTING: '等待全员投票',
         APPROVED: '组队通过',
-        REJECTED: '组队否决',
+        REJECTED: '组队未通过',
       }[p.status],
       mission,
+      missionCards: p.status === 'APPROVED' ? resultCards(mission) : [],
       actions:
         replay && bundle
           ? (bundle.actions || []).map((a) => ({
@@ -295,7 +298,7 @@ function logs(timeline, players, replay = false) {
           ' → ' +
           label(lady.targetGamePlayerId) +
           '：' +
-          lady.resultAlignment
+          ({ GOOD: '正义阵营', EVIL: '邪恶阵营' }[lady.resultAlignment] || '')
         : '',
     };
   });
@@ -334,8 +337,6 @@ function missionDetail(timeline, players, missionNo) {
   const proposal = (timeline.proposals || []).find(value => value.proposalId === mission.approvedProposalId &&
     value.status === 'APPROVED' && value.missionNo === missionNo);
   if (!proposal) return null;
-  const { resultCards } = require('./mission-result');
-  const { CARDS } = require('./cards');
   const cards = resultCards(mission);
   if (!cards.length) return null;
   const view = logs({ proposals: [proposal], missions: [mission] }, players)[0];
@@ -344,13 +345,13 @@ function missionDetail(timeline, players, missionNo) {
     leaderText: view.leaderText, teamSeatText: view.teamSeatText, approveText: view.approveText,
     rejectText: view.rejectText, status: mission.status,
     ...(proposal.dark ? { dark: true, approveCount: proposal.approveCount, rejectCount: proposal.rejectCount } : {}),
-    cards: cards.map(card => ({ index: card.index, src: CARDS.actions[card.type] })) };
+    cards: cards.map(({ index, type }) => ({ index, type })) };
 }
 function showRules() {
   wx.showModal({
     title: '规则与角色说明',
     content:
-      '5–10 人 · 后端自动裁定。队长选人，全员严格过半通过后执行任务；正义只能出成功，邪恶可出成功或失败。三个失败或连续五次否决：邪恶获胜。三个成功后刺杀梅林决定胜负；刺客也可提前发动刺杀。进入刺杀后所有邪恶身份公开，不能返回任务，刺中梅林邪恶胜，否则正义胜。7 人以上第 4 任务需 2 张失败票。仅 10 人局在第 2/3/4 任务后使用湖中仙女。梅林看不到莫德雷德；派西维尔看到梅林/莫甘娜；刺杀前奥伯伦与邪恶同伴互不可见。',
+      '5–10 人 · 后端自动裁定。队长选人，全员严格过半通过后执行任务；正义只能出成功，邪恶可出成功或失败。三个任务失败或必做轮提案被否决：邪恶获胜。三个成功后刺杀梅林决定胜负；刺客也可提前发动刺杀。进入刺杀后所有邪恶身份公开，不能返回任务，刺中梅林邪恶胜，否则正义胜。7 人以上第 4 任务需 2 张失败票。仅 10 人局在第 2/3/4 任务后使用湖中仙女。梅林看不到莫德雷德；派西维尔看到梅林/莫甘娜；刺杀前奥伯伦与邪恶同伴互不可见。',
     showCancel: false,
   });
 }

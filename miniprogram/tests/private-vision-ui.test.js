@@ -58,9 +58,9 @@ for (const file of ['components/card-deal-stage/card-deal-stage.wxss', 'pages/ro
     const css = read(file);
     assert.match(css, /\.vision-seat, \.vision-label \{ flex-shrink: 0; white-space: nowrap; \}/);
     assert.match(css, /\.vision-nickname \{ flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; \}/);
-    assert.match(css, /\.vision-label \{[^}]*border-radius: 12rpx; color: #FFFFFF;[^}]*\}/);
-    assert.match(css, /\.vision-label-evil \{ background: #A93447; \}/);
-    assert.match(css, /\.vision-label-candidate \{ background: #8052C1; \}/);
+    assert.match(css, /\.vision-label \{[^}]*min-width: 20px; height: 17px; padding: 0 4px; border-radius: 5px; color: var\(--round-role-text\);/);
+    assert.match(css, /\.vision-label-evil \{ background: var\(--round-role-evil\); \}/);
+    assert.match(css, /\.vision-label-candidate \{ background: var\(--round-role-candidate\); \}/);
   });
 }
 test('revealed vision gives every player a full-width row with the label at its right edge', () => {

@@ -186,7 +186,7 @@ test('invalid token clears session without wx.login', async () => {
   assert.equal(await auth.validateSession(), null);
   assert.equal(token.cleared, true);
 });
-test('create and join never submit nickname; join validates six digits', async () => {
+test('create submits room rules, join submits only a valid six-digit code', async () => {
   const calls = [];
   const api = {
     createRoom: async (d) => {
@@ -206,16 +206,19 @@ test('create and join never submit nickname; join validates six digits', async (
   const create = pageAt('pages/create/create.js', mocks, wx);
   create.submit();
   await new Promise(setImmediate);
-  assert.equal(calls[0].nickname, undefined);
+  assert.deepEqual({ ...calls[0] }, { maxPlayers: 8, voteMode: 'OPEN', maxRejections: 5, leaderMode: 'SEQUENTIAL' });
   const join = pageAt('pages/join/join.js', mocks, wx);
   join.submit();
   assert.equal(calls.length, 1);
-  join.codeInput({ detail: { value: '12ab3456' } });
+  join.onLoad({ roomCode: '12ab3456' });
+  assert.equal(join.data.roomCode, '');
+  join.onLoad({ roomCode: '123456' });
+  join.setData({ canJoin: true });
   assert.equal(join.data.roomCode, '123456');
   join.submit();
   await new Promise(setImmediate);
   assert.equal(calls.length, 2);
-  assert.equal(calls[1].nickname, undefined);
+  assert.deepEqual({ ...calls[1] }, { roomCode: '123456' });
 });
 test('query API methods use authenticated endpoints', async () => {
   const calls = [];
@@ -305,8 +308,7 @@ test('live log never displays secret actions or Lady; ended replay does', () => 
   assert.match(logs(t, players, true)[0].ladyText, /EVIL/);
 });
 test('assassination requires explicit confirmation', async () => {
-  let modal,
-    calls = 0;
+  let calls = 0;
   const page = pageAt(
     'pages/room/room.js',
     {
@@ -317,11 +319,6 @@ test('assassination requires explicit confirmation', async () => {
       },
       '../../utils/socket': {},
     },
-    {
-      showModal: (o) => {
-        modal = o;
-      },
-    },
   );
   page.setData({
     game: { gameId: 1, phase: 'ASSASSINATION', assassin: true },
@@ -331,9 +328,10 @@ test('assassination requires explicit confirmation', async () => {
   page.run = (task) => task();
   page.assassinate();
   assert.equal(calls, 0);
-  modal.success({ confirm: false });
+  page.dismissRoomConfirmation();
   assert.equal(calls, 0);
-  modal.success({ confirm: true });
+  page.assassinate();
+  page.acceptRoomConfirmation();
   await new Promise(setImmediate);
   assert.equal(calls, 1);
 });

@@ -81,7 +81,7 @@ test('live logs include only APPROVED/REJECTED while replay keeps VOTING and unk
 test('compact labels show only team seat numbers without changing full replay labels', () => {
   const item = history([1])[0];
   assert.equal(item.teamSeatText, '1 · 3');
-  assert.equal(item.leaderText, '1号 玩家1');
+  assert.equal(item.leaderText, '1 号 · 玩家1');
   assert.equal(item.teamText, '1 玩家1 · 3 玩家3');
 });
 test('live task history publishes completed summaries only, never participant FAIL actions or Lady results', () => {
@@ -189,13 +189,12 @@ test('settlement grid keeps avatar seat nickname and right-aligned role in one r
   const identity = markup.split('class="identity-row">')[1].split('</view>\n    </view>')[0];
   for (const text of ['identity-avatar','item.avatarUrl','aspectFill','item.initial','identity-seat','item.seatNo','identity-nickname','item.nickname','identity-role','item.roleName'])
     assert.ok(identity.includes(text), text);
-  assert.match(identity, /item.roleClass/);
-  // Text nodes must not contain leading newlines that displace the visible role glyphs.
-  assert.match(identity, /class="identity-role[^>]*"><text wx:if="\{\{item.roleClass\}\}"[^>]*>[^<]+<\/text>\{\{item.roleName\}\}<\/text>/);
+  assert.match(identity, /group.alignment === 'GOOD' \? 'vision-label-good' : 'vision-label-evil'/);
+  assert.match(identity, /class="identity-role[^>]*">\{\{item.roleName\}\}<\/text>/);
   const css = read('pages/room/room.wxss');
   assert.match(css, /grid-template-columns: 68rpx minmax\(0, 1fr\) max-content/);
   assert.match(css, /text-overflow: ellipsis/);
-  assert.match(css, /\.identity-role \{[^}]*white-space: nowrap[^}]*text-align: right/);
+  assert.match(css, /\.identity-role \{[^}]*white-space: nowrap[^}]*justify-self: end/);
   assert.match(css, /\.settlement-groups \{ margin-top: 36rpx/);
   assert.match(css, /\.identity-list \{\s*margin-top: 24rpx/);
   assert.match(css, /\.finish-actions \{\s*margin-top: 56rpx/);

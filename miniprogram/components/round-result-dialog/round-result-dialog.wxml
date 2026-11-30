@@ -1,9 +1,12 @@
-<view class="round-modal" catchtap="close" catchtouchmove="ignore">
+<view class="round-modal" catchtap="maskTap" catchtouchmove="ignore">
   <view class="round-dialog" catchtap="ignore" aria-role="dialog" aria-label="{{title}}">
     <view class="dialog-title">{{title}}</view>
-    <view class="dialog-status {{tone}}">{{status}}</view>
+    <view wx:if="{{status}}" class="dialog-status {{tone}}">{{status}}</view>
     <view class="dialog-divider" />
     <slot />
-    <button class="dialog-confirm" disabled="{{!ready}}" bindtap="confirm">确认</button>
+    <view class="dialog-actions">
+      <button wx:if="{{showCancel}}" class="dialog-cancel" bindtap="close">取消</button>
+      <button class="dialog-confirm" disabled="{{!ready}}" bindtap="confirm">{{confirmText}}</button>
+    </view>
   </view>
 </view>

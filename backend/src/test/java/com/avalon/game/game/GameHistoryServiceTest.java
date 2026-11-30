@@ -21,6 +21,7 @@ class GameHistoryServiceTest {
         players = List.of(new GamePlayerRow(11, 1, 101, 1, "梅", Role.MERLIN, Alignment.GOOD, true, false, LocalDateTime.now()),
                 new GamePlayerRow(12, 1, 102, 2, "刺", Role.ASSASSIN, Alignment.EVIL, true, false, LocalDateTime.now()));
         when(repository.gamePlayers(1)).thenReturn(players);
+        when(repository.game(1,false)).thenReturn(Optional.of(game("PLAYING", Phase.TEAM_VOTING)));
     }
     @Test void liveTimelineDoesNotReadOrSerializeSecretsOrUnfinishedVotes() throws Exception {
         when(repository.proposals(1)).thenReturn(List.of(new ProposalRow(21,1,1,1,11,List.of(11L,12L),"VOTING",1,0)));
@@ -85,7 +86,7 @@ class GameHistoryServiceTest {
     }
     @Test void hostEndedReplayRetainsUnfinishedProposalWithoutPublishingUnfinishedVotes() {
         var ended = new GameRow(1,"123456",101,10,"AVALON_V1","FINISHED",Phase.FINISHED,
-                3,1,11L,0,1,1,12L,null,"HOST_ENDED",null,null,null,null);
+                3,1,11L,0,1,1,12L,null,"HOST_ENDED",null,null,null,null, RoomRules.DEFAULT, List.of());
         when(repository.game(1,false)).thenReturn(Optional.of(ended));
         when(repository.proposals(1)).thenReturn(List.of(new ProposalRow(21,1,3,1,11,List.of(11L,12L),"VOTING",1,0)));
         var replay = service.replay(101,1);
@@ -98,6 +99,6 @@ class GameHistoryServiceTest {
     }
     GameRow game(String status,Phase phase) {
         return new GameRow(1,"123456",101,10,"AVALON_V1",status,phase,4,1,11L,0,3,1,12L,
-                Winner.EVIL,"MERLIN_ASSASSINATED",11L,null,null,null);
+                Winner.EVIL,"MERLIN_ASSASSINATED",11L,null,null,null, RoomRules.DEFAULT, List.of());
     }
 }

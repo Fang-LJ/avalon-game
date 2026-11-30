@@ -65,25 +65,25 @@
 </template>
 
 <template name="proposal-record">
-  <view class="card log-entry {{compact ? 'compact-entry' : ''}}">
-    <view class="log-title">第 {{item.missionNo}} 轮 · 第 {{item.proposalNo}} 次提案</view>
-    <block wx:if="{{compact}}">
-      <view class="muted small log-leader">队长：{{item.leaderText}}</view>
-      <view class="muted small">队伍：{{item.teamSeatText}}</view>
-    </block>
-    <view wx:else class="muted small">队长：{{item.leaderNickname}} · 队伍：{{item.teamText}}</view>
-    <view class="good small" wx:if="{{item.resolved}}">同意：{{item.dark ? item.approveCount : item.approveText || '无'}}</view>
-    <view class="evil small" wx:if="{{item.resolved}}">反对：{{item.dark ? item.rejectCount : item.rejectText || '无'}}</view>
-    <view class="gold small">{{item.statusText}}</view>
-    <view wx:if="{{item.mission}}" class="{{item.mission.status === 'SUCCESS' ? 'good' : 'evil'}} small">
-      任务{{item.mission.status === 'SUCCESS' ? '成功' : '失败'}} · SUCCESS × {{item.mission.successCount}} / FAIL × {{item.mission.failCount}}
+  <view class="card log-entry history-record">
+    <view class="proposal-heading">
+      <view class="log-title">第 {{item.missionNo}} 轮 · 第 {{item.proposalNo}} 次提案</view>
+      <text class="small {{item.status === 'APPROVED' ? 'good' : 'gold'}}">{{item.statusText}}</text>
+    </view>
+    <view class="muted small">队长：{{item.leaderText}}</view>
+    <view class="muted small">队伍：{{item.teamSeatText}}</view>
+    <view wx:if="{{item.resolved}}" class="good small history-vote">同意：{{item.dark ? item.approveCount + '票' : item.approveText || '无'}}</view>
+    <view wx:if="{{item.resolved}}" class="evil small history-vote">反对：{{item.dark ? item.rejectCount + '票' : item.rejectText || '无'}}</view>
+    <view wx:if="{{item.missionCards.length}}" class="history-mission">
+      <text class="small {{item.mission.status === 'SUCCESS' ? 'good' : 'evil'}}">任务{{item.mission.status === 'SUCCESS' ? '成功' : '失败'}}</text>
+      <view class="history-cards"><mission-card wx:for="{{item.missionCards}}" wx:key="index" size="history" type="{{item.type}}" /></view>
     </view>
     <view wx:if="{{replay && item.mission}}" class="muted small">
       任务 {{item.mission.requiredPlayers}} 人 · 失败阈值 {{item.mission.failThreshold}}
     </view>
     <view wx:if="{{replay}}" wx:for="{{item.actions}}" wx:for-item="action" wx:key="id"
       class="small {{action.choice === 'FAIL' ? 'evil' : 'muted'}}">
-      {{action.playerText}} → {{action.choice}}
+      {{action.playerText}} → {{action.choice === 'FAIL' ? '失败' : '成功'}}
     </view>
     <view wx:if="{{replay && item.ladyText}}" class="lady-log gold small">湖中仙女：{{item.ladyText}}</view>
   </view>

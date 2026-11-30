@@ -26,7 +26,7 @@ class BotTurnServiceTest {
     }
     void phase(Phase phase) {
         when(repository.game(50,true)).thenReturn(Optional.of(new GameRow(50,"123456",101,5,"AVALON_V1","PLAYING",
-                phase,1,1,2L,0,0,0,2L,null,null,null,null,null,null)));
+                phase,1,1,2L,0,0,0,2L,null,null,null,null,null,null, RoomRules.DEFAULT, List.of())));
     }
     @Test void confirmsOnlyOneUnconfirmedBotNeverHuman() {
         phase(Phase.ROLE_CONFIRM); service.act(50);
@@ -90,7 +90,7 @@ class BotTurnServiceTest {
     @ParameterizedTest @ValueSource(strings={"WAITING","FINISHED","CLOSED"})
     void noAutomatedActionOutsidePlaying(String status) {
         when(repository.game(50,true)).thenReturn(Optional.of(new GameRow(50,"123456",101,5,"AVALON_V1",status,
-                Phase.FINISHED,1,1,2L,0,0,0,null,null,null,null,null,null,null)));
+                Phase.FINISHED,1,1,2L,0,0,0,null,null,null,null,null,null,null, RoomRules.DEFAULT, List.of())));
         service.act(50); verifyNoInteractions(games,strategy); verify(repository,never()).botUserIds(anyLong());
     }
     @Test void schedulerContinuesOtherRoomsIfOneBotActionFails() {

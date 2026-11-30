@@ -68,7 +68,7 @@ class GameServiceLadyTest {
 
     private void prepareLadyGame(int goodScore) {
         GameRow game = new GameRow(50, "123456", 201, 10, "AVALON_V1", "PLAYING", Phase.LADY_OF_LAKE,
-                2, 1, 101L, 0, goodScore, 0, 104L, null, null, null, null, null, null);
+                2, 1, 101L, 0, goodScore, 0, 104L, null, null, null, null, null, null, RoomRules.DEFAULT, List.of());
         GamePlayerRow actor = player(104, 204, 4, Role.LOYAL_SERVANT);
         List<GamePlayerRow> players = java.util.stream.IntStream.rangeClosed(1, 10)
                 .mapToObj(seat -> player(100 + seat, 200 + seat, seat, seat == 5 ? Role.MORDRED : Role.LOYAL_SERVANT)).toList();

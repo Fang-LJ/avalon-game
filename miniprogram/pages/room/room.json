@@ -10,5 +10,9 @@
     "card-deal-stage": "/components/card-deal-stage/card-deal-stage",
     "round-room": "/components/round-room/round-room",
     "round-result-dialog": "/components/round-result-dialog/round-result-dialog"
-  }
+  },
+  "navigationBarTextStyle": "black",
+  "navigationBarBackgroundColor": "#F0EBE1",
+  "backgroundColor": "#F0EBE1",
+  "backgroundTextStyle": "dark"
 }

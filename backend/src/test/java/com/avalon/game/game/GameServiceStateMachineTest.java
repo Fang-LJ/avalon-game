@@ -45,15 +45,15 @@ class GameServiceStateMachineTest {
 
     @Test void fullWaitingLobbyStartsByUpdatingTheSameGameAndPlayers() {
         GameRow waiting = new GameRow(50, "123456", 201, 5, "AVALON_V1", "WAITING", null,
-                1, 1, null, 0, 0, 0, null, null, null, null, null, null, null);
+                1, 1, null, 0, 0, 0, null, null, null, null, null, null, null, RoomRules.DEFAULT, List.of());
         when(roomService.requireRoom(50, true)).thenReturn(waiting);
         when(repository.players(50)).thenReturn(players);
 
         service.start(201, 50);
 
         verify(repository, times(5)).assignRole(eq(50L), anyLong(), any(Role.class));
-        verify(repository).startGame(eq(50L), anyLong(), isNull());
-        verify(repository, never()).insertWaitingGame(anyString(), anyLong(), anyInt());
+        verify(repository).startGame(eq(50L), anyLong(), isNull(), eq(List.of()));
+        verify(repository, never()).insertWaitingGame(anyString(), anyLong(), anyInt(), any());
     }
 
     @Test void fullLobbyCannotStartUntilSeatsCoverOneThroughMaxPlayers() {
@@ -140,18 +140,18 @@ class GameServiceStateMachineTest {
         GameRow finished = game(5, 3, 2, Phase.FINISHED);
         prepareContext(finished, players.getFirst());
         when(repository.players(50)).thenReturn(players);
-        when(repository.insertWaitingGame("123456", 201, 5)).thenReturn(90L);
+        when(repository.insertWaitingGame("123456", 201, 5, RoomRules.DEFAULT)).thenReturn(90L);
         RoomService.RoomView lobby=roomView(90);
         when(roomService.get(201,90)).thenReturn(lobby);
 
         assertSame(lobby,service.restart(201, 50));
 
-        verify(repository).insertWaitingGame("123456", 201, 5);
+        verify(repository).insertWaitingGame("123456", 201, 5, RoomRules.DEFAULT);
         for (GamePlayerRow p : players) verify(repository).insertGamePlayer(90, p.userId(), p.nickname(), p.seatNo());
         verify(repository, never()).closeGame(50);
         verify(repository, never()).deleteGamePlayer(anyLong());
         verify(repository, never()).assignRole(eq(90L), anyLong(), any(Role.class));
-        verify(repository,never()).startGame(anyLong(),anyLong(),any());
+        verify(repository,never()).startGame(anyLong(),anyLong(),any(),any());
         verify(repository).archiveGamePlayers(50);
         verify(events).publish(50,"REMATCH_CREATED");
         verify(events).publish(90,"REMATCH_CREATED");
@@ -161,7 +161,7 @@ class GameServiceStateMachineTest {
         GameRow finished = game(5, 3, 2, Phase.FINISHED);
         prepareContext(finished, players.getFirst());
         when(repository.players(50)).thenReturn(players);
-        when(repository.insertWaitingGame("123456", 201, 5)).thenReturn(90L);
+        when(repository.insertWaitingGame("123456", 201, 5, RoomRules.DEFAULT)).thenReturn(90L);
         doThrow(new IllegalStateException("copy failed")).when(repository)
                 .insertGamePlayer(eq(90L),eq(players.getFirst().userId()),anyString(),anyInt());
 
@@ -183,7 +183,7 @@ class GameServiceStateMachineTest {
         when(roomService.requirePlayer(90, 201)).thenReturn(gameBPlayers.getFirst());
         when(repository.players(50)).thenReturn(gameAPlayers);
         when(repository.players(90)).thenReturn(gameBPlayers);
-        when(repository.insertWaitingGame("123456", 201, 5)).thenReturn(90L, 130L);
+        when(repository.insertWaitingGame("123456", 201, 5, RoomRules.DEFAULT)).thenReturn(90L, 130L);
         when(roomService.get(201,90)).thenReturn(roomView(90));
         when(roomService.get(201,130)).thenReturn(roomView(130));
 
@@ -193,7 +193,7 @@ class GameServiceStateMachineTest {
         InOrder order = inOrder(repository);
         order.verify(repository).archiveGamePlayers(50);
         order.verify(repository).archiveGamePlayers(90);
-        verify(repository,never()).startGame(anyLong(),anyLong(),any());
+        verify(repository,never()).startGame(anyLong(),anyLong(),any(),any());
         verify(repository, never()).deleteGamePlayer(anyLong());
         verify(repository, never()).archiveGamePlayers(130);
     }
@@ -233,19 +233,19 @@ class GameServiceStateMachineTest {
     private GameRow game(int missionNo, int good, int evil, Phase phase, int proposalNo, int rejections) {
         return new GameRow(50, "123456", 201, 5, "AVALON_V1", phase == Phase.FINISHED ? "FINISHED" : "PLAYING",
                 phase, missionNo, proposalNo, 101L, rejections, good, evil, null,
-                phase == Phase.FINISHED ? Winner.GOOD : null, null, null, null, null, null);
+                phase == Phase.FINISHED ? Winner.GOOD : null, null, null, null, null, null, RoomRules.DEFAULT, List.of());
     }
     private GamePlayerRow player(long id, long userId, int seat, Role role) {
         return new GamePlayerRow(id, 50, userId, seat, "P" + seat, role, role.alignment(), true, true, null);
     }
     private GameRow waitingGame(long id) {
         return new GameRow(id, "123456", 201, 5, "AVALON_V1", "WAITING", null,
-                1, 1, null, 0, 0, 0, null, null, null, null, null, null, null);
+                1, 1, null, 0, 0, 0, null, null, null, null, null, null, null, RoomRules.DEFAULT, List.of());
     }
     private GameRow finishedGame(long id, long leaderId) {
         return new GameRow(id, "123456", 201, 5, "AVALON_V1", "FINISHED", Phase.FINISHED,
                 5, 1, leaderId, 0, 3, 2, null, Winner.GOOD, "ASSASSINATION_MISSED", null,
-                null, null, null);
+                null, null, null, RoomRules.DEFAULT, List.of());
     }
     private List<GamePlayerRow> playersForGame(long gameId, long idBase) {
         return java.util.stream.IntStream.rangeClosed(1, 5)
@@ -253,6 +253,6 @@ class GameServiceStateMachineTest {
                         Role.LOYAL_SERVANT, Alignment.GOOD, true, true, null)).toList();
     }
     private RoomService.RoomView roomView(long id) {
-        return new RoomService.RoomView(id,"123456",5,"WAITING",null,true,201L,1,5,5,List.of(),true);
+        return new RoomService.RoomView(id,"123456",5,"WAITING",null,true,201L,1,5,5,List.of(),true, "OPEN", 5, "SEQUENTIAL");
     }
 }

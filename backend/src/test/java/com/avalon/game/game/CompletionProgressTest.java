@@ -39,7 +39,7 @@ class CompletionProgressTest {
     void phase(Phase phase) {
         when(repository.game(1, false)).thenReturn(Optional.of(new GameRow(1, "123456", 101, 5,
                 "AVALON_V1", "PLAYING", phase, 1, 1, 11L, 0, 0, 0,
-                null, null, null, null, null, null, null)));
+                null, null, null, null, null, null, null, RoomRules.DEFAULT, List.of())));
     }
     void proposal() {
         when(repository.currentProposal(1, 1, 1)).thenReturn(Optional.of(new ProposalRow(21, 1,

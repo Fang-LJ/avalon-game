@@ -36,7 +36,9 @@ public class AvalonRepository {
             rs.getString("winner_alignment") == null ? null : Winner.valueOf(rs.getString("winner_alignment")),
             rs.getString("finish_reason"), (Long) rs.getObject("assassination_target_game_player_id"),
             rs.getObject("created_at", LocalDateTime.class), rs.getObject("started_at", LocalDateTime.class),
-            rs.getObject("finished_at", LocalDateTime.class));
+            rs.getObject("finished_at", LocalDateTime.class),
+            RoomRules.stored(rs.getString("vote_mode"), rs.getInt("max_rejections"), rs.getString("leader_mode")),
+            rs.getString("leader_order_json") == null ? List.of() : parseTeam(rs.getString("leader_order_json")));
     private static final RowMapper<GamePlayerRow> GAME_PLAYER = (rs, n) -> new GamePlayerRow(rs.getLong("id"),
             rs.getLong("game_id"), rs.getLong("user_id"), (Integer) rs.getObject("seat_no"), rs.getString("nickname_snapshot"),
             rs.getString("role_code") == null ? null : Role.valueOf(rs.getString("role_code")),
@@ -86,9 +88,9 @@ public class AvalonRepository {
     public boolean waitingRoomCodeExists(String code) {
         return Boolean.TRUE.equals(jdbc.queryForObject("select count(*)>0 from t_avalon_game where room_code=? and status='WAITING'", Boolean.class, code));
     }
-    public long insertWaitingGame(String code, long ownerUserId, int playerCount) {
-        return insert("insert into t_avalon_game(room_code,owner_user_id,player_count,rule_version,status,phase,created_at,updated_at) values (?,?,?,'AVALON_V1','WAITING',null,now(),now())",
-                code, ownerUserId, playerCount);
+    public long insertWaitingGame(String code, long ownerUserId, int playerCount, RoomRules rules) {
+        return insert("insert into t_avalon_game(room_code,owner_user_id,player_count,rule_version,status,phase,vote_mode,max_rejections,leader_mode,created_at,updated_at) values (?,?,?,'AVALON_V1','WAITING',null,?,?,?,now(),now())",
+                code, ownerUserId, playerCount, rules.voteMode(), rules.maxRejections(), rules.leaderMode());
     }
     public long insertGamePlayer(long gameId, long userId, String nickname, Integer seatNo) {
         return insert("insert into t_avalon_game_player(game_id,user_id,seat_no,nickname_snapshot,joined_at,updated_at) values (?,?,?,?,now(),now())",
@@ -201,9 +203,9 @@ public class AvalonRepository {
         jdbc.update("update t_avalon_game_player set role_code=?,alignment=?,role_confirmed=false,updated_at=now() where game_id=? and id=?",
                 role.name(), role.alignment().name(), gameId, gamePlayerId);
     }
-    public void startGame(long gameId, long leaderGamePlayerId, Long ladyHolderGamePlayerId) {
-        jdbc.update("update t_avalon_game set status='PLAYING',team_draft_json=null,phase='ROLE_CONFIRM',mission_no=1,proposal_no=1,leader_game_player_id=?,lady_holder_game_player_id=?,consecutive_rejections=0,good_score=0,evil_score=0,winner_alignment=null,finish_reason=null,assassination_target_game_player_id=null,started_at=now(),finished_at=null,updated_at=now() where id=?",
-                leaderGamePlayerId, ladyHolderGamePlayerId, gameId);
+    public void startGame(long gameId, long leaderGamePlayerId, Long ladyHolderGamePlayerId, List<Long> leaderOrder) {
+        jdbc.update("update t_avalon_game set status='PLAYING',leader_order_json=?,team_draft_json=null,phase='ROLE_CONFIRM',mission_no=1,proposal_no=1,leader_game_player_id=?,lady_holder_game_player_id=?,consecutive_rejections=0,good_score=0,evil_score=0,winner_alignment=null,finish_reason=null,assassination_target_game_player_id=null,started_at=now(),finished_at=null,updated_at=now() where id=?",
+                leaderOrder.isEmpty() ? null : teamJson(leaderOrder), leaderGamePlayerId, ladyHolderGamePlayerId, gameId);
     }
     public void confirmRole(long gameId, long gamePlayerId) { jdbc.update("update t_avalon_game_player set role_confirmed=true,updated_at=now() where game_id=? and id=? and role_confirmed=false", gameId, gamePlayerId); }
     public int confirmedCount(long gameId) { return jdbc.queryForObject("select count(*) from t_avalon_game_player where game_id=? and role_confirmed=true", Integer.class, gameId); }
@@ -335,7 +337,7 @@ public class AvalonRepository {
                           Phase phase, int missionNo, int proposalNo, Long leaderGamePlayerId, int rejections,
                           int goodScore, int evilScore, Long ladyHolderGamePlayerId, Winner winner, String finishReason,
                           Long assassinationTargetGamePlayerId, LocalDateTime createdAt, LocalDateTime startedAt,
-                          LocalDateTime finishedAt) {}
+                          LocalDateTime finishedAt, RoomRules rules, List<Long> leaderOrder) {}
     public record GamePlayerRow(long id, long gameId, long userId, Integer seatNo, String nickname, Role role,
                                 Alignment alignment, boolean confirmed, boolean online, LocalDateTime leftAt) {}
     public record GamePlayerIdentityRow(long id, Integer seatNo, String nickname, String avatarUrl,

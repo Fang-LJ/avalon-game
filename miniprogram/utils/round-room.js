@@ -95,7 +95,9 @@ function scene({ game, players, isLeader, room, rule, missions, dark, special, v
   let title = vote ? '投票结果' : mission ? '任务结果' : TITLES[phase];
   if (showingResult || ['TEAM_BUILDING', 'TEAM_VOTING', 'MISSION_EXECUTING'].includes(phase))
     title = `第 ${missionNo} 轮 · ${title}`;
-  return { dark, title, subtitle: room.roomCode ? `房间 ${room.roomCode} · ${count} 人局` : `${count} 人局`,
+  const forced = !showingResult && ['TEAM_BUILDING', 'TEAM_VOTING'].includes(phase)
+    && game.proposalNo === game.maxRejections && [3, 5].includes(game.maxRejections);
+  return { dark, title, forced, subtitle: room.roomCode ? `房间 ${room.roomCode} · ${count} 人局` : `${count} 人局`,
     players: roundPlayers, slots: Array.from({ length: size || 0 }, (_, index) => ({ index, seatNo: team[index]?.seatNo })),
     selectedCount: team.length, size, proposalTitle: `第 ${missionNo} 轮 · 第 ${proposalNo} 次提名`,
     leaderName: lead ? `${lead.seatNo} 号 · ${lead.nickname}` : '',

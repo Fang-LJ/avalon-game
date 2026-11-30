@@ -15,7 +15,7 @@
   </view>
   <view class="guest-card">
     <view class="guest-heading">胜负节点</view>
-    <view class="outcome"><text class="guest-evil">连续五次否决</text><text>邪恶立即获胜</text></view>
+    <view class="outcome"><text class="guest-evil">必做轮提案被否决</text><text>邪恶立即获胜</text></view>
     <view class="outcome"><text class="guest-evil">三个任务失败</text><text>邪恶立即获胜</text></view>
     <view class="outcome"><text class="guest-good">三个任务成功</text><text>进入刺杀，尚未获胜</text></view>
     <view class="guest-note">连续否决次数在进入下一轮任务时归零。本项目允许刺客在组队、表决、任务或湖中仙女阶段提前发动刺杀，胜负同样取决于是否刺中梅林。</view>

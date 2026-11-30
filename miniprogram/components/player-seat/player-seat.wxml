@@ -1,7 +1,7 @@
-<view wx:if="{{rail}}" class="rail-seat {{player.disabled ? 'rail-disabled' : ''}}" bindtap="choose" bindtouchstart="beginTouch">
+<view wx:if="{{rail}}" class="rail-seat" bindtap="choose" bindtouchstart="beginTouch">
   <view class="rail-avatar {{player.revealedEvil ? 'rail-revealed' : ''}} {{player.selectionClass}}" bindlongpress="longPress">
     <image class="rail-avatar-base" src="/assets/room-v2/avatar.svg" aria-hidden="{{true}}" />
-    <image wx:if="{{player.avatarUrl}}" class="rail-player-image" src="{{player.avatarUrl}}" mode="aspectFill" />
+    <image wx:if="{{player.avatarUrl && player.avatarUrl !== '/assets/guest/default-avatar.svg'}}" class="rail-player-image" src="{{player.avatarUrl}}" mode="aspectFill" />
     <text wx:else class="rail-initial">{{player.initial}}</text>
     <image wx:if="{{player.selected && player.selectionClass === 'selected-team'}}" class="rail-selection" src="/assets/room-v2/selection.svg" aria-hidden="{{true}}" />
     <view wx:if="{{player.leader}}" class="rail-crown" aria-label="队长"><image src="/assets/room-v2/crown.svg" aria-hidden="{{true}}" /></view>
@@ -9,7 +9,9 @@
     <view wx:if="{{player.markType || player.knowledgeType}}" class="rail-identity">
       <knowledge-mark rail="{{true}}" type="{{player.knowledgeType}}" markType="{{player.markType}}" text="{{player.markText}}" tone="{{player.markClass}}" />
     </view>
-    <text wx:if="{{player.lady}}" class="rail-lady" aria-label="湖中仙女">仙</text>
+    <view wx:if="{{player.lady}}" class="rail-lady" aria-label="湖中仙女">
+      <knowledge-mark rail="{{true}}" markType="ROLE" text="仙" tone="lady" />
+    </view>
   </view>
   <view class="rail-number">{{player.seatLabel}}</view>
   <view class="rail-name {{player.me ? 'rail-name-self' : ''}}">{{player.nickname}}</view>

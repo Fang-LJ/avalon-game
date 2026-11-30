@@ -1,6 +1,6 @@
 :host { display: block; }
-.identity-deal { text-align: center; color: #f5f1e8; }
-.deal-caption { margin-bottom: 24rpx; color: #d8b25c; font-size: 25rpx; }
+.identity-deal { text-align: center; color: var(--round-text, #f5f1e8); }
+.deal-caption { margin-bottom: 24rpx; color: var(--round-gold, #d8b25c); font-size: 25rpx; }
 .deal-table {
   min-height: 715rpx;
   display: flex;
@@ -12,7 +12,7 @@
   position: absolute; inset: 0; width: 100%; height: 100%;
   border-radius: 20rpx;
   animation: shuffle 660ms ease-in-out alternate infinite;
-  box-shadow: 0 15rpx 35rpx rgba(0,0,0,.4);
+  box-shadow: var(--round-art-shadow, 0 15rpx 35rpx rgba(0,0,0,.4));
 }
 .pile-0 { transform: rotate(-7deg); }
 .pile-1 { transform: rotate(6deg); }
@@ -29,20 +29,20 @@
   from { transform: translateY(-180rpx) rotate(-6deg) scale(.4); opacity: .6; }
   to { transform: translateY(0) rotate(0) scale(1); opacity: 1; }
 }
-.deal-hint { margin-top: 26rpx; color: #b8b7af; font-size: 24rpx; }
+.deal-hint { margin-top: 26rpx; color: var(--round-muted, #b8b7af); font-size: 24rpx; }
 .revealed-details { margin-top: 28rpx; }
 .alignment { font-size: 28rpx; font-weight: 700; }
-.good { color: #46c2a3; }
-.evil { color: #c95d68; }
+.good { color: var(--round-blue, #46c2a3); }
+.evil { color: var(--round-evil, #c95d68); }
 .instruction { margin: 16rpx auto 24rpx; font-size: 24rpx; line-height: 1.65; max-width: 570rpx; }
-.vision-title { color: #b8b7af; font-size: 22rpx; }
+.vision-title { color: var(--round-muted, #b8b7af); font-size: 22rpx; }
 .vision-chips { display: flex; flex-direction: column; gap: 16rpx; margin-top: 14rpx; }
-.vision-chip { display: flex; align-items: center; gap: 12rpx; width: 100%; min-width: 0; box-sizing: border-box; padding: 10rpx 18rpx; background: #223027; border-radius: 18rpx; }
+.vision-chip { display: flex; align-items: center; gap: 12rpx; width: 100%; min-width: 0; box-sizing: border-box; padding: 10rpx 18rpx; background: var(--round-panel, #223027); border-radius: 18rpx; }
 .vision-seat, .vision-label { flex-shrink: 0; white-space: nowrap; }
 .vision-nickname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-.vision-label { padding: 6rpx 10rpx; border-radius: 12rpx; color: #FFFFFF; font-size: 22rpx; font-weight: 900; line-height: 1; }
-.vision-label-evil { background: #A93447; }
-.vision-label-candidate { background: #8052C1; }
-.confirm-button { margin: 28rpx 0 0; padding: 23rpx 20rpx; border-radius: 28rpx; background: #3e6f58; color: #f5f1e8; font-size: 28rpx; line-height: 1.5; }
+.vision-label { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 20px; height: 17px; padding: 0 4px; border-radius: 5px; color: var(--round-role-text); font-size: 10px; font-weight: 700; line-height: 1; }
+.vision-label-evil { background: var(--round-role-evil); }
+.vision-label-candidate { background: var(--round-role-candidate); }
+.confirm-button { margin: 28rpx 0 0; padding: 23rpx 20rpx; border: 1px solid var(--round-text, transparent); border-radius: 8px; background: var(--round-text, #3e6f58); color: var(--round-card, #f5f1e8); font-size: 28rpx; line-height: 1.5; }
 .confirm-button::after { border: 0; }
-.confirm-button[disabled] { background: #3e6f58; color: #f5f1e8; opacity: .5; }
+.confirm-button[disabled] { background: var(--round-avatar-bg, #3e6f58) !important; border-color: var(--round-border); color: var(--round-disabled-text, #f5f1e8) !important; opacity: 1; }

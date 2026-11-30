@@ -46,15 +46,18 @@ class TeamDraftIntegrationTest {
         context=new AnnotationConfigApplicationContext(Config.class);
         jdbc=context.getBean(JdbcTemplate.class); repo=context.getBean(AvalonRepository.class);rooms=context.getBean(RoomService.class);
         games=context.getBean("games",GameService.class);second=context.getBean("second",GameService.class);
+        initializeSchema(context.getBean(DataSource.class));
+        host=repo.insertUser("WECHAT","host","队长");outsider=repo.insertUser("WECHAT","outside","房外用户");
+        context.addApplicationListener(e->{if(e instanceof PayloadApplicationEvent<?> p && p.getPayload() instanceof RoomEventPublisher.RoomEvent r)events.add(r);});
+    }
+    static void initializeSchema(DataSource ds) throws Exception {
         String sql=Files.readString(Path.of("../docs/sql/001_avalon_init.sql"))
             .replaceAll("ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci", "")
             .replace("TINYINT(1)","TINYINT").replace(" JSON "," VARCHAR(4096) ");
         var alter=java.util.regex.Pattern.compile("(?s)ALTER TABLE t_avalon_game\\s+(.*?);").matcher(sql);
         if(alter.find())sql=alter.replaceFirst(java.util.regex.Matcher.quoteReplacement(Arrays.stream(alter.group(1).split(",\\s*ADD "))
             .map(c->"ALTER TABLE t_avalon_game "+(c.startsWith("ADD ")?c:"ADD "+c)+";").collect(java.util.stream.Collectors.joining("\n"))));
-        try(var connection=context.getBean(DataSource.class).getConnection()){ScriptUtils.executeSqlScript(connection,new ByteArrayResource(sql.getBytes(StandardCharsets.UTF_8)));}
-        host=repo.insertUser("WECHAT","host","队长");outsider=repo.insertUser("WECHAT","outside","房外用户");
-        context.addApplicationListener(e->{if(e instanceof PayloadApplicationEvent<?> p && p.getPayload() instanceof RoomEventPublisher.RoomEvent r)events.add(r);});
+        try(var connection=ds.getConnection()){ScriptUtils.executeSqlScript(connection,new ByteArrayResource(sql.getBytes(StandardCharsets.UTF_8)));}
     }
     @AfterEach void close(){if(jdbc!=null)jdbc.execute("shutdown");if(context!=null)context.close();}
     void room(int count) {

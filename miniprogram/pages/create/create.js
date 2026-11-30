@@ -1,8 +1,10 @@
 const api = require('../../services/avalon');
 const auth = require('../../services/auth');
 const { rules } = require('../../utils/presentation');
+const { defaults, groups } = require('../../utils/room-rules');
 Page({
   data: {
+    groups, settings: { ...defaults },
     counts: [5, 6, 7, 8, 9, 10],
     maxPlayers: 8,
     rule: rules(8),
@@ -15,11 +17,16 @@ Page({
     const maxPlayers = Number(e.currentTarget.dataset.count);
     this.setData({ maxPlayers, rule: rules(maxPlayers) });
   },
+  selectRule(e) {
+    const { key, index } = e.currentTarget.dataset;
+    const option = groups.find(group => group.key === key)?.options[index];
+    if (option && !this.data.loading) this.setData({ ['settings.' + key]: option.value });
+  },
   submit() {
     if (this.data.loading) return;
     this.setData({ loading: true });
     api
-      .createRoom({ maxPlayers: this.data.maxPlayers })
+      .createRoom({ maxPlayers: this.data.maxPlayers, ...this.data.settings })
       .then((room) =>
         wx.redirectTo({ url: `/pages/room/room?roomId=${room.roomId}` }),
       )

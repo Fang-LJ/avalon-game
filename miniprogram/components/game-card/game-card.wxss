@@ -1,16 +1,17 @@
 :host {
   display: block;
 }
+.card { border-radius: var(--round-dialog-radius, 35rpx); }
 .card.gold {
-  border-color: var(--gold);
+  border-color: var(--round-strong-border, var(--gold));
   color: var(--text);
 }
 .card.good {
-  border-color: var(--good);
+  border-color: var(--round-strong-border, var(--good));
   color: var(--text);
 }
 .card.evil {
-  border-color: var(--evil);
+  border-color: var(--round-strong-border, var(--evil));
   color: var(--text);
 }
 

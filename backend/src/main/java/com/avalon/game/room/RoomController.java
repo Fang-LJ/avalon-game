@@ -11,7 +11,7 @@ public class RoomController {
     private final RoomService service;
     public RoomController(RoomService service) { this.service = service; }
     @PostMapping("/create") public ApiResponse<RoomService.RoomView> create(@Valid @RequestBody RoomService.CreateRequest request) {
-        return ApiResponse.success(service.create(LoginUserContext.require(), request.maxPlayers(), request.nickname()));
+        return ApiResponse.success(service.create(LoginUserContext.require(), request.maxPlayers(), request.nickname(), request.rules()));
     }
     @PostMapping("/join") public ApiResponse<RoomService.RoomView> join(@Valid @RequestBody RoomService.JoinRequest request) {
         return ApiResponse.success(service.join(LoginUserContext.require(), request.roomCode(), request.nickname()));

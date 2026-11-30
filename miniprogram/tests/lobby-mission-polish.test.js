@@ -50,18 +50,13 @@ test('only roleCode MERLIN and PERCIVAL receive special tags; names never decide
       ({ playerId: i + 3, seatNo: i + 3, roleCode, roleName: '梅林' })),
   ]);
   assert.deepEqual(rows.map(p => p.roleClass), ['role-merlin', 'role-percival', '', '', '', '', '', '']);
-  assert.match(roomMarkup, /item.roleClass \? 'special-role-tag' : ''/);
-  assert.match(roomMarkup, /wx:if="\{\{item.roleClass\}\}" class="special-role-symbol"/);
-  assert.match(roomMarkup, /item.roleClass === 'role-merlin' \? '✦' : '◆'/);
+  assert.match(roomMarkup, /group.alignment === 'GOOD' \? 'vision-label-good' : 'vision-label-evil'/);
 });
-test('special settlement tags use gold and purple pills, not ordinary cyan or blinking', () => {
-  assert.match(roomCss, /\.identity-role.special-role-tag \{[^}]*border-radius: 999rpx; padding: 4rpx 12rpx; white-space: nowrap/);
-  assert.match(roomCss, /\.identity-role.role-merlin \{ color: #f0d58c; background: rgba\(240,213,140,.10\); border-color: rgba\(240,213,140,.40\)/);
-  assert.match(roomCss, /\.identity-role.role-percival \{ color: #c3aeff; background: rgba\(182,156,255,.10\); border-color: rgba\(182,156,255,.42\)/);
-  assert.doesNotMatch(roomCss, /#afc7ff/);
-  assert.match(roomCss, /\.settlement-evil \{ color: var\(--evil\)/);
-  const rules = roomCss.split('\n').filter(line => /role-merlin|role-percival|special-role-tag/.test(line)).join('\n');
-  assert.doesNotMatch(rules, /animation|blink/);
+test('settlement faction labels use the shared room badge measurements', () => {
+  assert.match(roomCss, /\.vision-label \{[^}]*min-width: 20px; height: 17px; padding: 0 4px; border-radius: 5px/);
+  assert.match(roomCss, /\.vision-label-good \{ background: var\(--round-role-good\)/);
+  assert.match(roomCss, /\.vision-label-evil \{ background: var\(--round-role-evil\)/);
+  assert.doesNotMatch(roomCss, /text-shadow|special-role-symbol/);
 });
 test('lobby close action remains host-only and busy-safe', () => {
   assert.doesNotMatch(roomMarkup + roomCss, /host-controls|host-end/);

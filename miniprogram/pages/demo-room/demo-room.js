@@ -3,16 +3,25 @@ const { chooseAction } = require('../../utils/demo-bot-strategy');
 const { readNavigationMetrics } = require('../../utils/guest-navigation');
 const { backToLogin } = require('../../utils/guest-content');
 const ui = require('../../utils/presentation');
+const { ruleSummary, groups, defaults } = require('../../utils/room-rules');
 const round = require('../../utils/round-room');
 const { CARDS, roleCard } = require('../../utils/cards');
+const roomConfirmation = require('../../utils/room-confirmation');
+
 Page({
-  data: { room: null, game: null, role: null, displayPlayers: [], selectedIds: [], entries: [],
+  ...roomConfirmation,
+  data: { roomConfirmation: null, room: null, game: null, role: null, displayPlayers: [], selectedIds: [], entries: [],
     rule: ui.rules(5), overlayTop: 68, canEarlyAssassination: false, error: '', isLeader: false,
     missionResultOpen: false, missionResult: null, voteResult: null, sceneResult: '', roundScene: null,
     historyOpen: false, moreMenuOpen: false, missionDetail: null,
     roleOverlay: false, targetId: null, targetName: '', finishedGroups: [], reasonText: '',
     roleCardFront: '', roleCardBack: CARDS.back.ROLE },
-  onLoad() {
+  onLoad(options = {}) {
+    this.demoRules = { ...defaults };
+    for (const group of groups) {
+      const selected = group.options.find(option => String(option.value) === options[group.key]);
+      if (selected) this.demoRules[group.key] = selected.value;
+    }
     this.updateLayout(); this.epoch = 0; this.createRound();
   },
   onResize() { this.updateLayout(); },
@@ -20,7 +29,7 @@ Page({
   createRound() {
     this.cancelBot();
     if (this.engine) this.engine.dispose();
-    this.engine = createGame(); this.resultAck = 0; this.voteAck = 0; this.stageKey = null;
+    this.engine = createGame(this.demoRules); this.resultAck = 0; this.voteAck = 0; this.stageKey = null;
     // No waiting-room state is ever published to the page.
     this.engine.dispatch({ type: 'ADD_BOT', actorId: 1, count: 4 });
     this.engine.dispatch({ type: 'START', actorId: 1 });
@@ -28,6 +37,7 @@ Page({
   },
   disposeGame(clearView = false) {
     this.pause();
+    this.dismissRoomConfirmation();
     if (this.engine) this.engine.dispose();
     this.engine = null; this.stageKey = null; this.resultAck = 0; this.voteAck = 0; this.confirmingAction = false;
     const cleared = { room: null, game: null, role: null, displayPlayers: [], selectedIds: [],
@@ -38,7 +48,7 @@ Page({
     if (clearView) this.setData(cleared); else Object.assign(this.data, cleared);
   },
   onShow() { if (this.engine) { this.active = true; this.syncView(); } },
-  onHide() { this.pause(); },
+  onHide() { this.pause(); this.dismissRoomConfirmation(); },
   onUnload() { this.disposeGame(); },
   pause() { this.active = false; this.cancelBot(); },
   cancelBot() { this.epoch = (this.epoch || 0) + 1; clearTimeout(this.botTimer); this.botTimer = null; },
@@ -46,14 +56,15 @@ Page({
     if (!this.engine || this.engine.isDisposed()) return;
     this.cancelBot();
     const { revision, room, game, role, timeline: rawTimeline } = this.engine.getView();
-    const timeline = round.publicTimeline(rawTimeline, true);
+    const dark = round.isDarkVote(room, game);
+    const timeline = round.publicTimeline(rawTimeline, dark);
     this.publicTimeline = timeline;
     const key = game ? `${game.gameId}:${game.phase}:${game.missionNo}:${game.proposalNo}` : 'waiting';
     const changed = key !== this.stageKey; this.stageKey = key;
     const result = game && game.latestMissionResult;
     const missionResultOpen = !!(result && result.missionNo > this.resultAck);
     const resolved = timeline.proposals.filter(p => p.status === 'APPROVED' || p.status === 'REJECTED').at(-1);
-    const vote = resolved && round.voteResult({ ...resolved, approved: resolved.status === 'APPROVED' }, true);
+    const vote = resolved && round.voteResult({ ...resolved, approved: resolved.status === 'APPROVED' }, dark);
     const voteResult = vote && round.voteIndex(vote) > this.voteAck ? vote : null;
     const sceneResult = voteResult ? 'vote' : missionResultOpen ? 'mission' : '';
     const selectedIds = game && game.phase === 'TEAM_BUILDING'
@@ -79,9 +90,9 @@ Page({
     } : null;
     const roundScene = game && (sceneResult || round.ACTIVE_PHASES.includes(game.phase))
       ? round.scene({ game, room, rule: this.data.rule, players: displayPlayers, isLeader,
-        missions: timeline.missions, dark: true, special, vote: voteResult,
+        missions: timeline.missions, dark, special, vote: voteResult,
         mission: sceneResult === 'mission' ? result : null, proposal }) : null;
-    this.setData({ revision, room, game, role: projectedRole, displayPlayers, isLeader, selectedIds,
+    this.setData({ revision, room, roomRulesText: ruleSummary(room), game, role: projectedRole, displayPlayers, isLeader, selectedIds,
       canEarlyAssassination: !!game && game.assassin && ['TEAM_BUILDING', 'TEAM_VOTING', 'MISSION_EXECUTING'].includes(game.phase) && !sceneResult,
       entries: ui.liveLogs(timeline, room.players), missionResult: result, missionResultOpen, voteResult, sceneResult, roundScene,
       roleCardFront: role ? roleCard(role.roleCode) : '',
@@ -162,13 +173,13 @@ Page({
     if (this.confirmingAction || !this.engine) return;
     this.confirmingAction = true; this.cancelBot();
     const engine = this.engine;
-    wx.showModal({ title, content, success: result => {
+    this.showRoomConfirmation({ title, content, success: result => {
       if (engine !== this.engine) return;
       this.confirmingAction = false;
       if (!this.active) return;
       if (result.confirm) callback();
       if (this.engine) this.syncView();
-    }, fail: () => { if (engine !== this.engine) return; this.confirmingAction = false; if (this.active) this.syncView(); } });
+    } });
   },
   restart() {
     if (this.active && this.engine && this.data.game && this.data.game.phase === 'FINISHED') this.createRound();

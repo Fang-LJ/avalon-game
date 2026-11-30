@@ -88,7 +88,7 @@ class FinishedIdentityTest {
         var rooms = mock(RoomService.class);
         var player = new GamePlayerRow(11,1,101,1,"玩家",Role.MERLIN,Alignment.GOOD,true,true,null);
         var game = new GameRow(1,"123456",101,5,"AVALON_V1",phase == Phase.FINISHED ? "FINISHED" : "PLAYING",
-                phase,1,1,11L,0,0,0,null,null,"HOST_ENDED",null,null,null,null);
+                phase,1,1,11L,0,0,0,null,null,"HOST_ENDED",null,null,null,null, RoomRules.DEFAULT, List.of());
         when(repository.game(1,false)).thenReturn(Optional.of(game));
         when(rooms.requirePlayer(1,101)).thenReturn(player);
         when(repository.players(1)).thenReturn(List.of(player));

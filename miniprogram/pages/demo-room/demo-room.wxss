@@ -7,3 +7,7 @@
 .result-summary .winner { font-size: 38rpx; }
 .demo-role-card { height: 100%; }
 .demo-role-art { display: flex; justify-content: center; padding: 20rpx 0; }
+.demo-page .guest-card { border-radius: var(--round-dialog-radius); }
+.demo-page .guest-good { color: var(--round-good); }
+.demo-page .guest-evil { color: var(--round-evil); }
+.demo-role-card { border-color: var(--round-strong-border); border-radius: var(--round-dialog-radius); }

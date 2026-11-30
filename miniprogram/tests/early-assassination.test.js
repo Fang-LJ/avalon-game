@@ -12,7 +12,7 @@ const snapshot = phase => ({ gameId:7, missionNo:2, proposalNo:1, phase, assassi
   leaderPlayerId:5, selectedPlayerIds:[], revealedEvilIdentities:phase==='ASSASSINATION'?evil:[], assassinationEarly:phase==='ASSASSINATION' });
 const read = file => fs.readFileSync(path.join(root,file),'utf8');
 function fixture(viewer='ASSASSIN', phase='TEAM_BUILDING') {
-  let page, modal, calls=0, refreshes=0;
+  let page, calls=0, refreshes=0;
   const players = roles.map((_,i) => ({ playerId:i+1, seatNo:i+1, nickname:`玩家${i+1}`, avatarUrl:'https://images.example/avatar.jpg' }));
   const room = { roomId:7, currentGameId:7, status:'PLAYING', maxPlayers:10, myPlayerId:roles.indexOf(viewer)+1, players };
   const role = { roleCode:viewer, visiblePlayers:[] };
@@ -20,7 +20,7 @@ function fixture(viewer='ASSASSIN', phase='TEAM_BUILDING') {
     selectAssassinationTarget: async (id,target) => ({...page.data.game,
       assassinationTarget:{playerId:target,seatNo:target,nickname:`玩家${target}`},assassinationTargetRevision:target}) };
   vm.runInNewContext(read('pages/room/room.js'), {
-    Page:value=>{page=value;}, wx:{showModal:options=>{modal=options;},getStorageSync:()=>0},
+    Page:value=>{page=value;}, wx:{getStorageSync:()=>0},
     clearInterval(){}, require:name=>name==='../../services/avalon'?api
       : /services\/auth|utils\/socket/.test(name)?{} : require(path.resolve(root,'pages/room',name)),
   });
@@ -28,7 +28,7 @@ function fixture(viewer='ASSASSIN', phase='TEAM_BUILDING') {
   page.setData({roomId:7,room,game:{...snapshot(phase),assassin:viewer==='ASSASSIN'},role});
   page.refreshAfterMutation=async()=>{refreshes++;};
   page.decoratePlayers();
-  return {page,api,room,modal:()=>modal,calls:()=>calls,refreshes:()=>refreshes};
+  return {page,api,room,modal:()=>page.data.roomConfirmation || undefined,calls:()=>calls,refreshes:()=>refreshes};
 }
 const settle = async()=>{await new Promise(setImmediate);};
 
@@ -38,10 +38,10 @@ for (const phase of ['TEAM_BUILDING','TEAM_VOTING','MISSION_EXECUTING','LADY_OF_
     assert.equal(f.page.data.canEarlyAssassination,true);
     const before=plain(f.page.data);
     f.page.requestEarlyAssassination();
-    assert.equal(f.calls(),0); assert.deepEqual(plain(f.page.data),before);
+    assert.equal(f.calls(),0); assert.deepEqual({ ...plain(f.page.data), roomConfirmation: null },before);
     assert.equal(f.modal().title,'发动提前刺杀？'); assert.equal(f.modal().confirmText,'发动刺杀');
     assert.match(f.modal().content,/所有邪恶.*身份/); assert.match(f.modal().content,/不可撤销/);
-    f.modal().success({confirm:true}); f.modal().success({confirm:true});
+    f.page.acceptRoomConfirmation(); f.page.acceptRoomConfirmation();
     await settle();
     assert.equal(f.calls(),1); assert.equal(f.refreshes(),1);
     assert.equal(f.page.data.game.phase,'ASSASSINATION'); assert.equal(f.page.data.canEarlyAssassination,false);
@@ -50,7 +50,7 @@ for (const phase of ['TEAM_BUILDING','TEAM_VOTING','MISSION_EXECUTING','LADY_OF_
 }
 test('cancel does not call API change phase or reveal identities',async()=>{
   const f=fixture(); const before=plain(f.page.data);
-  f.page.requestEarlyAssassination(); f.modal().success({confirm:false}); await settle();
+  f.page.requestEarlyAssassination(); f.page.dismissRoomConfirmation(); await settle();
   assert.equal(f.calls(),0); assert.equal(f.refreshes(),0); assert.deepEqual(plain(f.page.data),before);
 });
 for(const viewer of roles.filter(role=>role!=='ASSASSIN')) {
@@ -81,18 +81,18 @@ for(const change of ['room','game','role','phase']) {
     if(change==='game') f.page.setData({game:{...f.page.data.game,gameId:8}});
     if(change==='role') f.page.setData({role:{roleCode:'MERLIN',visiblePlayers:[]}});
     if(change==='phase') f.page.setData({game:snapshot('ASSASSINATION')});
-    f.modal().success({confirm:true}); await settle(); assert.equal(f.calls(),0);
+    f.page.acceptRoomConfirmation(); await settle(); assert.equal(f.calls(),0);
   });
 }
 test('rechecks phase after pending refresh before POST',async()=>{
   const f=fixture(); let release;
   f.page.refreshing=new Promise(resolve=>{release=resolve;});
-  f.page.requestEarlyAssassination(); f.modal().success({confirm:true});
+  f.page.requestEarlyAssassination(); f.page.acceptRoomConfirmation();
   f.page.setData({game:snapshot('FINISHED')}); release(); await settle(); assert.equal(f.calls(),0);
 });
 test('server failure does not optimistically expose identities or alter phase',async()=>{
   const f=fixture(); f.api.startAssassination=async()=>{throw new Error('INVALID_PHASE');};
-  f.page.requestEarlyAssassination(); f.modal().success({confirm:true}); await settle();
+  f.page.requestEarlyAssassination(); f.page.acceptRoomConfirmation(); await settle();
   assert.equal(f.page.data.game.phase,'TEAM_BUILDING'); assert.deepEqual(plain(f.page.data.game.revealedEvilIdentities),[]);
   assert.equal(f.page.data.busy,false); assert.equal(f.refreshes(),0);
 });

@@ -46,8 +46,18 @@ public class GameService {
 
     private void initializeGame(GameRow game, List<GamePlayerRow> players) {
         GameRuleConfig config = GameRuleConfig.forPlayers(players.size());
-        int leaderSeat = random.nextInt(players.size()) + 1;
-        long leaderId = players.stream().filter(p -> Objects.equals(p.seatNo(), leaderSeat)).findFirst().orElseThrow().id();
+        List<Long> leaderOrder = List.of();
+        GamePlayerRow first;
+        if ("RANDOM".equals(game.rules().leaderMode())) {
+            List<GamePlayerRow> rotation = new ArrayList<>(players);
+            Collections.shuffle(rotation, random);
+            leaderOrder = rotation.stream().map(GamePlayerRow::id).toList();
+            first = rotation.getFirst();
+        } else {
+            first = players.get(random.nextInt(players.size()));
+        }
+        int leaderSeat = requireSeat(first);
+        long leaderId = first.id();
         Long ladyHolderId = null;
         if (config.ladyOfLake()) {
             int holderSeat = GameRulesEngine.initialLadyHolderSeat(leaderSeat, players.size());
@@ -55,7 +65,7 @@ public class GameService {
         }
         List<Role> roles = GameRulesEngine.shuffledRoles(config, random);
         for (int i = 0; i < players.size(); i++) repository.assignRole(game.id(), players.get(i).id(), roles.get(i));
-        repository.startGame(game.id(), leaderId, ladyHolderId);
+        repository.startGame(game.id(), leaderId, ladyHolderId, leaderOrder);
     }
 
     @Transactional(readOnly = true)
@@ -194,8 +204,8 @@ public class GameService {
                 events.publish(gameId, "MISSION_STARTED");
             } else {
                 int rejections = c.game.rejections() + 1;
-                if (rejections >= GameRuleConfig.forPlayers(playerCount).rejectedTeamsToEvilWin()) {
-                    repository.finish(gameId, Winner.EVIL, "FIVE_REJECTED_TEAMS", null);
+                if (rejections >= c.game.rules().maxRejections()) {
+                    repository.finish(gameId, Winner.EVIL, rejections == 3 ? "THREE_REJECTED_TEAMS" : "FIVE_REJECTED_TEAMS", null);
                     events.publish(gameId, "GAME_FINISHED");
                 } else {
                     repository.updateAfterRejectedTeam(gameId, c.game.proposalNo() + 1, rejections, nextLeader(c.game));
@@ -338,7 +348,7 @@ public class GameService {
         if (c.game.ownerUserId() != userId) throw new BusinessException("FORBIDDEN", "只有房主可以再来一局");
         List<GamePlayerRow> oldPlayers = repository.players(gameId);
         GameActionPolicy.requireRestartPlayerCount(oldPlayers.size(), c.game.playerCount());
-        long newGameId = repository.insertWaitingGame(c.game.code(), c.game.ownerUserId(), c.game.playerCount());
+        long newGameId = repository.insertWaitingGame(c.game.code(), c.game.ownerUserId(), c.game.playerCount(), c.game.rules());
         for (GamePlayerRow old : oldPlayers) repository.insertGamePlayer(newGameId, old.userId(), old.nickname(), old.seatNo());
         repository.archiveGamePlayers(gameId);
         repository.deleteBotTestGame(gameId);
@@ -386,7 +396,7 @@ public class GameService {
         MissionRow latestMission = repository.latestCompletedMission(gameId).orElse(null);
         List<Long> team = proposal == null ? List.of() : proposal.teamPlayerIds();
         int voteCount = proposal == null ? 0 : repository.voteCount(proposal.id());
-        List<VoteView> votes = proposal != null && voteCount == players.size() ? repository.votes(proposal.id()) : List.of();
+        List<VoteView> votes = c.game.rules().openVotes() && proposal != null && voteCount == c.game.playerCount() ? repository.votes(proposal.id()) : List.of();
         boolean hasVoted = proposal != null && repository.hasVote(proposal.id(), c.player.id());
         boolean hasSubmittedMission = mission != null && repository.hasAction(mission.id(), c.player.id());
         // Completion only: never select choices or encode submission order in live progress.
@@ -396,7 +406,8 @@ public class GameService {
                 ? repository.missionSubmittedPlayerIds(mission.id()) : List.of();
         ProposalRow latestResolved = repository.latestResolvedProposal(gameId).orElse(null);
         TeamVoteResult latestVoteResult = latestResolved == null ? null : new TeamVoteResult(latestResolved.missionNo(),
-                latestResolved.proposalNo(), "APPROVED".equals(latestResolved.status()), repository.votes(latestResolved.id()));
+                latestResolved.proposalNo(), "APPROVED".equals(latestResolved.status()), latestResolved.approveCount(), latestResolved.rejectCount(),
+                c.game.rules().openVotes() ? repository.votes(latestResolved.id()) : List.of());
         List<PublicIdentity> identities = c.game.phase() == Phase.FINISHED ? repository.gamePlayerIdentities(gameId).stream()
                 .map(gp -> new PublicIdentity(gp.id(), Objects.requireNonNull(gp.seatNo()), gp.nickname(), gp.avatarUrl(),
                         gp.role().name(), gp.role().label(), gp.alignment().name(), gp.isBot()))
@@ -423,7 +434,8 @@ public class GameService {
                 : null;
         return new GameState(gameId, gameId, c.game.phase().name(), c.game.missionNo(), c.game.proposalNo(), c.game.rejections(),
                 c.game.goodScore(), c.game.evilScore(), leader.id(), requireSeat(leader), leader.nickname(),
-                c.game.missionNo() <= 5 ? config.teamSize(c.game.missionNo()) : 0, config.rejectedTeamsToEvilWin(),
+                c.game.missionNo() <= 5 ? config.teamSize(c.game.missionNo()) : 0, c.game.rules().maxRejections(),
+                c.game.rules().voteMode(), c.game.rules().leaderMode(),
                 repository.confirmedCount(gameId), players.size(), team, voteCount, votes, votedPlayerIds,
                 missionSubmittedPlayerIds, hasVoted, hasSubmittedMission,
                 team.contains(c.player.id()), latestVoteResult, c.player.alignment() == Alignment.EVIL,
@@ -447,6 +459,12 @@ public class GameService {
         return repository.currentMission(game.id(), game.missionNo()).orElseThrow(() -> new BusinessException("任务不存在"));
     }
     private long nextLeader(GameRow game) {
+        if ("RANDOM".equals(game.rules().leaderMode())) {
+            List<Long> order = game.leaderOrder();
+            int index = order.indexOf(game.leaderGamePlayerId());
+            if (index < 0) throw new IllegalStateException("随机队长顺序缺少当前队长");
+            return order.get((index + 1) % order.size());
+        }
         List<GamePlayerRow> players = repository.players(game.id());
         GamePlayerRow leader = repository.gamePlayerById(game.leaderGamePlayerId()).orElseThrow();
         int nextSeat = GameRulesEngine.nextSeat(requireSeat(leader), game.playerCount());
@@ -471,7 +489,7 @@ public class GameService {
     public record MyRoleView(String roleCode, String roleName, String alignmentCode, String alignmentName,
                              boolean confirmed, String instruction, List<RoleVisibilityService.VisiblePlayer> visiblePlayers) {}
     public record MissionResult(int missionNo, Integer successCount, Integer failCount, String status) {}
-    public record TeamVoteResult(int missionNo, int proposalNo, boolean approved, List<VoteView> votes) {}
+    public record TeamVoteResult(int missionNo, int proposalNo, boolean approved, int approveCount, int rejectCount, List<VoteView> votes) {}
     public record PublicIdentity(long playerId, int seatNo, String nickname, String avatarUrl,
                                  String roleCode, String roleName, String alignment, boolean isBot) {}
     public record RevealedIdentity(long playerId, int seatNo, String nickname, String roleCode, String roleName) {}
@@ -479,7 +497,7 @@ public class GameService {
     public record AssassinationTarget(long playerId, int seatNo, String nickname) {}
     public record GameState(long gameId, long roomId, String phase, int missionNo, int proposalNo,
                             int consecutiveRejections, int goodScore, int evilScore, long leaderPlayerId,
-                            int leaderSeatNo, String leaderNickname, int requiredTeamSize, int maxRejections,
+                            int leaderSeatNo, String leaderNickname, int requiredTeamSize, int maxRejections, String voteMode, String leaderMode,
                             int confirmedCount, int playerCount, List<Long> selectedPlayerIds, int voteCount,
                             List<VoteView> votes, List<Long> votedPlayerIds, List<Long> missionSubmittedPlayerIds,
                             boolean hasVoted, boolean hasSubmittedMission, boolean onMission,

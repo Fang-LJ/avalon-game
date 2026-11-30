@@ -244,8 +244,8 @@ test('centered auto-height modal uses a single two-column grid and alignment-col
   assert.doesNotMatch(css,/align-items: flex-end/);
   assert.match(css,/width: 84%; max-width: 640rpx; max-height: 82vh; overflow-y: auto/);
   assert.match(css,/grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
-  assert.match(css,/\.guess-option.good \{ color: #78B7FF/);
-  assert.match(css,/\.guess-option.evil \{ color: #E88A94/);
+  assert.match(css,/\.guess-option.good \{ color: var\(--round-blue\)/);
+  assert.match(css,/\.guess-option.evil \{ color: var\(--round-evil\)/);
   assert.match(css,/\.guess-option.good.chosen/);assert.match(css,/\.guess-option.evil.chosen/);
   assert.match(markup,/class="guess-mask" catchtap="close"/);
   assert.match(markup,/class="guess-sheet" catchtap="ignoreTap"/);

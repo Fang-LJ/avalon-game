@@ -64,10 +64,10 @@
   font-size: 26rpx;
   padding: 0;
 }
-.selected-team { box-shadow: 0 0 0 4rpx var(--bg), 0 0 0 8rpx var(--selection); }
-.selected-assassination { box-shadow: 0 0 0 4rpx var(--bg), 0 0 0 9rpx #FFD166, 0 0 18rpx rgba(255, 209, 102, .30); }
+.seat-avatar.selected-team { box-shadow: 0 0 0 4rpx var(--bg), 0 0 0 8rpx var(--selection); }
+.seat-avatar.selected-assassination { box-shadow: 0 0 0 4rpx var(--bg), 0 0 0 9rpx #FFD166, 0 0 18rpx rgba(255, 209, 102, .30); }
 .revealed-evil-ring { box-shadow: 0 0 0 4rpx var(--bg), 0 0 0 8rpx #C85C68, 0 0 14rpx rgba(200, 92, 104, .22); }
-.selected-lady { box-shadow: 0 0 0 4rpx var(--bg), 0 0 0 8rpx var(--gold); }
+.seat-avatar.selected-lady { box-shadow: 0 0 0 4rpx var(--bg), 0 0 0 8rpx var(--gold); }
 .knowledge-icon {
   --identity-mark-size: 38rpx;
   --identity-mark-font-size: 22rpx;
@@ -156,32 +156,31 @@
 
 /* Lobby-only clipping: formal-game captions retain their existing behavior. */
 .lobby-seat .seat-name { text-overflow: ellipsis; }
+.lobby-seat .seat-avatar { background: var(--round-avatar-bg, var(--soft)); border-color: var(--round-strong-border, var(--border)); }
+.lobby-seat .me-icon { color: var(--round-card, var(--text)); }
 
 .rail-seat { width: 100%; max-width: 76px; height: 86px; display: flex; flex-direction: column; align-items: center; padding-top: 2px; color: var(--round-text); }
 .rail-avatar { position: relative; width: 50px; height: 50px; flex: none; display: flex; align-items: center; justify-content: center; }
 .rail-avatar-base, .rail-player-image { position: absolute; inset: 0; width: 50px; height: 50px; border-radius: 50%; }
 .rail-player-image { inset: 1px; width: 48px; height: 48px; }
-.rail-initial { position: relative; font-size: 22px; line-height: 26px; font-weight: 500; }
-.rail-selection { position: absolute; width: 56px; height: 56px; top: -3px; left: -3px; pointer-events: none; }
-.rail-avatar.selected-team, .rail-avatar.selected-lady, .rail-avatar.selected-assassination { box-shadow: none; }
-.rail-revealed::after, .rail-avatar.selected-lady::after, .rail-avatar.selected-assassination::after { content: ''; position: absolute; inset: -3px; border: 2px solid var(--round-gold); border-radius: 50%; pointer-events: none; }
+.rail-initial { position: relative; color: var(--round-initial); font-size: 22px; line-height: 26px; font-weight: 500; }
+.rail-selection { position: absolute; width: 59px; height: 59px; top: -4.5px; left: -4.5px; pointer-events: none; }
+.rail-revealed::after, .rail-avatar.selected-lady::after, .rail-avatar.selected-assassination::after { content: ''; position: absolute; inset: -4.5px; border: 2.5px solid; border-radius: 50%; pointer-events: none; }
 .rail-revealed::after { border-color: var(--round-evil); }
-.rail-number { color: var(--round-gold); font-size: 11px; line-height: 15px; margin-top: 4px; }
+.rail-avatar.selected-assassination::after { border-color: var(--round-role-candidate); }
+.rail-avatar.selected-lady::after { border-color: var(--round-role-lady); }
+.rail-number { color: var(--round-seat); font-size: 11px; font-weight: 500; line-height: 15px; margin-top: 4px; }
 .rail-name { width: 100%; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--round-muted); font-size: 10px; font-weight: 400; line-height: 13px; }
-.rail-name-self { color: var(--round-gold); font-weight: 600; }
+.rail-name-self { color: var(--round-gold); font-weight: 700; }
 .rail-crown, .rail-done { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 50%; z-index: 2; }
-.rail-crown { top: -8px; right: -8px; width: 21px; height: 21px; background: var(--round-gold); }
+.rail-crown { top: -8px; right: -8px; width: 21px; height: 21px; box-sizing: border-box; border: 1px solid var(--round-gold-border); background: var(--round-crown-bg); }
 .rail-crown image { width: 13px; height: 13px; }
-.rail-done { right: -8px; bottom: -3px; width: 17px; height: 17px; border: 1px solid var(--round-muted); background: #344b49; }
+.rail-done { right: -8px; bottom: -3px; width: 17px; height: 17px; border: 1px solid var(--round-done-border); background: var(--round-avatar-bg); }
 .rail-done image { width: 11px; height: 11px; }
 .rail-identity { position: absolute; left: -4px; bottom: -5px; display: flex; align-items: center; z-index: 2; }
-.rail-identity knowledge-mark { --identity-mark-size: 17px; --identity-mark-font-size: 10px; --identity-mark-padding: 4px; --guess-question-font-size: 9px; }
-.rail-lady { position: absolute; left: -3px; top: -5px; z-index: 2; box-sizing: border-box; display: flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 3px; border: 1px solid var(--round-good); border-radius: 5px; background: #246f62; color: var(--round-text); font-size: 12px; font-weight: 600; line-height: 1; }
-.rail-disabled .rail-avatar-base, .rail-disabled .rail-player-image, .rail-disabled .rail-initial { opacity: .55; }
+.rail-lady { position: absolute; left: -3px; top: -5px; display: flex; z-index: 2; }
 @media (max-height: 740px) {
   .rail-seat { height: 70px; padding-top: 0; }
   .rail-avatar { transform: scale(.86); transform-origin: top center; margin-bottom: -7px; }
   .rail-number { margin-top: 0; }
-  /* Keep the badge readable when its avatar is scaled to 86%. */
-  .rail-lady { transform: scale(1.16279); transform-origin: top left; }
 }

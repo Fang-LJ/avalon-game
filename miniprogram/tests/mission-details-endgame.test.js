@@ -4,7 +4,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const ui = require('../utils/presentation');
-const { CARDS } = require('../utils/cards');
 const root = path.join(__dirname,'..');
 const read = file => fs.readFileSync(path.join(root,file),'utf8');
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -43,9 +42,9 @@ test('mission-track emits only SUCCESS/FAILED with current trusted dot status, n
 test('task detail follows missionNo then approvedProposalId, excludes rejected proposals and all secret fields',()=>{
   const snapshot=JSON.stringify(timeline),detail=ui.missionDetail(timeline,players,2);
   assert.equal(detail.proposalId,4);assert.equal(detail.missionNo,2);assert.equal(detail.proposalNo,4);
-  assert.equal(detail.leaderText,'1号 玩家1');assert.equal(detail.teamSeatText,'1 · 2 · 3');
+  assert.equal(detail.leaderText,'1 号 · 玩家1');assert.equal(detail.teamSeatText,'1 · 2 · 3');
   assert.equal(detail.approveText,'1');assert.equal(detail.rejectText,'2');
-  assert.deepEqual(detail.cards.map(c=>c.src),[CARDS.actions.SUCCESS,CARDS.actions.SUCCESS,CARDS.actions.FAIL]);
+  assert.deepEqual(detail.cards.map(c=>c.type),['SUCCESS','SUCCESS','FAIL']);
   for(const field of ['actions','ladyActions','ladyText','role','roleCode','alignment','gamePlayerId'])
     assert.ok(!JSON.stringify(detail).includes(`"${field}"`),field);
   assert.equal(JSON.stringify(timeline),snapshot);
@@ -87,7 +86,7 @@ test('overlay mask and close button dismiss, card stops bubbling, size/layer lea
   assert.match(w,/detail-close"[^>]*bindtap="close"/);assert.match(w,/<scroll-view/);
   assert.doesNotMatch(w,/actions|gamePlayerId|choice|lady|roleCode/);
   assert.match(css,/width: 88vw; max-height: 76vh/);assert.match(css,/z-index: 80/);
-  assert.match(read('components/mission-result-overlay/mission-result-overlay.wxss'),/z-index: 100/);
+  assert.match(read('components/round-result-dialog/round-result-dialog.wxss'),/z-index: 140/);
 });
 for(const type of ['EVIL','EVIL_ALLY'])test(`${type} uses shared red faction rectangle without exact role`,()=>{
   const view=ui.privateKnowledge({knowledgeType:type});assert.equal(view.knowledgeSymbol,'');assert.equal(view.knowledgeClass,'knowledge-evil');
@@ -144,12 +143,13 @@ for(const winner of ['GOOD','EVIL',null])test(`settlement ${winner||'HOST_ENDED'
   assert.deepEqual(ui.finishedIdentities(identities).map(p=>p.roleClass),['role-merlin','role-percival','','']);
   assert.equal(identities[0].roleClass,undefined);
 });
-test('settlement has restrained separate cyan/red camps, gold Merlin/lavender Percival and unchanged global good',()=>{
+test('settlement uses paper cards and uniform faction labels with the original app palette outside the room',()=>{
   const css=read('pages/room/room.wxss'),w=read('pages/room/room.wxml');
-  assert.match(w,/wx:for="\{\{finishedGroups\}\}"/);assert.match(w,/group.winner \? ' · 胜利' : ''/);
-  assert.match(css,/\.settlement-good \{ color: #65c7df/);assert.match(css,/\.settlement-evil \{ color: var\(--evil\)/);
-  assert.match(css,/\.identity-role.role-merlin \{ color: #f0d58c;[^}]+text-shadow/);
-  assert.match(css,/\.identity-role.role-percival \{ color: #c3aeff;[^}]+text-shadow/);
-  assert.match(css,/\.identity-role.special-role-tag \{[^}]+border-radius: 999rpx/);
+  assert.match(w,/wx:for="\{\{finishedGroups\}\}"/);
+  assert.match(w,/group.winner \? ' · 胜利' : ''/);
+  assert.match(w,/group.alignment === 'GOOD' \? 'vision-label-good' : 'vision-label-evil'/);
+  assert.match(css,/\.settlement-good \{ color: var\(--round-blue\); background: var\(--round-card\)/);
+  assert.match(css,/\.settlement-evil \{ color: var\(--round-evil\); background: var\(--round-card\)/);
+  assert.doesNotMatch(css,/text-shadow|special-role-tag/);
   assert.match(read('app.wxss'),/--good: #46c2a3/);
 });

@@ -1,0 +1,9 @@
+:host { display: inline-flex; flex: none; }
+.mission-card { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 36px; height: 50px; border: 1px solid var(--round-border, #CDC4B3); border-radius: 5px; background: var(--round-card, #F9F6EC); }
+.mission-card.history { width: 28px; height: 39px; }
+.mission-card.reveal { width: 40px; height: 54px; }
+.mission-card.SUCCESS { border-color: var(--round-good, #287652); background: var(--round-good-panel, #DFE9DF); }
+.mission-card.FAIL { border-color: var(--round-evil, #B43B4A); background: var(--round-evil-panel, #F1DFDC); }
+.mission-card image { width: 65%; height: 65%; }
+.mission-card.reveal image { animation: reveal .32s ease both; }
+@keyframes reveal { from { transform: rotateY(90deg); } to { transform: rotateY(0); } }

@@ -1,1 +1,6 @@
-{ "component": true }
+{
+  "component": true,
+  "usingComponents": {
+    "mission-card": "/components/mission-card/mission-card"
+  }
+}

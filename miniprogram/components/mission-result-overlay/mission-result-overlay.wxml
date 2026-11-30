@@ -3,9 +3,8 @@
   tone="{{stage === 'RESULT' ? (status === 'SUCCESS' ? 'good' : 'evil') : ''}}"
   ready="{{stage === 'RESULT'}}" bind:close="dismiss" bind:confirm="confirm">
   <view class="result-table deck-{{stage}}">
-    <view wx:for="{{cards}}" wx:key="index" class="result-card {{item.flipped ? item.type : ''}}"
-      style="--offset: {{item.index - (cardCount - 1) / 2}}" aria-label="{{!item.flipped ? '未揭晓任务牌' : item.type === 'SUCCESS' ? '成功任务牌' : '失败任务牌'}}">
-      <image wx:if="{{item.flipped}}" class="result-card-icon" src="/assets/room-v2/card-{{item.type === 'SUCCESS' ? 'check' : 'cross'}}.svg" />
+    <view wx:for="{{cards}}" wx:key="index" class="result-card" style="--offset: {{item.index - (cardCount - 1) / 2}}">
+      <mission-card size="reveal" type="{{item.flipped ? item.type : ''}}" />
     </view>
   </view>
   <view class="mission-result-counts">
