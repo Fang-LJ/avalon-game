@@ -1,3 +1,3 @@
 <view class="mission-card {{size}} {{type}}" aria-label="{{type === 'SUCCESS' ? '成功任务牌' : type === 'FAIL' ? '失败任务牌' : '未揭晓任务牌'}}">
-  <image wx:if="{{type}}" src="/assets/room-v2/card-{{type === 'SUCCESS' ? 'check' : 'cross'}}.svg" mode="aspectFit" />
+  <image wx:if="{{type}}" src="/assets/room-v2/card-{{type === 'SUCCESS' ? (size === 'reveal' ? 'check-blue' : 'check') : 'cross'}}.svg" mode="aspectFit" />
 </view>

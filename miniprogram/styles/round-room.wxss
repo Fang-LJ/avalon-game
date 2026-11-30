@@ -56,7 +56,8 @@ page {
 .round-action::after, .round-sheet-button::after { border: 0; }
 .round-action.positive { border-color: var(--round-good); color: var(--round-good); }
 .round-action.negative { border-color: var(--round-evil); color: var(--round-evil); }
-.round-action.nominate, .round-action.assassinate, .round-action.inspect,
+.round-action.nominate { background: var(--round-gold-panel); border-color: var(--round-gold-border); color: var(--round-gold); }
+.round-action.dispatch, .round-action.assassinate, .round-action.inspect,
 .room-page .btn, .demo-page .btn, .create-page .btn {
   background: var(--round-text);
   border-color: var(--round-text);
@@ -84,7 +85,6 @@ page {
 .vote-total.negative { color: var(--round-evil); }
 .vote-number { font-size: 32px; font-weight: 500; line-height: 36px; }
 .vote-seat-list { margin-top: 6px; padding: 0 6px; color: inherit; white-space: normal; }
-.vote-privacy { color: var(--round-muted); font-size: 11px; line-height: 16px; }
 .round-sheet-mask { position: fixed; inset: 0; z-index: 120; display: flex; justify-content: center; align-items: flex-end; background: var(--round-mask); }
 .round-history-sheet { background: var(--round-bg); border: 1px solid var(--round-strong-border); border-radius: 10px 10px 0 0; color: var(--round-text); width: 100%; padding: 14px 18px calc(12px + env(safe-area-inset-bottom)); }
 .round-history-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--round-divider); font-size: 16px; }

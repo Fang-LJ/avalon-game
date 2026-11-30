@@ -132,7 +132,7 @@ Page({
       this.setData({ selectedIds: [id], targetId: id, targetName: this.data.room.players.find(p => p.playerId === id).nickname }); this.syncView();
     }
   },
-  onRoundTeam() { this.act({ type: 'TEAM', team: this.data.selectedIds }); },
+  submitTeam() { this.act({ type: 'TEAM', team: this.data.selectedIds }); },
   approve() { this.act({ type: 'VOTE', choice: 'APPROVE' }); },
   reject() { this.act({ type: 'VOTE', choice: 'REJECT' }); },
   missionSuccess() { this.submitMission('SUCCESS'); },

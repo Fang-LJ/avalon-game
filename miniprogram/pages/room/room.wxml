@@ -186,7 +186,7 @@
     bind:select="togglePlayer" bind:guess="openRoleGuess" bind:mission="openMissionDetail">
     <view slot="notice" wx:if="{{error}}" class="round-notice" bindtap="refresh">{{error}}</view>
     <view slot="actions">
-      <template is="round-actions" data="{{game, isLeader, busy, teamNominated, teamSyncError, count: selectedIds.length, result: sceneResult, target: assassinationTarget || ladyTarget, targetName}}" />
+      <template is="round-actions" data="{{game, isLeader, busy, teamDraftSupported, teamNominated, teamSyncError, count: selectedIds.length, result: sceneResult, target: assassinationTarget || ladyTarget, targetName}}" />
     </view>
   </round-room>
   <template wx:if="{{historyOpen}}" is="round-history" data="{{entries}}" />

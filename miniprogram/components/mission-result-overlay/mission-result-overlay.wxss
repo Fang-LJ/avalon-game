@@ -6,7 +6,5 @@
   0%, 100% { transform: translateX(calc(var(--offset) * -48px)); }
   50% { transform: translateX(calc(var(--offset) * -32px)) rotate(calc(var(--offset) * 7deg)); }
 }
-.mission-result-counts { min-height: 35px; font-size: 13px; line-height: 19px; }
-.result-count-text { min-height: 19px; }
-.result-anonymous { color: var(--round-muted); font-size: 11px; line-height: 16px; }
+.mission-result-counts { min-height: 19px; font-size: 13px; line-height: 19px; }
 @media (max-width: 355px) { .result-table { gap: 5px; } }

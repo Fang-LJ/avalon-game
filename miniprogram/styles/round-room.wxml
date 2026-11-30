@@ -1,17 +1,19 @@
 <template name="round-actions">
   <block wx:if="{{!result}}">
     <view class="round-action-row">
-      <button wx:if="{{game.phase === 'TEAM_BUILDING' && isLeader}}" class="round-action nominate"
-        disabled="{{busy || teamSyncError || count !== game.requiredTeamSize}}" bindtap="onRoundTeam">
-        {{teamNominated ? '确认发车' : '确认提名'}} · {{count}}/{{game.requiredTeamSize}}
-      </button>
+      <block wx:if="{{game.phase === 'TEAM_BUILDING' && isLeader}}">
+        <button wx:if="{{teamDraftSupported && !teamNominated}}" class="round-action nominate"
+          disabled="{{busy || teamSyncError || count !== game.requiredTeamSize}}" bindtap="nominateTeam">提名人选</button>
+        <button class="round-action dispatch"
+          disabled="{{busy || teamSyncError || count !== game.requiredTeamSize}}" bindtap="submitTeam">确认发车 · {{count}}/{{game.requiredTeamSize}}</button>
+      </block>
       <block wx:elif="{{game.phase === 'TEAM_VOTING' && !game.hasVoted}}">
         <button class="round-action positive" disabled="{{busy}}" bindtap="approve">同意</button>
         <button class="round-action negative" disabled="{{busy}}" bindtap="reject">反对</button>
       </block>
       <block wx:elif="{{game.phase === 'MISSION_EXECUTING' && game.onMission && !game.hasSubmittedMission}}">
         <button class="round-action positive" disabled="{{busy}}" bindtap="missionSuccess">成功</button>
-        <button wx:if="{{game.evil}}" class="round-action negative" disabled="{{busy}}" bindtap="missionFail">失败</button>
+        <button class="round-action negative" disabled="{{busy || !game.evil}}" bindtap="missionFail">失败</button>
       </block>
       <button wx:elif="{{game.phase === 'ASSASSINATION' && game.assassin}}" class="round-action assassinate"
         disabled="{{busy || !target}}" bindtap="assassinate">确认刺杀{{targetName ? ' · ' + targetName : ''}}</button>
@@ -35,7 +37,6 @@
         <view wx:if="{{!vote.dark && vote.rejectText}}" class="vote-seat-list">{{vote.rejectText}}</view>
       </view>
     </view>
-    <view wx:if="{{vote.dark}}" class="vote-privacy">暗票 · 仅公布总票数</view>
   </round-result-dialog>
 </template>
 

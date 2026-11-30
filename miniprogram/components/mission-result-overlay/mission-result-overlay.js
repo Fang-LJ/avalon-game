@@ -55,11 +55,6 @@ Component({
       this.animationKey = key;
       this.confirmRequested = false;
       const cards = resultCards(result);
-      // The deck comes only from counts. Shuffling it cannot associate a card with a seat.
-      for (let index = cards.length - 1; index > 0; index--) {
-        const swap = Math.floor(Math.random() * (index + 1));
-        [cards[index].type, cards[swap].type] = [cards[swap].type, cards[index].type];
-      }
       this.setData({ stage: 'COLLECT', cards, cardCount: cards.length });
       if (this.hidden) return this.recoverAnimation();
       this.later(TIMING.COLLECT, function () {

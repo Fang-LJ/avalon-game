@@ -7,8 +7,5 @@
       <mission-card size="reveal" type="{{item.flipped ? item.type : ''}}" />
     </view>
   </view>
-  <view class="mission-result-counts">
-    <view class="result-count-text">{{stage === 'RESULT' ? successCount + ' 张成功 · ' + failCount + ' 张失败' : ''}}</view>
-    <view class="result-anonymous">匿名任务牌 · 不对应玩家</view>
-  </view>
+  <view class="mission-result-counts">{{stage === 'RESULT' ? successCount + ' 张成功 · ' + failCount + ' 张失败' : ''}}</view>
 </round-result-dialog>

@@ -910,9 +910,6 @@ Page({
     if (!this.teamSync) return this.run(() => api.submitTeam(this.data.game.gameId, this.data.selectedIds));
     return this.dispatchTeam(false);
   },
-  onRoundTeam() {
-    return this.data.teamDraftSupported && !this.data.teamNominated ? this.nominateTeam() : this.submitTeam();
-  },
   nominateTeam() {
     if (!this.teamActionAllowed() || !this.teamSync || this.data.teamNominated) return;
     return this.dispatchTeam(true);

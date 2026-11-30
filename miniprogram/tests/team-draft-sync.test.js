@@ -74,12 +74,12 @@ test('public normalization drops private fields and rejects wrong scope, duplica
 });
 test('central card uses current selection and footer advances nomination and voting independently',async()=>{
   const f=roomFixture(),p=f.page(),viewer=f.page(2);
-  [1,2,3].forEach(id=>select(p,id));await p.onRoundTeam();
+  [1,2,3].forEach(id=>select(p,id));await p.nominateTeam();
   assert.equal(p.data.game.phase,'TEAM_BUILDING');assert.equal(p.data.teamNominated,true);
   select(p,4);await p.teamSync.flush();
   assert.deepEqual(viewer.data.roundScene.slots.map(slot=>slot.seatNo),[2,3,4]);
   assert.deepEqual(plain(viewer.data.nominatedPlayerIds),[1,2,3]);
-  await p.onRoundTeam();assert.equal(p.data.game.phase,'TEAM_VOTING');
+  await p.submitTeam();assert.equal(p.data.game.phase,'TEAM_VOTING');
 });
 test('a newer other-device WS version wins over late HTTP acknowledgement and prevents dispatch',async()=>{
   const f=roomFixture(),p=f.page(),gate=deferred();

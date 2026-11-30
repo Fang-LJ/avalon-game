@@ -113,7 +113,8 @@ for (const count of [2,3,4,5]) test(`${count} cards collect shuffle spread seque
   tick(900); assert.equal(c.data.stage,'SPREAD'); assert.ok(c.data.cards.every(card => !card.flipped));
   tick(400); assert.equal(c.data.stage,'REVEAL');
   for (let index=0; index<count; index++) {
-    assert.equal(c.data.cards.filter(card => card.flipped).length,index+1);
+    const revealed = c.data.cards.filter(card => card.flipped).map(card => card.type);
+    assert.deepEqual(Array.from(revealed), Array(index + 1).fill('SUCCESS').map((type, i) => i === count - 1 ? 'FAIL' : type));
     c.confirm(); assert.equal(c.events.length,0);
     if (index+1<count) tick(280);
   }
