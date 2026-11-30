@@ -6,6 +6,7 @@ import com.avalon.game.game.RoomRules;
 import com.avalon.game.game.AvalonRepository.GamePlayerRow;
 import com.avalon.game.game.AvalonRepository.GameRow;
 import com.avalon.game.realtime.RoomEventPublisher;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -45,6 +46,20 @@ public class RoomService {
             return get(userId, gameId);
         }
         throw new BusinessException("房间号生成失败，请重试");
+    }
+
+    @Transactional
+    public RoomView updateRules(long userId, long roomId, RoomRules rules) {
+        // GameService.start takes the same row lock before reading the room rules.
+        GameRow game = requireRoom(roomId, true);
+        requireHost(userId, game);
+        if (!"WAITING".equals(game.status()))
+            throw new BusinessException("INVALID_PHASE", "仅等待大厅可以修改配置");
+        if (!game.rules().equals(rules)) {
+            repository.updateRoomRules(roomId, rules);
+            events.publish(roomId, "ROOM_RULES_UPDATED");
+        }
+        return get(userId, roomId);
     }
 
     @Transactional
@@ -254,14 +269,23 @@ public class RoomService {
     }
 
     public record CreateRequest(int maxPlayers, String nickname, String voteMode,
-                                com.fasterxml.jackson.databind.JsonNode maxRejections, String leaderMode) {
+                                JsonNode maxRejections, String leaderMode) {
         RoomRules rules() {
-            if (maxRejections != null && !maxRejections.isNull() && !(maxRejections.isIntegralNumber() && maxRejections.canConvertToInt()))
-                throw new BusinessException("PARAM_ERROR", "强制轮次数必须为 3 或 5");
             return new RoomRules(voteMode == null ? RoomRules.DEFAULT.voteMode() : voteMode,
-                    maxRejections == null || maxRejections.isNull() ? RoomRules.DEFAULT.maxRejections() : maxRejections.intValue(),
+                    maxRejections == null || maxRejections.isNull()
+                            ? RoomRules.DEFAULT.maxRejections() : rejectionLimit(maxRejections),
                     leaderMode == null ? RoomRules.DEFAULT.leaderMode() : leaderMode);
         }
+    }
+    public record RulesRequest(String voteMode, JsonNode maxRejections, String leaderMode) {
+        RoomRules rules() {
+            return new RoomRules(voteMode, rejectionLimit(maxRejections), leaderMode);
+        }
+    }
+    private static int rejectionLimit(JsonNode value) {
+        if (value == null || !value.isIntegralNumber() || !value.canConvertToInt())
+            throw new BusinessException("PARAM_ERROR", "强制轮次数必须为 3 或 5");
+        return value.intValue();
     }
     public record JoinRequest(String roomCode, String nickname) {}
     public record SeatRequest(Integer seatNo) {}

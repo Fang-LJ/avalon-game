@@ -21,6 +21,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class RoomRulesIntegrationTest {
@@ -192,6 +193,73 @@ class RoomRulesIntegrationTest {
         assertEquals(order.get(1), state().leaderPlayerId());
         assertEquals(1, emitted.stream().filter(e -> "VOTE_COMPLETED".equals(e.type())).count());
         assertTrue(emitted.stream().allMatch(e -> e.teamDraft() == null));
+    }
+
+    @Test void hostCanSaveRulesAndMembersSeeCommittedSettings() throws Exception {
+        var room = rooms.create(host, 5, null);
+        long guest = repo.insertUser("WECHAT", "guest", "成员");
+        rooms.join(guest, room.roomCode(), null);
+        var jwt = mock(JwtService.class);
+        when(jwt.parse("host")).thenReturn(host);
+        when(jwt.parse("guest")).thenReturn(guest);
+        var mvc = MockMvcBuilders.standaloneSetup(new RoomController(rooms))
+                .setControllerAdvice(new GlobalExceptionHandler()).addInterceptors(new AuthInterceptor(jwt)).build();
+        String url = "/api/avalon/room/" + room.roomId() + "/rules";
+        String payload = """
+                {"voteMode":"DARK","maxRejections":3,"leaderMode":"RANDOM"}
+                """;
+        var events = new ArrayList<com.avalon.game.realtime.RoomEventPublisher.RoomEvent>();
+        context.addApplicationListener(event -> {
+            if (event instanceof org.springframework.context.PayloadApplicationEvent<?> envelope
+                    && envelope.getPayload() instanceof com.avalon.game.realtime.RoomEventPublisher.RoomEvent change)
+                events.add(change);
+        });
+        mvc.perform(put(url).contentType("application/json").content(payload)).andExpect(status().isUnauthorized());
+        mvc.perform(put(url).header("Authorization", "Bearer guest").contentType("application/json").content(payload))
+                .andExpect(status().isForbidden());
+        for (String invalid : List.of("{}", payload.replace("3", "3.5"), payload.replace("RANDOM", "WRONG"))) {
+            mvc.perform(put(url).header("Authorization", "Bearer host").contentType("application/json").content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+        assertTrue(events.isEmpty());
+        mvc.perform(put(url).header("Authorization", "Bearer host").contentType("application/json").content(payload))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.voteMode").value("DARK"))
+                .andExpect(jsonPath("$.data.maxRejections").value(3))
+                .andExpect(jsonPath("$.data.leaderMode").value("RANDOM"));
+        assertEquals(List.of("ROOM_RULES_UPDATED"), events.stream().map(e -> e.type()).toList());
+        var joined = rooms.get(guest, room.roomId());
+        assertEquals("DARK", joined.voteMode());
+        assertEquals(3, joined.maxRejections());
+        assertEquals("RANDOM", joined.leaderMode());
+        assertEquals(5, joined.maxPlayers());
+    }
+
+    @Test void ruleUpdateAndStartSerializeOnTheSameRoom() throws Exception {
+        var room = rooms.create(host, 5, null);
+        for (int seat = 2; seat <= 5; seat++)
+            rooms.join(repo.insertUser("WECHAT", "member" + seat, "成员" + seat), room.roomCode(), null);
+        long gameId = room.roomId();
+        var changed = new RoomRules("DARK", 3, "RANDOM");
+        var ready = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var update = pool.submit(() -> {
+                ready.await();
+                try { rooms.updateRules(host, gameId, changed); return true; }
+                catch (BusinessException error) {
+                    assertEquals("INVALID_PHASE", error.getCode());
+                    return false;
+                }
+            });
+            var start = pool.submit(() -> { ready.await(); return games.start(host, gameId); });
+            ready.countDown();
+            var game = start.get();
+            boolean updated = update.get();
+            var persisted = repo.game(gameId, false).orElseThrow();
+            assertEquals(updated ? changed : RoomRules.DEFAULT, persisted.rules());
+            assertEquals(persisted.rules(), new RoomRules(game.voteMode(), game.maxRejections(), game.leaderMode()));
+            assertEquals(updated ? 5 : 0, persisted.leaderOrder().size());
+            assertThrows(BusinessException.class, () -> rooms.updateRules(host, gameId, changed));
+        }
     }
 
     @Test void oldClientAndInvalidCreationRequests() throws Exception {

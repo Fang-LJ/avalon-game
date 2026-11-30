@@ -154,10 +154,25 @@
 
 .formal .seat-caption { max-width: 104rpx; }
 
-/* Lobby-only clipping: formal-game captions retain their existing behavior. */
-.lobby-seat .seat-name { text-overflow: ellipsis; }
-.lobby-seat .seat-avatar { background: var(--round-avatar-bg, var(--soft)); border-color: var(--round-strong-border, var(--border)); }
-.lobby-seat .me-icon { color: var(--round-card, var(--text)); }
+.lobby-seat { width: clamp(52px, 17vw, 76px); min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.lobby-avatar {
+  width: clamp(46px, 14vw, 52px); height: clamp(46px, 14vw, 52px);
+  position: relative; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--round-strong-border); border-radius: 50%;
+  background: var(--round-avatar-bg); color: var(--round-initial); font-size: 23px; font-weight: 600;
+}
+.lobby-avatar image { width: 100%; height: 100%; border-radius: 50%; }
+.lobby-avatar-empty { border-style: dashed; background: var(--round-panel); color: var(--lobby-empty-plus); }
+.lobby-avatar-host { border: 1.8px solid var(--round-gold-border); }
+.lobby-host-badge {
+  position: absolute; top: -4px; right: -9px; padding: 0 4px; height: 16px; box-sizing: border-box;
+  display: flex; align-items: center; border: 1px solid var(--round-gold-border); border-radius: 4px;
+  background: var(--round-crown-bg); color: var(--lobby-host-text); font-size: 9px; font-weight: 600; white-space: nowrap;
+}
+.lobby-seat-number { margin-top: 4px; color: var(--round-seat); font-size: 11px; line-height: 15px; }
+.lobby-seat-name { width: 100%; color: var(--round-text); font-size: 12px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobby-seat-self { color: var(--round-gold); font-weight: 700; }
+.lobby-seat-empty { color: var(--round-muted); }
 
 .rail-seat { width: 100%; max-width: 76px; height: 86px; display: flex; flex-direction: column; align-items: center; padding-top: 2px; color: var(--round-text); }
 .rail-avatar { position: relative; width: 50px; height: 50px; flex: none; display: flex; align-items: center; justify-content: center; }

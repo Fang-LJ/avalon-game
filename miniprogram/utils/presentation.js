@@ -54,13 +54,6 @@ function rules(n) {
 function initial(name) {
   return Array.from(name || '玩家')[0];
 }
-function lobbyStatus(room) {
-  const { currentPlayers = 0, maxPlayers = 0, seatedPlayers = 0 } = room || {};
-  const count = `${currentPlayers} / ${maxPlayers} 人`;
-  if (currentPlayers < maxPlayers) return `${count} · 等待 ${maxPlayers - currentPlayers} 人加入`;
-  if (seatedPlayers < maxPlayers) return `${count} · ${seatedPlayers} 人已就座`;
-  return `${count} · 全员已就座`;
-}
 function dateText(value) {
   return value ? value.replace('T', ' ').slice(0, 16) : '';
 }
@@ -197,20 +190,8 @@ function seats(players, selected = [], leaderId, maxPlayers = players.length, ph
     };
   });
 }
-// Lobby coordinates use one rpx scale for both axes, independent of free viewport height.
-// Leave room below the bottom avatar for its nickname and possible host badge.
-function lobbyGeometry(maxPlayers) {
-  const radius = maxPlayers <= 6 ? 270 : maxPlayers <= 8 ? 260 : 280;
-  const avatarSize = maxPlayers >= 9 ? 100 : 112;
-  return { radius, centerTop: radius + avatarSize / 2, height: radius * 2 + avatarSize + 90 };
-}
-function lobbySeatPosition(seatNo, maxPlayers) {
-  return circularSeatPosition(seatNo, maxPlayers, {
-    ...lobbyGeometry(maxPlayers), avatarSize: maxPlayers >= 9 ? 100 : 112,
-  });
-}
 function formalGeometry(maxPlayers) {
-  const { radius } = lobbyGeometry(maxPlayers);
+  const radius = maxPlayers <= 6 ? 270 : maxPlayers <= 8 ? 260 : 280;
   const avatarSize = maxPlayers >= 9 ? 84 : 96;
   // Crown protrudes 16rpx above the seat. Below: gap + caption margin + line + clearance.
   const topInset = 24;
@@ -226,26 +207,31 @@ function circularSeatPosition(seatNo, maxPlayers, { radius, centerTop, avatarSiz
   const angle = (degrees - 90) * Math.PI / 180;
   return `left:calc(50% + ${(radius * Math.cos(angle)).toFixed(3)}rpx);top:${(centerTop + radius * Math.sin(angle) - avatarSize / 2).toFixed(3)}rpx;`;
 }
-function lobbySeats(players, maxPlayers, responsive = false) {
-  const bySeat = Object.fromEntries(
-    players.filter((p) => p.seatNo != null).map((p) => [p.seatNo, p]),
-  );
-  return Array.from({ length: maxPlayers }, (_, index) => {
-    const seatNo = index + 1;
-    const player = bySeat[seatNo];
+const LOBBY_ROW_COUNTS = { 5: [2, 3], 6: [3, 3], 7: [3, 4], 8: [4, 4], 9: [3, 3, 3], 10: [3, 4, 3] };
+
+function lobbySeatRows(players, maxPlayers) {
+  const bySeat = new Map(players.filter(player => player.seatNo != null).map(player => [player.seatNo, player]));
+  let seatNo = 0;
+  return (LOBBY_ROW_COUNTS[maxPlayers] || []).map(count => Array.from({ length: count }, () => {
+    seatNo++;
+    const player = bySeat.get(seatNo);
     return {
-      ...(player || {
-        playerId: `empty-${seatNo}`,
-        nickname: '',
-        avatarUrl: '',
-        empty: true,
-      }),
+      ...player,
+      empty: !player,
       seatNo,
-      initial: player ? initial(player.nickname) : '+',
-      position: responsive ? lobbySeatPosition(seatNo, maxPlayers) : seatPosition(seatNo, maxPlayers),
+      seatLabel: String(seatNo).padStart(2, '0') + ' 号',
+      initial: player?.isBot ? '机' : player ? initial(player.nickname) : '+',
     };
-  });
+  }));
 }
+
+function lobbyStatus(room, seatedCount) {
+  if (seatedCount === room.maxPlayers) return '所有玩家已入座';
+  if (room.currentPlayers < room.maxPlayers)
+    return `等待 ${room.maxPlayers - room.currentPlayers} 人加入 · 点击空座换座`;
+  return '仍有玩家未入座 · 点击空座入座';
+}
+
 function logs(timeline, players, replay = false) {
   const byId = Object.fromEntries(players.map((p) => [p.playerId, p]));
   const label = (id) =>
@@ -380,8 +366,7 @@ module.exports = {
   privateVisiblePlayer,
   actionDone,
   seats,
-  lobbySeats,
-  lobbyGeometry,
+  lobbySeatRows,
   formalGeometry,
   logs,
   liveLogs,

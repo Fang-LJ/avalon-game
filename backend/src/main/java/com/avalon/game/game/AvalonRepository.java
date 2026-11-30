@@ -196,6 +196,10 @@ public class AvalonRepository {
     public void updateSeat(long gamePlayerId, Integer seat) {
         jdbc.update("update t_avalon_game_player set seat_no=?,updated_at=now() where id=?", seat, gamePlayerId);
     }
+    public void updateRoomRules(long roomId, RoomRules rules) {
+        jdbc.update("update t_avalon_game set vote_mode=?,max_rejections=?,leader_mode=?,updated_at=now() where id=?",
+                rules.voteMode(), rules.maxRejections(), rules.leaderMode(), roomId);
+    }
     public void updateGameOwner(long gameId, long userId) { jdbc.update("update t_avalon_game set owner_user_id=?,updated_at=now() where id=?", userId, gameId); }
     public void closeGame(long gameId) { jdbc.update("update t_avalon_game set status='CLOSED',team_draft_json=null,updated_at=now() where id=?", gameId); }
 

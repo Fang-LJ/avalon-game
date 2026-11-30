@@ -52,8 +52,7 @@
   .round-summary { margin-top: 15px; }
 }
 
-.forced-proposal { padding-top: 6px; padding-bottom: 6px; }
-.forced-title { color: var(--round-evil); font-size: 12px; font-weight: 600; line-height: 16px; }
-.forced-note { color: var(--round-muted); font-size: 11px; line-height: 14px; }
-.forced-proposal .proposal-divider { margin: 4px 0; }
-.forced-proposal .team-label { margin: 3px 0; }
+.forced-proposal { padding-top: 10px; }
+.forced-label { display: inline-block; margin-top: 3px; padding: 3px 8px; border-radius: 4px; background: var(--round-evil-panel); color: var(--round-evil); font-size: 11px; font-weight: 600; line-height: 14px; }
+.forced-proposal .proposal-divider { margin: 6px 0 8px; }
+.forced-proposal .team-label { margin: 8px 0 7px; }

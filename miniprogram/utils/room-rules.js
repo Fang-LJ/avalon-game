@@ -14,11 +14,19 @@ const groups = [
   ] },
 ];
 
-function ruleSummary(room) {
-  return groups.map(group => {
-    const value = room[group.key] ?? defaults[group.key];
-    return group.options.find(option => option.value === value)?.label;
-  }).filter(Boolean).join(' · ');
+function readRoomRules(room) {
+  if (!room || !groups.every(group => group.options.some(option => option.value === room[group.key]))) return null;
+  return Object.fromEntries(groups.map(({ key }) => [key, room[key]]));
 }
 
-module.exports = { defaults, groups, ruleSummary };
+function ruleLabels(settings) {
+  if (!settings) return [];
+  return groups.map(group => group.options.find(option => option.value === settings[group.key]).label);
+}
+
+function ruleSummary(room) {
+  const settings = readRoomRules(room);
+  return settings ? ruleLabels(settings).join(' · ') : '配置无法获取';
+}
+
+module.exports = { defaults, groups, readRoomRules, ruleLabels, ruleSummary };

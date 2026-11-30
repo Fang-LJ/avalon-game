@@ -13,6 +13,10 @@ public class RoomController {
     @PostMapping("/create") public ApiResponse<RoomService.RoomView> create(@Valid @RequestBody RoomService.CreateRequest request) {
         return ApiResponse.success(service.create(LoginUserContext.require(), request.maxPlayers(), request.nickname(), request.rules()));
     }
+    @PutMapping("/{roomId}/rules") public ApiResponse<RoomService.RoomView> updateRules(
+            @PathVariable long roomId, @RequestBody RoomService.RulesRequest request) {
+        return ApiResponse.success(service.updateRules(LoginUserContext.require(), roomId, request.rules()));
+    }
     @PostMapping("/join") public ApiResponse<RoomService.RoomView> join(@Valid @RequestBody RoomService.JoinRequest request) {
         return ApiResponse.success(service.join(LoginUserContext.require(), request.roomCode(), request.nickname()));
     }

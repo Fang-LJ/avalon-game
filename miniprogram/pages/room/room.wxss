@@ -2,50 +2,7 @@
 .room-page {
   padding-bottom: calc(80rpx + env(safe-area-inset-bottom));
 }
-.lobby-title {
-  font-size: 29rpx;
-  font-weight: bold;
-}
-.lobby-room-code {
-  font-size: 38rpx;
-  font-weight: 700;
-  line-height: 1.2;
-}
-.lobby-label {
-  margin-top: 30rpx;
-  display: flex; align-items: center; justify-content: space-between; gap: 12rpx;
-}
-.lobby-board {
-  margin-top: 24rpx;
-  position: relative;
-}
-.lobby-center {
-  position: absolute;
-  top: 46%;
-  left: 30%;
-  width: 40%;
-  transform: translateY(-50%);
-  pointer-events: none;
-  padding: 0;
-  text-align: center;
-}
-.lobby-population {
-  font-size: 34rpx;
-  font-weight: 700;
-}
-.standing-list {
-  margin-top: 22rpx;
-}
-.lobby-rules {
-  margin-top: 55rpx;
-  line-height: 1.7;
-}
-.lobby-rules > view + view { margin-top: 12rpx; }
-.lobby-actions {
-  margin-top: 28rpx;
-}
 .role-progress { margin: 30rpx 0 20rpx; }
-.positioned-seat { position: absolute; transform: translateX(-50%); }
 .lady-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -177,10 +134,6 @@
   gap: 24rpx 10rpx;
   margin: 45rpx 0;
 }
-.bot-add::after { border: none; }
-.bot-tools { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin-bottom: 20rpx; }
-.bot-add { flex-shrink: 0; background: var(--soft); color: var(--gold); font-size: 23rpx; border: 1px solid var(--border); border-radius: 999rpx; margin: 0; padding: 0 20rpx; line-height: 60rpx; }
-button.bot-add[disabled] { background: var(--soft) !important; color: var(--muted) !important; opacity: 0.45; }
 .game-status-row { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8rpx; }
 .game-status-row mission-track { flex-shrink: 0; }
 .room-quick-actions { display: flex; align-items: center; gap: 4rpx; margin-left: auto; }
@@ -188,79 +141,85 @@ button.bot-add[disabled] { background: var(--soft) !important; color: var(--mute
 .quick-action::after { border: 0; }
 button.quick-action.private-role-trigger { color: var(--gold); }
 button.quick-action[disabled] { background: transparent !important; color: var(--muted) !important; opacity: 0.45; }
-.lobby-card { padding: 24rpx; }
-.lobby-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
-.lobby-close-action { flex-shrink: 0; padding-left: 12rpx; line-height: 44rpx; font-size: 22rpx; color: var(--evil); white-space: nowrap; }
-.lobby-close-action.disabled { opacity: 0.4; }
-.lobby-card .lobby-player-count { margin-top: 6rpx; }
-.lobby-invite-actions { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16rpx; }
-.lobby-card .lobby-invite-actions { margin-top: 16rpx; }
-.invite-button, .copy-code-button { display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; height: 74rpx; margin: 0; padding: 0 12rpx; line-height: 1.3; font-size: 24rpx; border: 1px solid transparent; border-radius: 24rpx; white-space: nowrap; }
-.invite-button { color: var(--bg); background: var(--gold); }
-.copy-code-button { color: var(--gold); background: var(--soft); border-color: var(--border); font-size: 23rpx; }
-.invite-button::after, .copy-code-button::after { border: 0; }
-
-
-.lobby-card-heading { flex-wrap: wrap; row-gap: 14rpx; }
-.lobby-room-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10rpx; margin-left: auto; }
-.lobby-room-actions .lobby-room-button { display: flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 64rpx; height: 56rpx; margin: 0; padding: 0 12rpx; border: 1rpx solid var(--border); border-radius: 14rpx; background: var(--soft); color: var(--gold); font-size: 22rpx; font-weight: 700; line-height: 1; white-space: nowrap; }
-.lobby-room-actions .lobby-room-button::after { border: 0; }
-.lobby-room-actions .bot-add { width: 64rpx; font-size: 32rpx; }
-.lobby-room-actions .lobby-room-button[disabled] { background: var(--soft) !important; color: var(--muted) !important; opacity: .45; }
-.lobby-card .lobby-invite-actions { margin-top: 20rpx; }
-.lobby-card .lobby-rules { margin-top: 24rpx; padding-top: 18rpx; border-top: 1rpx solid var(--border); line-height: 1.7; }
-.lobby-card .lobby-rules > .gold { font-size: 23rpx; font-weight: 700; }
-.lobby-card .lobby-rules > view + view { margin-top: 8rpx; }
-
 /* Only lobby and identity confirmation use a bounded viewport. Active games retain page scrolling. */
 .room-page.preparation-page { position: fixed; inset: 0; height: 100%; height: 100dvh; min-height: 0; padding-bottom: 0; display: flex; flex-direction: column; overflow: hidden; }
 .preparation-page > page-head, .preparation-page > .game-status-row, .preparation-page > .error { flex-shrink: 0; }
 .preparation-scroll { flex: 1; height: 0; min-height: 0; width: 100%; overscroll-behavior-y: none; }
-.lobby-body { display: flex; flex-direction: column; min-height: 100%; box-sizing: border-box; }
-.lobby-info { flex-shrink: 0; border-top: 1rpx solid var(--round-strong-border); padding: 20rpx 0 0; }
-.lobby-room-heading { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
-.lobby-room-identity { border-left: 3rpx solid var(--gold); padding-left: 18rpx; }
-.lobby-room-label { color: var(--muted); font-size: 21rpx; line-height: 1.4; }
-.lobby-room-identity .lobby-room-code { font-size: 43rpx; line-height: 1.25; letter-spacing: 2rpx; margin-top: 2rpx; }
-.lobby-copy { display: flex; align-items: center; justify-content: center; gap: 10rpx; flex-shrink: 0; width: 172rpx; height: 58rpx; margin: 0; padding: 0 16rpx; border: 1rpx solid var(--border); border-radius: 16rpx; background: transparent; color: var(--gold); font-size: 22rpx; line-height: 1; transition: background-color .18s ease, transform .12s ease; }
-.lobby-copy.copied { background: var(--soft); }
-.lobby-copy-pressed { transform: scale(.97); }
-.lobby-copy::after { border: 0; }
-.lobby-copy-icon { width: 26rpx; height: 26rpx; flex-shrink: 0; }
-.lobby-copy-check { display: flex; align-items: center; justify-content: center; width: 26rpx; height: 26rpx; flex-shrink: 0; font-size: 28rpx; font-weight: 700; line-height: 1; }
-.lobby-info .lobby-rules { margin: 18rpx 0 0; padding: 14rpx 18rpx; border-radius: 16rpx; background: var(--round-panel); }
-.lobby-rules-heading { display: flex; align-items: center; gap: 10rpx; color: var(--gold); font-size: 22rpx; font-weight: 600; line-height: 1.4; }
-.lobby-rules-heading image { width: 26rpx; height: 26rpx; }
-.lobby-info .lobby-rules > view + view { margin-top: 6rpx; }
-.lobby-rule-composition { color: var(--text); font-size: 22rpx; line-height: 1.5; overflow-wrap: break-word; }
-.lobby-rule-special { color: var(--muted); font-size: 21rpx; line-height: 1.5; }
-.lobby-info .lobby-room-actions { margin: 18rpx 0 0; gap: 12rpx; }
-.lobby-info .lobby-room-button { flex: 1; flex-direction: column; gap: 7rpx; min-width: 0; width: auto; height: 100rpx; padding: 12rpx 4rpx; border-radius: 16rpx; font-size: 22rpx; line-height: 1.2; }
-.lobby-action-icon { display: block; width: 34rpx; height: 34rpx; flex-shrink: 0; }
-.lobby-info .lobby-leave-action { background: transparent; }
-.lobby-info .lobby-close-action { background: transparent; color: var(--round-evil); border-color: var(--round-border); }
-.lobby-info .lobby-room-button[disabled] { background: var(--round-avatar-bg) !important; color: var(--round-disabled-text) !important; opacity: 1; }
-.lobby-info .lobby-room-button[disabled] .lobby-action-icon { filter: grayscale(1); opacity: .45; }
-/* Natural orbit height is supplied by lobbyGeometry; free space cannot stretch its axes. */
-.preparation-page .lobby-board, .preparation-page .lobby-board.large-table { flex: 0 0 auto; min-height: 0; width: 100%; margin-top: 46rpx; }
-.lobby-info .bot-add[disabled] { background: var(--round-avatar-bg) !important; color: var(--round-disabled-text) !important; opacity: 1; }
-/* Temporary bot locks retain native disabled behavior without flashing unrelated controls.
-   Actual unavailable states (not seated / non-host / full) still use their gray styling. */
-.lobby-info .lobby-room-button.bot-operation-locked[disabled] { background: var(--soft) !important; color: var(--gold) !important; }
-.lobby-info .lobby-leave-action.bot-operation-locked[disabled], .lobby-info .lobby-close-action.bot-operation-locked[disabled] { background: transparent !important; }
-.lobby-info .lobby-close-action.bot-operation-locked[disabled] { color: var(--round-evil) !important; }
-.lobby-info .lobby-room-button.bot-operation-locked[disabled] .lobby-action-icon { filter: none; opacity: 1; }
+/* The roster reserves the same row and caption space regardless of occupancy. */
+.lobby-body { --lobby-empty-plus: #A18B5E; --lobby-host-text: #5C421A; display: flex; flex-direction: column; min-height: 100%; }
+.lobby-room-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lobby-room-label { color: var(--round-muted); font-size: 11px; line-height: 16px; }
+.lobby-room-code { margin-top: 1px; color: var(--round-text); font-size: 31px; font-weight: 700; line-height: 37px; }
+.lobby-copy {
+  display: flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0;
+  margin: 0; padding: 0 10px; height: 32px; border: 1px solid var(--round-border); border-radius: 7px;
+  color: var(--round-gold); background: var(--round-card); font-size: 12px; line-height: 1;
+}
+.lobby-copy image { width: 15px; height: 15px; }
+.lobby-rules { margin-top: 9px; padding: 10px 11px; border: 1px solid var(--round-border); border-radius: 8px; background: var(--round-card); }
+.lobby-rules-heading { color: var(--round-text); font-size: 13px; font-weight: 600; line-height: 18px; }
+.lobby-rule-labels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0; }
+.lobby-rule-label { min-width: 0; padding: 4px 1px; border-radius: 4px; color: var(--round-gold); background: var(--round-panel); font-size: 12px; font-weight: 600; line-height: 16px; text-align: center; }
+.lobby-rule-copy { margin-top: 3px; color: var(--round-muted); font-size: 11px; line-height: 16px; }
+.lobby-rules-warning { margin-top: 6px; color: var(--round-evil); font-size: 12px; line-height: 17px; }
 
-.lobby-footer { flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16rpx; padding: 16rpx 0 calc(16rpx + env(safe-area-inset-bottom)); }
-.lobby-footer.host-footer { grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); }
-.lobby-footer.host-footer.room-full { grid-template-columns: minmax(0, 35fr) minmax(0, 65fr); }
-.lobby-footer button { display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; height: 92rpx; min-height: 92rpx; margin: 0; padding: 0 8rpx; border: 1px solid var(--round-border); border-radius: 8px; font-size: 27rpx; font-weight: 700; line-height: 1.3; }
-.lobby-footer button::after { border: 0; }
-.lobby-invite { background: var(--round-card); color: var(--round-text); border: 1px solid var(--round-border); }
-.lobby-footer button[disabled] { background: var(--round-avatar-bg) !important; color: var(--round-disabled-text) !important; opacity: 1; }
-/* Preserve the ready appearance during bot mutations; real roster changes still restyle it.
-   The native disabled attribute and handler still prevent concurrent start requests. */
-.lobby-footer .lobby-start.bot-add-locked[disabled] { background: var(--round-text) !important; color: var(--round-card) !important; }
+.lobby-room-actions { display: flex; gap: 6px; margin: 12px 0; }
+.lobby-room-button {
+  flex: 1; min-width: 0; width: auto; height: 57px; margin: 0; padding: 0 2px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border: 1px solid var(--round-border); border-radius: 7px; background: var(--round-card); color: var(--round-text);
+  font-size: 11px; line-height: 14px; white-space: nowrap;
+}
+.lobby-room-button image { width: 21px; height: 21px; flex-shrink: 0; }
+.lobby-room-button.lobby-edit { background: var(--round-panel); border-color: var(--round-mode-border); color: var(--round-gold); font-weight: 600; }
+.lobby-room-button[loading]::before { display: none; }
+.lobby-copy::after, .lobby-room-button::after, .lobby-start::after, .lobby-rule-option::after, .lobby-rule-save::after { border: 0; }
+.lobby-room-button[disabled], .lobby-start[disabled], .lobby-rule-save[disabled] {
+  background: var(--round-avatar-bg) !important; border-color: var(--round-border);
+  color: var(--round-disabled-text) !important; opacity: 1;
+}
+.lobby-room-button[disabled] image { opacity: .48; }
+.lobby-room-button.bot-operation-locked[disabled] { background: var(--round-card) !important; color: var(--round-text) !important; }
+.lobby-room-button.bot-operation-locked[disabled] image { opacity: 1; }
+
+.lobby-seat-heading { display: flex; align-items: center; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--round-strong-border); color: var(--round-text); font-size: 16px; font-weight: 700; }
+.lobby-seat-count { color: var(--round-gold); font-size: 13px; font-weight: 600; }
+.lobby-grid { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: space-evenly; gap: 10px; padding: 12px 0 8px; }
+.lobby-row { display: flex; align-items: flex-start; justify-content: center; gap: clamp(8px, 3vw, 18px); }
+.lobby-standing { height: 20px; display: flex; align-items: center; gap: 7px; color: var(--round-muted); font-size: 11px; white-space: nowrap; overflow: hidden; }
+.lobby-standing text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lobby-standing text:first-child { flex-shrink: 0; }
+.lobby-footer { flex-shrink: 0; display: flex; flex-direction: column; gap: 7px; padding: 5px 0 calc(10px + env(safe-area-inset-bottom)); }
+.lobby-status { color: var(--round-muted); text-align: center; font-size: 12px; line-height: 18px; }
+.lobby-start, .lobby-rule-save {
+  width: 100%; margin: 0; padding: 0 8px; height: 45px; line-height: 43px;
+  border: 1px solid var(--round-text); border-radius: 7px; background: var(--round-text);
+  color: var(--round-card); font-size: 14px; font-weight: 600;
+}
+.lobby-start.bot-add-locked[disabled] { background: var(--round-text) !important; border-color: var(--round-text); color: var(--round-card) !important; }
+
+.lobby-menu-dialog .lobby-close-action { color: var(--round-evil); }
+.lobby-rules-overlay {
+  position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: var(--round-mask);
+}
+.lobby-rules-dialog {
+  width: 100%; max-width: 330px; max-height: 86vh; overflow-y: auto; padding: 16px;
+  background: var(--round-card); border: 1px solid var(--round-strong-border); border-radius: var(--round-dialog-radius);
+}
+.lobby-rules-dialog-title { text-align: center; color: var(--round-text); font-size: 18px; font-weight: 700; }
+.lobby-rules-dialog-count { text-align: center; margin-top: 2px; color: var(--round-muted); font-size: 12px; }
+.lobby-rule-group { margin-top: 12px; color: var(--round-text); font-size: 13px; }
+.lobby-rule-options, .lobby-rules-dialog-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 5px; }
+.lobby-rule-option {
+  min-width: 0; width: 100%; height: 35px; line-height: 33px; margin: 0; padding: 0 4px;
+  border: 1px solid var(--round-border); border-radius: 7px; color: var(--round-text);
+  background: var(--round-card); font-size: 13px;
+}
+.lobby-rule-option.selected { background: var(--round-gold-panel); color: var(--round-gold); border-color: var(--round-gold-border); }
+.lobby-rules-dialog-actions { margin-top: 14px; }
+.lobby-rules-dialog-actions button { height: 38px; line-height: 36px; }
+
 .identity-body { padding: 12rpx 0 calc(20rpx + env(safe-area-inset-bottom)); }
 .identity-body .role-progress { margin-bottom: 0; }
 

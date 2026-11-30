@@ -3,7 +3,7 @@ const auth = require('../../services/auth');
 const socket = require('../../utils/socket');
 const invite = require('../../utils/invite');
 const ui = require('../../utils/presentation');
-const { ruleSummary } = require('../../utils/room-rules');
+const { groups, readRoomRules, ruleLabels, ruleSummary } = require('../../utils/room-rules');
 const round = require('../../utils/round-room');
 const deduction = require('../../utils/role-guesses');
 const teamDraft = require('../../utils/team-draft');
@@ -31,7 +31,6 @@ Page({
     rule: null,
     displayPlayers: [],
     standingPlayers: [],
-    botPlayers: [],
     selectedIds: [],
     teamDraftSupported: false,
     teamNominated: false,
@@ -58,8 +57,15 @@ Page({
     canEarlyAssassination: false,
     phaseTitle: '',
     lobbyStatus: '',
-    lobbyStatusLines: [],
-    lobbyLayout: null,
+    lobbyRows: [],
+    lobbyRuleLabels: [],
+    lobbySeated: 0,
+    lobbyMenuOpen: false,
+    ruleGroups: groups,
+    ruleEditor: null,
+    ruleSaving: false,
+    ruleSaveError: '',
+    rulesWarning: '',
     lobbyRoleText: '',
     busy: false,
     botAdding: false,
@@ -83,7 +89,11 @@ Page({
     canGuessRoles: false,
   },
   onLoad(options) {
-    this.setData({ roomId: Number(options.roomId) });
+    const rulesWarning = {
+      missing: '服务器未返回房间配置',
+      mismatch: '服务器保存的配置与选择不一致',
+    }[options.rulesWarning] || '';
+    this.setData({ roomId: Number(options.roomId), rulesWarning });
     if (typeof wx.showShareMenu === 'function') wx.showShareMenu({ menus: ['shareAppMessage'] });
   },
   onShareAppMessage() {
@@ -112,7 +122,7 @@ Page({
   stop() {
     this.active = false;
     this.closeTeamSync();
-    this.setData({ roleGuessSheet: null, moreMenuOpen: false, historyOpen: false });
+    this.setData({ roleGuessSheet: null, moreMenuOpen: false, historyOpen: false, lobbyMenuOpen: false, ruleEditor: null, ruleSaveError: '' });
     if (this.stopSocket) this.stopSocket();
     clearInterval(this.poller);
   },
@@ -222,6 +232,8 @@ Page({
       room,
       roomId: room.roomId,
       roomRulesText: ruleSummary(room),
+      lobbyRuleLabels: ruleLabels(readRoomRules(room)),
+      ...(room.status !== 'WAITING' || !room.host ? { ruleEditor: null, lobbyMenuOpen: false } : {}),
       rule: ui.rules(room.maxPlayers),
       error: '',
     });
@@ -459,15 +471,14 @@ Page({
     const { room, game, role, selectedIds } = this.data;
     if (!room) return;
     if (!game) {
-      const lobbyStatus = ui.lobbyStatus(room);
+      const lobbyRows = ui.lobbySeatRows(room.players, room.maxPlayers);
+      const lobbySeated = room.seatedPlayers ?? room.players.filter(p => p.seatNo != null).length;
       this.setData({
-        displayPlayers: ui.lobbySeats(room.players, room.maxPlayers, true),
-        lobbyLayout: ui.lobbyGeometry(room.maxPlayers),
+        lobbyRows,
+        lobbySeated,
         lobbyRoleText: ui.rules(room.maxPlayers).evilRoles.replace(/ · /g, ' / '),
-        lobbyStatus,
-        lobbyStatusLines: lobbyStatus.split(' · '),
-        standingPlayers: room.players.filter((player) => !player.seated),
-        botPlayers: room.players.filter((player) => player.isBot),
+        lobbyStatus: ui.lobbyStatus(room, lobbySeated),
+        standingPlayers: room.players.filter(player => player.seatNo == null),
         board: false,
         canEarlyAssassination: false,
       });
@@ -629,7 +640,7 @@ Page({
     if (!e || sheet && e.detail && e.detail.scope === sheet.scope) this.setData({ roleGuessSheet: null });
   },
   handleLobbySeat(e) {
-    if (this.data.game || this.data.busy || this.data.botAdding || this.data.botRemoving) return;
+    if (this.data.room?.status !== 'WAITING' || this.data.game || this.data.busy || this.data.botAdding || this.data.botRemoving || this.data.ruleEditor || this.data.lobbyMenuOpen) return;
     const detail = e.detail || {};
     if (detail.empty)
       return this.run(() => api.seat(this.data.roomId, Number(detail.seatNo)));
@@ -654,6 +665,59 @@ Page({
             this.standUp();
         },
       });
+  },
+  openLobbyRules() {
+    const { room, game, busy, botAdding, botRemoving, ruleSaving } = this.data;
+    if (!room?.host || room.status !== 'WAITING' || game || busy || botAdding || botRemoving || ruleSaving || this.data.lobbyMenuOpen) return;
+    const ruleEditor = readRoomRules(room);
+    if (!ruleEditor) {
+      this.setData({ rulesWarning: '配置无法获取，请刷新后重试' });
+      return;
+    }
+    this.setData({ ruleEditor, ruleSaveError: '' });
+  },
+  selectLobbyRule(e) {
+    const { key, index } = e.currentTarget.dataset;
+    const option = groups.find(group => group.key === key)?.options[index];
+    if (option && this.data.ruleEditor && !this.data.ruleSaving)
+      this.setData({ ruleEditor: { ...this.data.ruleEditor, [key]: option.value }, ruleSaveError: '' });
+  },
+  closeLobbyRules() {
+    if (!this.data.ruleSaving) this.setData({ ruleEditor: null, ruleSaveError: '' });
+  },
+  async saveLobbyRules() {
+    const { room, ruleEditor, ruleSaving, game, busy, botAdding, botRemoving } = this.data;
+    if (!room?.host || room.status !== 'WAITING' || game || busy || botAdding || botRemoving || !ruleEditor || ruleSaving) return;
+    const roomId = room.roomId;
+    const current = () => this.active !== false && this.data.roomId === roomId;
+    this.setData({ ruleSaving: true, ruleSaveError: '' });
+    try {
+      await this.refreshing;
+      if (!current() || this.data.room?.status !== 'WAITING' || !this.data.room.host || !this.data.ruleEditor) return;
+      const saved = await api.updateRoomRules(roomId, ruleEditor);
+      if (!current()) return;
+      const settings = readRoomRules(saved);
+      if (!settings || groups.some(({ key }) => settings[key] !== ruleEditor[key]))
+        throw new Error('服务器未确认保存结果，请刷新后重试');
+      this.setData({ ruleEditor: null, rulesWarning: '' });
+      await this.refreshAfterMutation();
+    } catch (error) {
+      if (current() && this.data.ruleEditor)
+        this.setData({ ruleSaveError: error.message || '保存失败，请重试' });
+    } finally {
+      this.setData({ ruleSaving: false });
+    }
+  },
+  openLobbyMenu() {
+    const { room, busy, botAdding, botRemoving, ruleEditor } = this.data;
+    if (room?.host && room.status === 'WAITING' && !busy && !botAdding && !botRemoving && !ruleEditor)
+      this.setData({ lobbyMenuOpen: true });
+  },
+  closeLobbyMenu() { this.setData({ lobbyMenuOpen: false }); },
+  leaveFromLobbyMenu() { this.closeLobbyMenu(); this.leaveRoom(); },
+  closeFromLobbyMenu() {
+    this.closeLobbyMenu();
+    if (this.data.room?.status === 'WAITING' && !this.data.game) this.endGame();
   },
   standUp() {
     const { room, game, busy, botAdding } = this.data;
@@ -716,6 +780,7 @@ Page({
     }
   },
   startGame() {
+    if (this.data.ruleEditor || this.data.ruleSaving || this.data.lobbyMenuOpen) return;
     return this.run(() => {
       const { room, game } = this.data;
       if (this.active !== false && room && room.host && !game && room.status === 'WAITING' &&

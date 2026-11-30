@@ -1,17 +1,13 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
-const w=read('pages/room/room.wxml'),css=read('pages/room/room.wxss'),ui=require('../utils/presentation');
-const invite=w.match(/<button class="lobby-invite"[\s\S]*?<\/button>/)[0],start=w.match(/<button wx:if="\{\{room.host\}\}" class="btn lobby-start[^"]*"[\s\S]*?<\/button>/)[0];
-const attr=(markup,name,context)=>vm.runInNewContext(markup.match(new RegExp(name+'="\\{\\{([\\s\\S]*?)\\}\\}"'))[1],context);
-for(const host of [true,false])for(const full of [true,false])test(`footer host=${host} full=${full} uses live authority and membership`,()=>{
- const context={room:{host,currentPlayers:full?7:6,maxPlayers:7,canStart:host&&full,status:'WAITING'},busy:false,botAdding:false};
- assert.equal(attr(start,'wx:if',context),host);assert.equal(attr(invite,'disabled',context),full);
- assert.equal(attr(invite,'open-type',context),full?'':'share');assert.equal(attr(start,'disabled',context),!context.room.canStart);
- context.room.canStart=false;assert.equal(attr(start,'disabled',context),true);
- context.busy=true;assert.equal(attr(invite,'open-type',context),'');assert.equal(attr(invite,'disabled',context),true);
- context.busy=false;context.room.host=!host;assert.equal(attr(start,'wx:if',context),!host);
- context.room.status='CLOSED';assert.equal(attr(invite,'open-type',context),'');
-});
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
+const w = read('pages/room/room.wxml'), css = read('pages/room/room.wxss');
+const ui = require('../utils/presentation');
+const { readRoomRules, ruleSummary } = require('../utils/room-rules');
+
 test('preparation scrolling is contained, non-bouncing and independent of refresh/reconnect',()=>{
  assert.equal(JSON.parse(read('pages/room/room.json')).enablePullDownRefresh,false);
  assert.equal((w.match(/class="preparation-scroll"/g)||[]).length,2);
@@ -19,47 +15,86 @@ test('preparation scrolling is contained, non-bouncing and independent of refres
  assert.ok(preparationScrolls.every(tag=>tag.includes('bounces="{{false}}"')));
  assert.match(css,/\.room-page.preparation-page \{[^}]*position: fixed;[^}]*min-height: 0;/);
  assert.match(css,/\.preparation-scroll \{ flex: 1; height: 0; min-height: 0/);
- assert.match(css,/\.lobby-footer.host-footer.room-full \{ grid-template-columns: minmax\(0, 35fr\) minmax\(0, 65fr\)/);
  assert.match(read('pages/room/room.js'),/setInterval\(\(\) => this.refresh\(\), 5000\)/);
  assert.match(read('utils/socket.js'),/retryTimer = setTimeout\(open, 2000\)/);
  assert.match(read('components/play-card/play-card.wxss'), /\.size-large \{ width: 400rpx; height: 715rpx; \}/);
  assert.match(w, /<view class="identity-body">[\s\S]*card-deal-stage[\s\S]*role-progress[\s\S]*<\/view>\s*<\/scroll-view>/);
 });
-for(const n of [5,6,7,8,9,10])test(`${n} lobby avatar centers form a circle on one rpx scale`,()=>{
- const original=ui.lobbySeats([],n),adaptive=ui.lobbySeats([],n,true),g=ui.lobbyGeometry(n),half=n>=9?50:56;
- const centers=adaptive.map((seat,i)=>{
-  assert.equal(seat.seatNo,i+1);assert.equal(seat.playerId,original[i].playerId);
-  assert.equal(original[i].position,ui.seatPosition(i+1,n)); // Legacy and formal coordinates are unchanged.
-  const [,x,y]=seat.position.match(/left:calc\(50% \+ ([-\d.]+)rpx\);top:([-\d.]+)rpx/);
-  const center={x:Number(x),y:Number(y)+half-g.centerTop};
-  assert.ok(Math.abs(Math.hypot(center.x,center.y)-g.radius)<.002);
-  assert.ok(Number(y)+half*2+90<=g.height+.001);
-  return center;
- });
- assert.equal(centers[0].x,0);assert.equal(centers[0].y,-g.radius);
- assert.ok(centers[1].x>0);assert.ok(centers[n-1].x<0);
- assert.match(css,/\.preparation-page \.lobby-board, \.preparation-page \.lobby-board.large-table \{ flex: 0 0 auto; min-height: 0;/);
- assert.doesNotMatch(css,/\.preparation-page \.lobby-size-\d+ \{ min-height:/);
+
+function fixture(name, api, wx = {}) {
+  let page;
+  const file = path.join('pages', name, name + '.js');
+  vm.runInNewContext(read(file), { Page: value => { page = value; }, wx, clearInterval() {},
+    require: name => /services\/avalon/.test(name) ? api :
+      /services\/auth|utils\/socket/.test(name) ? {} : require(path.resolve(__dirname, '..', path.dirname(file), name)) });
+  page.data = structuredClone(page.data);
+  page.setData = changes => Object.assign(page.data, changes);
+  page.active = true;
+  return page;
+}
+
+const room = { host: true, roomId: 7, roomCode: '000007', status: 'WAITING', maxPlayers: 10,
+  currentPlayers: 7, seatedPlayers: 6, players: [], voteMode: 'DARK', maxRejections: 3, leaderMode: 'RANDOM' };
+
+test('lobby separates seats from members and uses actual rule fields', () => {
+  const page = fixture('room', {});
+  page.setData({ room });
+  page.decoratePlayers();
+  assert.equal(page.data.lobbySeated, 6);
+  assert.equal(page.data.lobbyStatus, '等待 3 人加入 · 点击空座换座');
+  assert.equal(ui.lobbyStatus({ ...room, currentPlayers: 10 }, 9), '仍有玩家未入座 · 点击空座入座');
+  assert.equal(ui.lobbyStatus({ ...room, currentPlayers: 10 }, 10), '所有玩家已入座');
+  assert.equal(ruleSummary(room), '暗票 · 3轮强制 · 随机队长');
+  assert.equal(readRoomRules({ ...room, voteMode: undefined }), null);
+  assert.equal(ruleSummary({ maxPlayers: 10 }), '配置无法获取');
 });
-test('room action row exposes one disabled bot control to members and equal width controls',()=>{
- const actions=w.match(/<view class="lobby-room-actions">([\s\S]*?)<\/view>/)[1];
- const buttons=[...actions.matchAll(/<button[^>]+>[\s\S]*?<\/button>/g)].map(m=>m[0]);
- assert.equal(buttons.length,4);
- assert.deepEqual(buttons.map(b=>b.match(/>([^<>]*)<\/button>$/)[1]),['＋机器人','复制','退出','关闭']);
- assert.equal((buttons[0].match(/wx:if/g)||[]).length,0);
- for(const host of [false,true])for(const full of [false,true])for(const botAdding of [false,true]){
-  const c={room:{host,currentPlayers:full?6:5,maxPlayers:6,status:'WAITING'},busy:false,botAdding};
-  assert.equal(attr(buttons[0],'disabled',c),!host||full||botAdding);
-  assert.equal(attr(buttons[3],'wx:if',c),host);
- }
- assert.match(css,/\.lobby-info \.lobby-room-button \{ flex: 1; min-width: 0;/);
+
+test('a successful update refreshes authoritative settings, while a failed update keeps the editor open', async () => {
+  let stored = room, submitted, fail = true;
+  const page = fixture('room', {
+    room: async () => stored,
+    updateRoomRules: async (id, rules) => {
+      submitted = { id, ...rules };
+      if (fail) throw Error('网络连接失败');
+      stored = { ...stored, ...rules };
+      return stored;
+    },
+  });
+  page.setData({ roomId: 7, room });
+  page.openLobbyRules();
+  assert.deepEqual(page.data.ruleEditor, readRoomRules(room));
+  page.selectLobbyRule({ currentTarget: { dataset: { key: 'voteMode', index: 0 } } });
+  await page.saveLobbyRules();
+  assert.equal(page.data.room.voteMode, 'DARK');
+  assert.equal(page.data.ruleSaveError, '网络连接失败');
+  assert.equal(page.data.ruleEditor.voteMode, 'OPEN');
+  fail = false;
+  await page.saveLobbyRules();
+  assert.deepEqual(submitted, { id: 7, voteMode: 'OPEN', maxRejections: 3, leaderMode: 'RANDOM' });
+  assert.equal(page.data.ruleEditor, null);
+  assert.equal(page.data.room.voteMode, 'OPEN');
+  assert.deepEqual(page.data.lobbyRuleLabels, ['明票', '3轮强制', '随机队长']);
 });
-test('bot requests lock starting without changing invite availability or loading',()=>{
- const c={room:{host:true,currentPlayers:6,maxPlayers:7,canStart:false,status:'WAITING'},busy:false,botAdding:true};
- assert.equal(attr(invite,'disabled',c),false);assert.equal(attr(invite,'open-type',c),'share');
- assert.equal(attr(start,'loading',c),false);assert.equal(attr(start,'disabled',c),true);
- c.room.currentPlayers=7;c.room.canStart=true;
- assert.equal(attr(start,'disabled',c),true);assert.equal(attr(start,'loading',c),false);
- assert.match(css,/\.lobby-footer \.lobby-start.bot-add-locked\[disabled\]/);
- c.botAdding=false;assert.equal(attr(start,'disabled',c),false);
+
+test('member and started room cannot open the editor or send an update', async () => {
+  const page = fixture('room', { updateRoomRules: () => assert.fail('unexpected PUT') });
+  for (const snapshot of [{ ...room, host: false }, { ...room, status: 'PLAYING' }]) {
+    page.setData({ room: snapshot });
+    page.openLobbyRules();
+    assert.equal(page.data.ruleEditor, null);
+    await page.saveLobbyRules();
+  }
+});
+
+test('creation transmits custom rules and reports missing or mismatched responses', async () => {
+  for (const [rules, warning] of [[{}, 'missing'], [room, ''], [{ ...room, voteMode: 'OPEN' }, 'mismatch']]) {
+    let url, sent;
+    const page = fixture('create', { createRoom: async data => { sent = data; return { roomId: 7, ...rules }; } },
+      { redirectTo: route => { url = route.url; } });
+    page.setData({ maxPlayers: 10, settings: readRoomRules(room) });
+    page.submit();
+    await new Promise(setImmediate);
+    assert.deepEqual({ ...sent }, { maxPlayers: 10, ...readRoomRules(room) });
+    assert.equal(url, '/pages/room/room?roomId=7' + (warning ? '&rulesWarning=' + warning : ''));
+  }
 });

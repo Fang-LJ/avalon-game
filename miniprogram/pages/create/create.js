@@ -1,7 +1,7 @@
 const api = require('../../services/avalon');
 const auth = require('../../services/auth');
 const { rules } = require('../../utils/presentation');
-const { defaults, groups } = require('../../utils/room-rules');
+const { defaults, groups, readRoomRules } = require('../../utils/room-rules');
 Page({
   data: {
     groups, settings: { ...defaults },
@@ -25,11 +25,15 @@ Page({
   submit() {
     if (this.data.loading) return;
     this.setData({ loading: true });
+    const requested = { ...this.data.settings };
     api
-      .createRoom({ maxPlayers: this.data.maxPlayers, ...this.data.settings })
-      .then((room) =>
-        wx.redirectTo({ url: `/pages/room/room?roomId=${room.roomId}` }),
-      )
+      .createRoom({ maxPlayers: this.data.maxPlayers, ...requested })
+      .then(room => {
+        const saved = readRoomRules(room);
+        const rulesWarning = !saved ? 'missing' :
+          groups.some(({ key }) => saved[key] !== requested[key]) ? 'mismatch' : '';
+        wx.redirectTo({ url: `/pages/room/room?roomId=${room.roomId}${rulesWarning ? '&rulesWarning=' + rulesWarning : ''}` });
+      })
       .catch(() => {})
       .finally(() => this.setData({ loading: false }));
   },

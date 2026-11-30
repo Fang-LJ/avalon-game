@@ -50,7 +50,7 @@ test('seat positions use seatNo and maxPlayers rather than response array index'
 
 test('waiting lobby always renders every fixed seat and marks empty seats', () => {
   const ui = require('../utils/presentation');
-  const seats = ui.lobbySeats([{ playerId: 1, seatNo: 2, nickname: '乙' }], 5);
+  const seats = ui.lobbySeatRows([{ playerId: 1, seatNo: 2, nickname: '乙' }], 5).flat();
   assert.equal(seats.length, 5);
   assert.equal(seats[0].empty, true);
   assert.equal(seats[0].seatNo, 1);
@@ -68,7 +68,7 @@ test('empty seat invokes seat API and own seat action invokes stand API', async 
     },
     { showActionSheet: (options) => { actionSheet = options; } },
   );
-  page.setData({ roomId: 7, room: { maxPlayers: 5 }, game: null });
+  page.setData({ roomId: 7, room: { maxPlayers: 5, status: 'WAITING', mySeatNo: 2, players: [] }, game: null });
   page.refresh = async () => {};
   await page.handleLobbySeat({ detail: { empty: true, seatNo: 3 } });
   page.handleLobbySeat({ detail: { me: true, seatNo: 1 } });
