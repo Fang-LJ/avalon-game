@@ -21,6 +21,8 @@ public class GameHistoryService {
     public Timeline timeline(long userId, long gameId) {
         List<GamePlayerRow> players = participants(userId, gameId);
         GameRow game = repository.game(gameId, false).orElseThrow();
+        if ("CLOSED".equals(game.status()) && game.phase() != Phase.FINISHED)
+            throw new BusinessException("NOT_FOUND", "对局已关闭");
         List<MissionRow> missions = repository.missions(gameId).stream()
                 .filter(m -> "SUCCESS".equals(m.status()) || "FAILED".equals(m.status())).toList();
         if (!GameRuleConfig.forPlayers(game.playerCount()).ladyOfLake())

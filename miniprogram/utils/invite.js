@@ -30,6 +30,6 @@ function joinPath(code) {
 }
 function destinationOrHome() {
   const code = get();
-  return code ? joinPath(code) : '/pages/index/index';
+  return code ? joinPath(code) : '/pages/index/index?recover=1';
 }
 module.exports = { KEY, validRoomCode, save, get, clear, joinPath, destinationOrHome };

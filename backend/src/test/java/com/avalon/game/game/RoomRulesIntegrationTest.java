@@ -28,6 +28,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import javax.sql.DataSource;
 import java.util.*;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -143,7 +147,7 @@ class RoomRulesIntegrationTest {
             } else assertTrue(inspections.isEmpty(), reply);
         }
         mvc.perform(get(url).header("Authorization", "Bearer outside")).andExpect(status().isForbidden());
-        games.end(host, id);
+        repo.finish(id, GameTypes.Winner.EVIL, "MERLIN_ASSASSINATED", null);
         assertEquals(2, history.replay(host, id).ladyActions().size());
     }
 
@@ -218,6 +222,129 @@ class RoomRulesIntegrationTest {
             assertEquals(id, body.get("roomId").asLong());
             assertEquals(Set.of("type", "roomId", "at"), json.convertValue(body, Map.class).keySet());
         }
+    }
+
+    @Test void createAndJoinCannotGiveOneAccountTwoActiveRooms() throws Exception {
+        long other = repo.insertUser("WECHAT", "join-owner", "房主乙");
+        var target = rooms.create(other, 5, null);
+        Object[] result = race(() -> rooms.create(host, 5, null), () -> rooms.join(host, target.roomCode(), null));
+        assertEquals(1, Arrays.stream(result).filter(RoomService.RoomView.class::isInstance).count());
+        assertEquals(1, Arrays.stream(result).filter("ACTIVE_ROOM_EXISTS"::equals).count());
+        assertNotNull(rooms.current(host));
+    }
+
+    @Test void standingKeepsMembershipAndWaitingExitReleasesTheSeat() {
+        var lobby = rooms.create(host, 5, null);
+        long member = repo.insertUser("WECHAT", "standing", "站立者");
+        rooms.join(member, lobby.roomCode(), null);
+        rooms.addBot(host, lobby.roomId());
+        assertNull(rooms.stand(host, lobby.roomId()).mySeatNo());
+        assertTrue(rooms.current(host).host());
+        assertEquals("ACTIVE_ROOM_EXISTS", assertThrows(BusinessException.class, () -> rooms.create(host, 5, null)).getCode());
+        assertEquals(1, rooms.seat(host, lobby.roomId(), 1).mySeatNo());
+        assertEquals(2, rooms.get(member, lobby.roomId()).mySeatNo());
+        rooms.leave(host, lobby.roomId());
+        assertTrue(rooms.current(member).host());
+        assertNull(rooms.current(host));
+        assertEquals(2, rooms.current(member).mySeatNo());
+        rooms.leave(member, lobby.roomId());
+        assertTrue(repo.game(lobby.roomId(), false).isEmpty());
+    }
+
+    @ParameterizedTest @ValueSource(booleans = {false,true})
+    void leavingRoleConfirmReplacesLobbyAndKeepsSeatsRulesAndRealOwner(boolean ownerLeaves) throws Exception {
+        var original = openConfirming();
+        var leaving = players.get(ownerLeaves ? 0 : 2);
+        games.confirmRole(players.get(1).userId(), id);
+        var snapshot = otherClient.state(players.get(1).userId(), id);
+        assertEquals(List.of(players.get(1).id()), snapshot.confirmedPlayerIds());
+        var json = new ObjectMapper();
+        var jwt = mock(JwtService.class);
+        var socket = new AvalonWebSocketHandler(jwt, repo, json);
+        observeRoomEvents(socket);
+        var kept = connect(socket, jwt, players.get(1).userId());
+        var departed = connect(socket, jwt, leaving.userId());
+        clearInvocations(kept, departed);
+
+        rooms.leave(leaving.userId(), id);
+        var waiting = rooms.get(players.get(1).userId(), id); // Offline clients can reopen the old ID.
+        assertNotEquals(id, waiting.roomId());
+        assertEquals("WAITING", waiting.status());
+        assertEquals(original.roomCode(), waiting.roomCode());
+        assertEquals(5, waiting.maxPlayers());
+        assertEquals("DARK", waiting.voteMode());
+        assertEquals(3, waiting.maxRejections());
+        assertEquals("RANDOM", waiting.leaderMode());
+        assertEquals(List.of(1,2,3,4,5).stream().filter(seat -> !seat.equals(leaving.seatNo())).toList(),
+                waiting.players().stream().map(RoomService.PlayerView::seatNo).toList());
+        assertEquals(4, waiting.seatedPlayers());
+        assertNull(rooms.current(leaving.userId()));
+        assertTrue(repo.players(id).isEmpty());
+        assertEquals("CLOSED", repo.game(id, false).orElseThrow().status());
+        assertThrows(BusinessException.class, () -> history.replay(players.get(1).userId(), id));
+        assertThrows(BusinessException.class, () -> history.timeline(players.get(1).userId(), id));
+        assertThrows(BusinessException.class, () -> games.confirmRole(players.get(1).userId(), id));
+        long owner = repo.game(waiting.roomId(), false).orElseThrow().ownerUserId();
+        if (!ownerLeaves) assertEquals(host, owner);
+        else assertTrue(players.stream().skip(1).anyMatch(p -> p.userId() == owner));
+        var messages = ArgumentCaptor.forClass(TextMessage.class);
+        verify(kept).sendMessage(messages.capture());
+        var event = json.readTree(messages.getValue().getPayload());
+        assertEquals("OPENING_CANCELLED", event.get("type").asText());
+        assertEquals(id, event.get("previousRoomId").asLong());
+        assertEquals(waiting.roomId(), event.get("roomId").asLong());
+        assertPublicEvents(json, departed, "ROOM_CLOSED");
+
+        rooms.join(leaving.userId(), original.roomCode(), null);
+        games.start(owner, waiting.roomId());
+        assertEquals("ROLE_CONFIRM", games.state(owner, waiting.roomId()).phase());
+        assertTrue(games.state(owner, waiting.roomId()).confirmedPlayerIds().isEmpty());
+        assertTrue(repo.players(waiting.roomId()).stream().allMatch(p -> p.role() != null && !p.confirmed()));
+        assertTrue(repo.players(waiting.roomId()).stream().noneMatch(p -> players.stream().anyMatch(old -> p.id() == old.id())));
+    }
+
+    @Test void lastConfirmationAndLeaveUseTheSameLockedGame() throws Exception {
+        openConfirming();
+        for (var player : players.subList(0, 4)) games.confirmRole(player.userId(), id);
+        long last = players.getLast().userId();
+        long leaving = players.getFirst().userId();
+        var result = race(() -> games.confirmRole(last, id), () -> { rooms.leave(leaving, id); return "LEFT"; });
+        if ("LEFT".equals(result[1])) {
+            assertEquals("NOT_FOUND", result[0]);
+            assertNull(rooms.current(leaving));
+            assertEquals("WAITING", rooms.current(last).status());
+            assertEquals("CLOSED", repo.game(id, false).orElseThrow().status());
+        } else {
+            assertEquals("INVALID_PHASE", result[1]);
+            assertEquals("TEAM_BUILDING", state().phase());
+            assertEquals(id, rooms.current(leaving).roomId());
+        }
+    }
+
+    private RoomService.RoomView openConfirming() {
+        var created = rooms.create(host, 5, null, new RoomRules("DARK", 3, "RANDOM"));
+        id = created.roomId();
+        for (int seat = 2; seat <= 5; seat++)
+            rooms.join(repo.insertUser("WECHAT", "opening" + seat, "玩家" + seat), created.roomCode(), null);
+        games.start(host, id);
+        players = repo.players(id);
+        return created;
+    }
+
+    private Object[] race(Callable<?> left, Callable<?> right) throws Exception {
+        var gate = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(() -> attempt(gate, left));
+            var b = pool.submit(() -> attempt(gate, right));
+            gate.countDown();
+            return new Object[]{a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS)};
+        }
+    }
+
+    private Object attempt(CountDownLatch gate, Callable<?> action) throws Exception {
+        gate.await();
+        try { return action.call(); }
+        catch (BusinessException e) { return e.getCode(); }
     }
 
     @ParameterizedTest @CsvSource({"OPEN,5,SEQUENTIAL", "DARK,3,RANDOM"})

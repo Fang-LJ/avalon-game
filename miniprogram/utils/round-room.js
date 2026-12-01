@@ -145,13 +145,33 @@ function completionContext({ game, room, rule, timeline, vote, mission, previous
   };
 }
 
+function roleConfirmationProgress(game, players) {
+  if (game?.phase !== 'ROLE_CONFIRM' || !Number.isInteger(game.confirmedCount)) return null;
+  const total = game.playerCount;
+  const count = total - game.confirmedCount;
+  if (!Number.isInteger(count) || count < 1 || count > total) return null;
+  const known = new Set(game.confirmedPlayerIds || []);
+  const seated = players.filter(player => Number.isInteger(player.seatNo));
+  const remaining = seated.filter(player => !known.has(player.playerId));
+  const seats = count <= 4 && seated.length === total && remaining.length === count && Array.isArray(game.confirmedPlayerIds)
+    ? remaining.map(player => player.seatNo).sort((a, b) => a - b) : [];
+  return { total, count, seats };
+}
+
 function ladyHistory(game, timeline, viewerId) {
   if (!game?.ladyEnabled || !game.ladyHolderSeatNo) return null;
+  const currentSeat = game.ladyHolderSeatNo;
+  const used = Number.isInteger(game.ladyUsedCount) && game.ladyUsedCount >= 0 ? game.ladyUsedCount : null;
+  const transfers = (timeline.ladyActions || []).slice().sort((a, b) => a.sequenceNo - b.sequenceNo);
+  const complete = used !== null && transfers.length === used && transfers.every((item, index) =>
+    item.sequenceNo === index + 1 && item.holderSeatNo && item.targetSeatNo &&
+    (index === 0 || item.holderSeatNo === transfers[index - 1].targetSeatNo)) &&
+    (used === 0 || transfers.at(-1).targetSeatNo === currentSeat);
+  if (!complete) return { currentSeat, used, unsynced: true, actions: [], path: [] };
   const privateBySequence = new Map((timeline.myLadyInspections || [])
     .filter(item => item.holderPlayerId === viewerId)
     .map(item => [item.sequenceNo, item]));
-  const actions = (timeline.ladyActions || []).filter(item => item.holderSeatNo && item.targetSeatNo)
-    .slice().sort((a, b) => a.sequenceNo - b.sequenceNo).map(item => {
+  const actions = transfers.map(item => {
       const inspection = privateBySequence.get(item.sequenceNo);
       const alignment = inspection?.targetPlayerId === item.targetPlayerId ? inspection.resultAlignment : '';
       const result = alignment === 'EVIL' ? '红方' : alignment === 'GOOD' ? '蓝方' : '';
@@ -160,7 +180,7 @@ function ladyHistory(game, timeline, viewerId) {
         result, tone: alignment === 'EVIL' ? 'evil' : 'good' };
     });
   const path = actions.length ? [actions[0].holderSeatNo, ...actions.map(item => item.targetSeatNo)] : [game.ladyHolderSeatNo];
-  return { actions, path, currentSeat: path[path.length - 1] };
+  return { actions, path, currentSeat, used, unsynced: false };
 }
 
 function scene({ game, players, isLeader, room, rule, missions, dark, special, vote, mission, proposal, snapshot }) {
@@ -220,4 +240,4 @@ function scene({ game, players, isLeader, room, rule, missions, dark, special, v
 }
 
 module.exports = { ACTIVE_PHASES, isDarkVote, voteTotals, voteResult, voteIndex, shouldShowVote,
-  publicTimeline, playersForRound, scene, actionProgress, mergeActionProgress, rememberActionBoard, completionContext, ladyHistory };
+  publicTimeline, playersForRound, scene, actionProgress, mergeActionProgress, rememberActionBoard, completionContext, ladyHistory, roleConfirmationProgress };

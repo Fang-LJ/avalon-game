@@ -3,6 +3,7 @@ package com.avalon.game.room;
 import com.avalon.game.common.BusinessException;
 import com.avalon.game.game.AvalonRepository;
 import com.avalon.game.game.RoomRules;
+import com.avalon.game.game.GameTypes.Phase;
 import com.avalon.game.game.AvalonRepository.GamePlayerRow;
 import com.avalon.game.game.AvalonRepository.GameRow;
 import com.avalon.game.realtime.RoomEventPublisher;
@@ -36,11 +37,12 @@ public class RoomService {
     @Transactional
     public RoomView create(long userId, int maxPlayers, String nickname, RoomRules rules) {
         com.avalon.game.game.GameRuleConfig.forPlayers(maxPlayers);
+        repository.lockUser(userId);
         ensureNoActiveRoom(userId);
         String name = normalizedNickname(null, repository.nickname(userId));
         for (int attempt = 0; attempt < 20; attempt++) {
             String code = String.format("%06d", random.nextInt(1_000_000));
-            if (repository.waitingRoomCodeExists(code)) continue;
+            if (repository.activeRoomCodeExists(code)) continue;
             long gameId = repository.insertWaitingGame(code, userId, maxPlayers, rules);
             repository.insertGamePlayer(gameId, userId, name, 1);
             return get(userId, gameId);
@@ -65,6 +67,7 @@ public class RoomService {
     @Transactional
     public RoomView join(long userId, String code, String nickname) {
         if (code == null || !code.matches("\\d{6}")) throw new BusinessException("PARAM_ERROR", "请输入 6 位房间号");
+        repository.lockUser(userId);
         GameRow game = repository.waitingGameByCode(code, true)
                 .orElseThrow(() -> new BusinessException("NOT_FOUND", "房间不存在"));
         var existing = repository.player(game.id(), userId);
@@ -159,19 +162,45 @@ public class RoomService {
     @Transactional
     public void leave(long userId, long roomId) {
         GameRow game = requireRoom(roomId, true);
+        if ("CLOSED".equals(game.status())) return;
         GamePlayerRow player = requirePlayer(roomId, userId);
-        if ("PLAYING".equals(game.status())) {
-            repository.setPlayerOnline(player.id(), false);
-        } else if ("FINISHED".equals(game.status())) {
-            repository.leaveGamePlayer(player.id());
-            transferOrClose(game, player.userId());
-        } else if ("CLOSED".equals(game.status())) {
-            repository.leaveGamePlayer(player.id());
-        } else {
-            repository.deleteGamePlayer(player.id());
-            transferOrClose(game, player.userId());
+        switch (game.status()) {
+            case "PLAYING" -> {
+                if (game.phase() != Phase.ROLE_CONFIRM)
+                    throw new BusinessException("INVALID_PHASE", "正式对局进行中，不能退出房间");
+                cancelOpening(game, userId);
+                return;
+            }
+            case "FINISHED" -> repository.leaveGamePlayer(player.id());
+            case "WAITING" -> repository.deleteGamePlayer(player.id());
+            default -> throw new BusinessException("INVALID_PHASE", "当前房间不能退出");
         }
+        transferOrClose(game, player.userId());
         events.publish(roomId, "PLAYER_LEFT");
+    }
+
+    private void cancelOpening(GameRow game, long leavingUserId) {
+        List<GamePlayerRow> remaining = repository.players(game.id()).stream()
+                .filter(p -> p.userId() != leavingUserId).toList();
+        Set<Long> bots = repository.botUserIds(game.id());
+        List<GamePlayerRow> humans = remaining.stream().filter(p -> !bots.contains(p.userId())).toList();
+        Long replacementId = null;
+        if (!humans.isEmpty()) {
+            long owner = game.ownerUserId() == leavingUserId ? nextOwner(humans).userId() : game.ownerUserId();
+            replacementId = repository.insertWaitingGame(game.code(), owner, game.playerCount(), game.rules());
+            for (GamePlayerRow member : remaining)
+                repository.insertGamePlayer(replacementId, member.userId(), member.nickname(), member.seatNo());
+        }
+        closeActiveRoom(game.id());
+        if (replacementId != null) events.publishOpeningCancelled(game.id(), replacementId);
+        events.publish(game.id(), "ROOM_CLOSED");
+    }
+
+    /** Caller holds the room row lock. Normal settlements use the existing archival flow. */
+    public void closeActiveRoom(long roomId) {
+        repository.closeGame(roomId);
+        repository.archiveGamePlayers(roomId);
+        repository.deleteBotTestGame(roomId);
     }
 
     private void transferOrClose(GameRow game, long leavingUserId) {
@@ -179,12 +208,8 @@ public class RoomService {
         Set<Long> bots = repository.botUserIds(game.id());
         List<GamePlayerRow> humans = remaining.stream().filter(p -> !bots.contains(p.userId())).toList();
         if (humans.isEmpty()) {
-            repository.closeGame(game.id());
-            if (repository.isBotGame(game.id())) {
-                repository.deleteBotTestGame(game.id());
-                events.publish(game.id(), "ROOM_CLOSED");
-                return;
-            }
+            closeActiveRoom(game.id());
+            events.publish(game.id(), "ROOM_CLOSED");
         }
         else if (game.ownerUserId() == leavingUserId) {
             repository.updateGameOwner(game.id(), nextOwner(humans).userId());
@@ -222,6 +247,7 @@ public class RoomService {
             GameRow latest = repository.latestGameForRoomCodeAndUser(game.code(), userId).orElse(game);
             if (latest.id() > game.id()) game = latest;
         }
+        if ("CLOSED".equals(game.status())) throw new BusinessException("NOT_FOUND", "房间已关闭");
         GameRow selectedGame = game;
         GamePlayerRow me = requirePlayer(selectedGame.id(), userId);
         List<PlayerView> players = repository.roomPlayers(selectedGame.id()).stream()
@@ -247,7 +273,7 @@ public class RoomService {
         return repository.player(gameId, userId).orElseThrow(() -> new BusinessException("FORBIDDEN", "你不在此房间"));
     }
     private void ensureNoActiveRoom(long userId) {
-        if (repository.activeGameForUser(userId).isPresent()) throw new BusinessException("你已有进行中的房间");
+        if (repository.activeGameForUser(userId).isPresent()) throw new BusinessException("ACTIVE_ROOM_EXISTS", "你已有进行中的房间");
     }
     private void requireWaiting(GameRow game) {
         if (!"WAITING".equals(game.status())) throw new BusinessException("INVALID_PHASE", "游戏开始后不能调整座位");

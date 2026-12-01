@@ -32,7 +32,6 @@ Page({
     role: null,
     rule: null,
     displayPlayers: [],
-    standingPlayers: [],
     selectedIds: [],
     teamDraftSupported: false,
     teamNominated: false,
@@ -78,6 +77,7 @@ Page({
     timeline: { missions: [], proposals: [] },
     entries: [],
     ladyHistory: null,
+    roleProgress: null,
     finished: null,
     finishedIdentities: [],
     finishedGroups: [],
@@ -142,11 +142,15 @@ Page({
       return;
     }
     if (event.type === 'TEAM_DRAFT_UPDATED' && event.roomId === this.data.roomId && this.applyTeamDraft(event.teamDraft)) return;
-    if (event.type === 'REMATCH_CREATED' && event.roomId !== this.data.roomId) {
+    const replacesRoom = event.type === 'OPENING_CANCELLED'
+      ? event.previousRoomId === this.data.roomId && event.roomId > this.data.roomId
+      : event.type === 'REMATCH_CREATED' && event.roomId > this.data.roomId;
+    if (replacesRoom) {
+      this.stateEpoch = (this.stateEpoch || 0) + 1;
       this.resetRoundResult();
+      this.dismissRoomConfirmation();
       this.setData({ roomId: event.roomId, moreMenuOpen: false, resultVisible: false });
-    }
-    else if (event.roomId !== this.data.roomId) return;
+    } else if (event.roomId !== this.data.roomId) return;
     this.refreshFromEvent();
   },
   refreshFromEvent() {
@@ -160,7 +164,9 @@ Page({
   },
   exitClosedRoom() {
     if (!this.active) return;
+    this.dismissRoomConfirmation();
     this.stop();
+    this.resetRoundResult();
     wx.showToast({ title: '房间已关闭', icon: 'none' });
     wx.reLaunch({ url: '/pages/index/index' });
   },
@@ -198,9 +204,10 @@ Page({
       room = await api.room(requestedRoomId, false);
     } catch (error) {
       if (!currentRead()) return;
-      if (error.code !== 'NOT_FOUND') throw error;
-      // The client may have missed REMATCH_CREATED while offline. Old test games are deleted.
+      if (error.code !== 'NOT_FOUND' && error.code !== 'FORBIDDEN') throw error;
+      // Look up membership if the old room closed or its members were moved to a replacement.
       room = await api.currentRoom();
+      if (!currentRead()) return;
       if (!room) {
         this.exitClosedRoom();
         return;
@@ -243,6 +250,8 @@ Page({
         missionDetail: null,
         entries: [],
         ladyHistory: null,
+        roleProgress: null,
+        timeline: { missions: [], proposals: [] },
         draftKey: '',
         roleOverlay: false,
         identityRevealedGameId: null,
@@ -258,7 +267,7 @@ Page({
       roomId: room.roomId,
       roomRulesText: ruleSummary(room),
       lobbyRuleLabels: ruleLabels(readRoomRules(room)),
-      ...(room.status !== 'WAITING' || !room.host ? { ruleEditor: null, lobbyMenuOpen: false } : {}),
+      ...(room.status !== 'WAITING' ? { ruleEditor: null, lobbyMenuOpen: false } : !room.host ? { ruleEditor: null } : {}),
       rule: ui.rules(room.maxPlayers),
       error: '',
     });
@@ -288,6 +297,14 @@ Page({
     const [game, rawTimeline, role] = snapshot;
     if (this.olderGameState(this.data.game, game)) return;
     const timeline = round.publicTimeline(rawTimeline, round.isDarkVote(room, game));
+    const ladyHistory = round.ladyHistory(game, timeline, room.myPlayerId);
+    if (ladyHistory?.unsynced) {
+      const key = `${game.gameId}:${game.ladyUsedCount}:${game.ladyHolderSeatNo}`;
+      if (this.ladySyncKey !== key) {
+        this.ladySyncKey = key;
+        this.refreshFromEvent();
+      }
+    } else this.ladySyncKey = null;
     this.setData({
       ...this.gameStateUpdate(game),
       timeline,
@@ -301,7 +318,8 @@ Page({
         })),
       },
       entries: ui.liveLogs(timeline, room.players),
-      ladyHistory: round.ladyHistory(game, timeline, room.myPlayerId),
+      ladyHistory,
+      roleProgress: round.roleConfirmationProgress(game, room.players),
     });
     this.decoratePlayers();
     if (game.phase === 'FINISHED' && !this.data.finished) {
@@ -507,7 +525,6 @@ Page({
         lobbyRows,
         lobbySeated,
         lobbyRoleText: ui.rules(room.maxPlayers).evilRoles.replace(/ · /g, ' / '),
-        standingPlayers: room.players.filter(player => player.seatNo == null),
         board: false,
         canEarlyAssassination: false,
       });
@@ -755,10 +772,15 @@ Page({
   },
   openLobbyMenu() {
     const { room, busy, botAdding, botRemoving, ruleEditor } = this.data;
-    if (room?.host && room.status === 'WAITING' && !busy && !botAdding && !botRemoving && !ruleEditor)
+    if (room?.status === 'WAITING' && !busy && !botAdding && !botRemoving && !ruleEditor)
       this.setData({ lobbyMenuOpen: true });
   },
   closeLobbyMenu() { this.setData({ lobbyMenuOpen: false }); },
+  homeFromLobbyMenu() {
+    if (this.data.room?.status !== 'WAITING' || this.data.game) return;
+    this.closeLobbyMenu();
+    wx.reLaunch({ url: '/pages/index/index' });
+  },
   leaveFromLobbyMenu() { this.closeLobbyMenu(); this.leaveRoom(); },
   closeFromLobbyMenu() {
     this.closeLobbyMenu();
@@ -903,10 +925,10 @@ Page({
     this.roomConfirmationOpen = true;
     this.showRoomConfirmation({
       complete: () => { this.roomConfirmationOpen = false; },
-      title: game ? '结束当前对局？' : '关闭等待房间？',
-      content: room.testGame ? '结束测试局后返回首页，临时游戏数据会清理，不保留记录。' :
-        game ? '所有玩家将停止当前流程。本局不计胜负，已产生的记录会保留。' : '关闭后所有玩家返回首页。',
-      confirmText: '确认结束',
+      title: game ? '结束当前对局？' : '关闭房间？',
+      content: game ? '结束后房间将关闭，所有玩家返回首页，本局不保留战绩。' : '关闭后所有玩家返回首页。',
+      confirmText: game ? '确认结束' : '确认关闭',
+      dangerFilled: true,
       success: result => {
         if (!result.confirm) return;
         this.run(async () => {
@@ -1009,8 +1031,10 @@ Page({
       !d.moreMenuOpen && !d.roomConfirmation && !this.roomConfirmationOpen && !this.earlyAssassinationDialog;
   },
   openHistory() {
-    if (this.canOpenRoundOverlay())
+    if (this.canOpenRoundOverlay()) {
       this.setData({ historyOpen: true });
+      if (this.data.game.ladyEnabled) this.refreshFromEvent();
+    }
   },
   closeHistory() { this.setData({ historyOpen: false }); },
   inspectLady() {
@@ -1066,8 +1090,7 @@ Page({
     this.setData({ moreMenuOpen: false }, () => {
       this.moreMenuActionPending = false;
       if (scope !== this.roomMoreScope() || !this.canOpenRoomMore()) return;
-      if (action === 'leave') this.confirmLeaveRoom();
-      else if (action === 'end' && this.data.room.host) this.endGame();
+      if (action === 'end' && this.data.room.host) this.endGame();
       else if (action === 'assassination' && ui.canStartEarlyAssassination(this.data.game, this.data.role))
         this.requestEarlyAssassination();
     });
@@ -1135,28 +1158,31 @@ Page({
     });
   },
   confirmLeaveRoom() {
-    if (this.data.busy || this.data.roomConfirmation || this.roomConfirmationOpen || !this.data.room) return;
+    if (this.data.game?.phase !== 'ROLE_CONFIRM' || this.data.busy || this.data.roomConfirmation || this.roomConfirmationOpen || !this.data.room) return;
     const roomId = this.data.roomId;
     const gameId = this.data.game && this.data.game.gameId;
     this.roomConfirmationOpen = true;
     this.showRoomConfirmation({
       complete: () => { this.roomConfirmationOpen = false; },
-      title: '退出当前房间？',
-      content: '退出后你将暂时离线，对局仍会继续；如果有待完成的操作，可能影响其他玩家。确认退出吗？',
+      title: '退出房间？',
+      content: '退出后将取消本次开局，其他玩家返回等待大厅。',
       confirmText: '确认退出',
       success: result => {
         if (result.confirm && this.active !== false && this.data.roomId === roomId &&
-            this.data.game && this.data.game.gameId === gameId)
+            this.data.game?.gameId === gameId && this.data.game.phase === 'ROLE_CONFIRM')
           this.leaveRoom();
       },
     });
   },
   leaveRoom() {
+    const { game, roomId } = this.data;
+    if (!this.data.room || (game && !['ROLE_CONFIRM', 'FINISHED'].includes(game.phase))) return;
     if (this.data.busy || this.data.botAdding || this.data.botRemoving) return;
     this.setData({ busy: true });
     api
-      .leaveRoom(this.data.roomId)
+      .leaveRoom(roomId)
       .then(() => {
+        if (this.active === false || this.data.roomId !== roomId) return;
         this.stop();
         wx.reLaunch({ url: '/pages/index/index' });
       })

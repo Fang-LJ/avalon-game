@@ -59,6 +59,7 @@ public class AvalonRepository {
         return insert("insert into t_avalon_user(provider,provider_user_id,nickname,created_at,updated_at) values (?,?,?,now(),now())",
                 provider, providerUserId, nickname);
     }
+    public void lockUser(long userId) { jdbc.queryForObject("select id from t_avalon_user where id=? for update", Long.class, userId); }
     public String nickname(long userId) { return jdbc.queryForObject("select nickname from t_avalon_user where id=?", String.class, userId); }
     public Optional<UserRow> user(long userId) {
         return jdbc.query("select * from t_avalon_user where id=?", USER, userId).stream().findFirst();
@@ -100,8 +101,10 @@ public class AvalonRepository {
                 LADY_ACTION, gameId, holderPlayerId);
     }
 
-    public boolean waitingRoomCodeExists(String code) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("select count(*)>0 from t_avalon_game where room_code=? and status='WAITING'", Boolean.class, code));
+    public boolean activeRoomCodeExists(String code) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select count(*)>0 from t_avalon_game g where g.room_code=? and "
+                + "(g.status in ('WAITING','PLAYING') or (g.status='FINISHED' and exists "
+                + "(select 1 from t_avalon_game_player p where p.game_id=g.id and p.left_at is null)))", Boolean.class, code));
     }
     public long insertWaitingGame(String code, long ownerUserId, int playerCount, RoomRules rules) {
         return insert("insert into t_avalon_game(room_code,owner_user_id,player_count,rule_version,status,phase,vote_mode,max_rejections,leader_mode,created_at,updated_at) values (?,?,?,'AVALON_V1','WAITING',null,?,?,?,now(),now())",
@@ -227,6 +230,10 @@ public class AvalonRepository {
                 leaderOrder.isEmpty() ? null : teamJson(leaderOrder), leaderGamePlayerId, ladyHolderGamePlayerId, gameId);
     }
     public void confirmRole(long gameId, long gamePlayerId) { jdbc.update("update t_avalon_game_player set role_confirmed=true,updated_at=now() where game_id=? and id=? and role_confirmed=false", gameId, gamePlayerId); }
+    public List<Long> confirmedPlayerIds(long gameId) {
+        return jdbc.queryForList("select id from t_avalon_game_player where game_id=? and left_at is null and role_confirmed=true order by id",
+                Long.class, gameId);
+    }
     public int confirmedCount(long gameId) { return jdbc.queryForObject("select count(*) from t_avalon_game_player where game_id=? and role_confirmed=true", Integer.class, gameId); }
     public void setPhase(long gameId, Phase phase) { jdbc.update("update t_avalon_game set phase=?,team_draft_json=null,updated_at=now() where id=?", phase.name(), gameId); }
     public void updateAfterRejectedTeam(long gameId, int proposalNo, int rejections, long leaderGamePlayerId) {

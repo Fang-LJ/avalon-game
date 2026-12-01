@@ -1,51 +1,55 @@
 <view class="page create-page">
-  <view class="create-nav" style="padding-top:{{navTop}}px">
-    <button class="create-back" bindtap="goBack" aria-label="返回"><view class="create-back-icon" aria-hidden="{{true}}" /></button>
+  <view class="create-nav" style="height:{{firstCardTop}}px">
+    <button class="create-back" style="top:{{navTop}}px" bindtap="goBack" aria-label="返回"><view class="create-back-icon" aria-hidden="{{true}}" /></button>
   </view>
-  <view class="card">
-    <view class="form-title">游戏人数</view>
-    <view class="count-row">
-      <view
-        wx:for="{{counts}}"
-        wx:key="*this"
-        class="count {{maxPlayers === item ? 'active' : ''}}"
-        data-count="{{item}}"
-        bindtap="selectCount"
-      >
-        {{item}}
+  <scroll-view class="create-scroll" scroll-y="{{true}}" enhanced="{{true}}" bounces="{{false}}">
+    <view class="create-form">
+      <view class="card">
+        <view class="form-title">游戏人数</view>
+        <view class="count-row">
+          <view
+            wx:for="{{counts}}"
+            wx:key="*this"
+            class="count {{maxPlayers === item ? 'active' : ''}}"
+            data-count="{{item}}"
+            bindtap="selectCount"
+          >
+            {{item}}
+          </view>
+        </view>
+      </view>
+      <view class="card rule-preview">
+        <view class="gold rule-title">{{maxPlayers}} 人局</view>
+        <view class="muted">正义 {{rule.good}} · 邪恶 {{rule.evil}}</view>
+        <view class="small">{{rule.goodRoles}}</view>
+        <view class="small">{{rule.evilRoles}}</view>
+        <view class="muted small">任务人数：{{rule.teamText}}</view>
+        <view class="muted small">第 4 个任务需要 {{rule.fourth}} 张失败票</view>
+        <view class="gold small" wx:if="{{rule.lady}}">启用湖中仙女</view>
+      </view>
+      <view class="card room-settings">
+        <view class="form-title">房间设置</view>
+        <view wx:for="{{groups}}" wx:for-item="group" wx:key="key" class="rule-group">
+          <view>{{group.name}}</view>
+          <view class="rule-options">
+            <button wx:for="{{group.options}}" wx:key="value" class="rule-option {{settings[group.key] === item.value ? 'selected' : ''}}"
+              data-key="{{group.key}}" data-index="{{index}}" bindtap="selectRule">{{item.label}}</button>
+          </view>
+          <block wx:for="{{group.options}}" wx:key="value">
+            <view wx:if="{{settings[group.key] === item.value}}" class="muted small rule-description">{{item.description}}</view>
+          </block>
+        </view>
+      </view>
+      <view class="create-actions actions">
+        <button
+          class="btn"
+          disabled="{{loading}}"
+          loading="{{loading}}"
+          bindtap="submit"
+        >
+          创建 {{maxPlayers}} 人房间
+        </button>
       </view>
     </view>
-  </view>
-  <view class="card rule-preview">
-    <view class="gold rule-title">{{maxPlayers}} 人局</view>
-    <view class="muted">正义 {{rule.good}} · 邪恶 {{rule.evil}}</view>
-    <view class="small">{{rule.goodRoles}}</view>
-    <view class="small">{{rule.evilRoles}}</view>
-    <view class="muted small">任务人数：{{rule.teamText}}</view>
-    <view class="muted small">第 4 个任务需要 {{rule.fourth}} 张失败票</view>
-    <view class="gold small" wx:if="{{rule.lady}}">启用湖中仙女</view>
-  </view>
-  <view class="card room-settings">
-    <view class="form-title">房间设置</view>
-    <view wx:for="{{groups}}" wx:for-item="group" wx:key="key" class="rule-group">
-      <view>{{group.name}}</view>
-      <view class="rule-options">
-        <button wx:for="{{group.options}}" wx:key="value" class="rule-option {{settings[group.key] === item.value ? 'selected' : ''}}"
-          data-key="{{group.key}}" data-index="{{index}}" bindtap="selectRule">{{item.label}}</button>
-      </view>
-      <block wx:for="{{group.options}}" wx:key="value">
-        <view wx:if="{{settings[group.key] === item.value}}" class="muted small rule-description">{{item.description}}</view>
-      </block>
-    </view>
-  </view>
-  <view class="create-actions actions">
-    <button
-      class="btn"
-      disabled="{{loading}}"
-      loading="{{loading}}"
-      bindtap="submit"
-    >
-      创建 {{maxPlayers}} 人房间
-    </button>
-  </view>
+  </scroll-view>
 </view>

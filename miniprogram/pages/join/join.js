@@ -22,6 +22,16 @@ Page({
   const request = this._previewRequest = (this._previewRequest || 0) + 1;
   this.setData({ previewLoading: true, state: null, error: '', canJoin: false });
   try {
+   const current = await api.currentRoom();
+   if (!this._active || request !== this._previewRequest) return;
+   if (current && ['WAITING', 'PLAYING', 'FINISHED'].includes(current.status)) {
+    invite.clear(roomCode);
+    wx.redirectTo({
+      url: `/pages/room/room?roomId=${current.roomId}`,
+      fail: () => { if (this._active) this.setData({ error: '打开当前房间失败，请重试' }); },
+    });
+    return;
+   }
    const preview = await api.invitePreview(roomCode);
    if (!this._active || request !== this._previewRequest) return;
    const returning = preview.member && preview.status === 'PLAYING';
@@ -54,6 +64,10 @@ Page({
    await new Promise((resolve, reject) => wx.redirectTo({ url: `/pages/room/room?roomId=${room.roomId}`, success: resolve, fail: () => reject(new Error('已加入房间，页面打开失败，请重试')) }));
   } catch (error) {
    if (!this._active) return;
+   if (error.code === 'ACTIVE_ROOM_EXISTS') {
+    this._refreshAfterJoin = true;
+    return;
+   }
    const state = exception(error);
    if (state.kind === 'network') this.setData({ error: error.message || '加入失败，请重试' });
    else { this.setData({ state, canJoin: false }); if (error.code === 'NOT_FOUND') this._refreshAfterJoin = true; }

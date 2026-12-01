@@ -99,7 +99,7 @@ test('late join success does not clear a newer invitation',async()=>{
  const operation=p.submit();f.invite.save('222222');post.resolve({roomId:8,status:'WAITING',mySeatNo:2});await operation;assert.equal(f.invite.get(),'222222');
 });
 test('invalid stored invites are ignored and storage failures retain intent within the app',()=>{
-  const f=intent();f.storage.set(f.invite.KEY,'123456&x=1');assert.equal(f.invite.destinationOrHome(),'/pages/index/index');
+  const f=intent();f.storage.set(f.invite.KEY,'123456&x=1');assert.equal(f.invite.destinationOrHome(),'/pages/index/index?recover=1');
   const wx={getStorageSync(){throw Error('storage');},setStorageSync(){throw Error('storage');},removeStorageSync(){throw Error('storage');}};
   const invite=moduleAt('utils/invite.js',{}, {wx});assert.equal(invite.save('000123'),true);assert.equal(invite.get(),'000123');
   invite.clear();assert.equal(invite.get(),'');

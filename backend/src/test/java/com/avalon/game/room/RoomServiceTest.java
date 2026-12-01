@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
 
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,7 +34,7 @@ class RoomServiceTest {
         RoomService spy = spy(service);
         RoomService.RoomView expected = view(1, 1, 1, false);
         when(repository.nickname(100)).thenReturn("房主");
-        when(repository.waitingRoomCodeExists(anyString())).thenReturn(false);
+        when(repository.activeRoomCodeExists(anyString())).thenReturn(false);
         when(repository.insertWaitingGame(anyString(), eq(100L), eq(5), eq(RoomRules.DEFAULT))).thenReturn(1L);
         doReturn(expected).when(spy).get(100, 1);
 
@@ -76,7 +77,7 @@ class RoomServiceTest {
 
         service.leave(100, 1);
 
-        verify(repository).updateGameOwner(1, 101);
+        verify(repository).updateGameOwner(eq(1L), longThat(owner -> owner == 101L || owner == 102L));
         verify(repository, never()).updateSeat(anyLong(), any());
         verify(repository, never()).closeGame(1);
     }
@@ -177,20 +178,14 @@ class RoomServiceTest {
         verify(repository,never()).updateSeat(anyLong(),any());
     }
 
-    @Test void ownerTransferPrefersLowestSeatedPlayerThenEarliestStandingPlayer() {
+    @Test void ownerTransferCanChooseAStandingHumanButNeverABot() {
         GamePlayerRow leaving=player(10,100,1);
         when(repository.game(1,true)).thenReturn(Optional.of(game("WAITING",100)));
         when(repository.player(1,100)).thenReturn(Optional.of(leaving));
         when(repository.players(1)).thenReturn(List.of(player(13,103,null),player(12,102,4),player(11,101,2)));
+        when(repository.botUserIds(1)).thenReturn(Set.of(101L,102L));
         service.leave(100,1);
-        verify(repository).updateGameOwner(1,101);
-
-        reset(repository);
-        when(repository.game(1,true)).thenReturn(Optional.of(game("WAITING",100)));
-        when(repository.player(1,100)).thenReturn(Optional.of(leaving));
-        when(repository.players(1)).thenReturn(List.of(player(13,103,null),player(11,101,null)));
-        service.leave(100,1);
-        verify(repository).updateGameOwner(1,101);
+        verify(repository).updateGameOwner(1,103);
     }
 
     @Test void roomViewCountsMembersAndSeatsSeparatelyAndRequiresCompleteCoverageToStart() {
@@ -222,12 +217,12 @@ class RoomServiceTest {
         assertFalse(json.contains("roleCode"));assertFalse(json.contains("roleName"));assertFalse(json.contains("visiblePlayers"));
     }
 
-    @Test void playerLeavingActiveGameIsOnlyMarkedOfflineSoHistoryRemains() {
+    @Test void formalGameRefusesActiveLeave() {
         GamePlayerRow leaving=player(10,100,1);
         when(repository.game(1,true)).thenReturn(Optional.of(game("PLAYING",100)));
         when(repository.player(1,100)).thenReturn(Optional.of(leaving));
-        service.leave(100,1);
-        verify(repository).setPlayerOnline(10,false);
+        assertEquals("INVALID_PHASE", assertThrows(BusinessException.class, () -> service.leave(100,1)).getCode());
+        verify(repository,never()).setPlayerOnline(anyLong(), anyBoolean());
         verify(repository,never()).deleteGamePlayer(anyLong());
     }
 

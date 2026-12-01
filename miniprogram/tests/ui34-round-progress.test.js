@@ -55,6 +55,17 @@ test('completed scenes use the matching authoritative proposal and cannot infer 
   assert.equal(round.completionContext({ game: newer, room, rule, timeline: { ...timeline, gameId: 77 }, mission }), null);
 });
 
+test('identity confirmations display sorted seats only when the IDs and count agree', () => {
+  const roleGame = { ...game, phase: 'ROLE_CONFIRM', confirmedCount: 7,
+    confirmedPlayerIds: [201, 202, 203, 204, 206, 207, 209] };
+  assert.deepEqual(round.roleConfirmationProgress(roleGame, players), { total: 10, count: 3, seats: [5, 8, 10] });
+  assert.deepEqual(round.roleConfirmationProgress({ ...roleGame, confirmedPlayerIds: undefined }, players),
+    { total: 10, count: 3, seats: [] });
+  assert.deepEqual(round.roleConfirmationProgress({ ...roleGame, confirmedCount: 3 }, players.slice(0, 8)),
+    { total: 10, count: 7, seats: [] });
+  assert.equal(round.roleConfirmationProgress({ ...roleGame, confirmedCount: 10 }, players), null);
+});
+
 test('Lady path stays public and only the matching inspection contributes a private row', () => {
   const timeline = {
     ladyActions: [
@@ -66,13 +77,17 @@ test('Lady path stays public and only the matching inspection contributes a priv
       { sequenceNo: 2, holderPlayerId: 209, targetPlayerId: 207, resultAlignment: 'GOOD' },
     ],
   };
-  const state = { ladyEnabled: true, ladyHolderSeatNo: 7 };
+  const state = { ladyEnabled: true, ladyHolderSeatNo: 7, ladyUsedCount: 2 };
   assert.deepEqual(round.ladyHistory(state, timeline, 202).actions.map(p => p.result), ['红方', '']);
   assert.deepEqual(round.ladyHistory(state, timeline, 209).actions.map(p => p.result), ['', '蓝方']);
   assert.deepEqual(round.ladyHistory(state, timeline, 207).actions.map(p => p.result), ['', '']);
   assert.deepEqual(round.ladyHistory(state, timeline, 207).path, [2, 9, 7]);
-  assert.deepEqual(round.ladyHistory({ ...state, ladyHolderSeatNo: 2 }, {}, 202).path, [2]);
+  assert.deepEqual(round.ladyHistory({ ...state, ladyHolderSeatNo: 2, ladyUsedCount: 0 }, {}, 202).path, [2]);
   assert.equal(round.ladyHistory({ ladyEnabled: false }, timeline, 207), null);
+  assert.deepEqual(round.ladyHistory(state, {}, 202),
+    { currentSeat: 7, used: 2, unsynced: true, actions: [], path: [] });
+  assert.equal(round.ladyHistory({ ...state, ladyUsedCount: 1 }, timeline, 202).unsynced, true);
+  assert.equal(round.ladyHistory({ ...state, ladyUsedCount: undefined }, {}, 202).unsynced, true);
 });
 
 test('500ms hold starts at paint, ignores duplicate updates and resumes with remaining time', async t => {

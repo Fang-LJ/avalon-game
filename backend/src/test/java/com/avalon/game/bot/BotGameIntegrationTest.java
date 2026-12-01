@@ -303,7 +303,7 @@ class BotGameIntegrationTest {
         assertTrue(repository.game(humanGame,false).isPresent());
     }
     @ParameterizedTest @ValueSource(strings={"ROLE_CONFIRM","TEAM_BUILDING","TEAM_VOTING","MISSION_EXECUTING","LADY_OF_LAKE","ASSASSINATION","MISSION_RESULT"})
-    void hostCanEndHumanOnlyGameInAnyPhaseWithoutInventingWinner(String phase) {
+    void hostClosesHumanOnlyGameWithoutPublicHistory(String phase) {
         long id=rooms.create(host,5,null).roomId();
         for (int i=0;i<4;i++) {
             long user=repository.insertUser("WECHAT","friend"+i,"朋友"+i);
@@ -314,22 +314,25 @@ class BotGameIntegrationTest {
         long member=repository.players(id).stream().filter(p->p.userId()!=host).findFirst().orElseThrow().userId();
         assertThrows(BusinessException.class,()->games.end(member,id));
         assertThrows(BusinessException.class,()->games.end(outsider,id));
-        assertFalse(games.end(host,id).closed());
+        assertTrue(games.end(host,id).closed());
         GameRow game=repository.game(id,false).orElseThrow();
-        assertEquals(Phase.FINISHED,game.phase()); assertNull(game.winner());
-        assertEquals("HOST_ENDED",game.finishReason());
+        assertEquals("CLOSED",game.status()); assertNull(game.winner());
+        assertNotEquals(Phase.FINISHED,game.phase());
+        assertNull(game.finishedAt());
         assertEquals(5,repository.gamePlayers(id).size());
+        assertTrue(repository.players(id).isEmpty());
+        assertNull(rooms.current(member));
         assertEquals(0,context.getBean(MeService.class).stats(host).totalGames());
         var history=context.getBean(MeService.class).games(host,1,10,null);
-        assertEquals(1,history.total()); assertNull(history.items().getFirst().winner());
-        assertEquals("HOST_ENDED",context.getBean(GameHistoryService.class).replay(host,id).finishReason());
+        assertEquals(0,history.total());
+        assertThrows(BusinessException.class, () -> context.getBean(GameHistoryService.class).replay(host,id));
         assertThrows(BusinessException.class,()->games.confirmRole(host,id));
         assertThrows(BusinessException.class,()->games.submitTeam(host,id,List.of()));
         assertThrows(BusinessException.class,()->games.vote(host,id,VoteChoice.APPROVE));
         assertThrows(BusinessException.class,()->games.mission(host,id,MissionChoice.SUCCESS));
         assertThrows(BusinessException.class,()->games.inspectWithLady(host,id,1));
         assertThrows(BusinessException.class,()->games.assassinate(host,id,1));
-        assertFalse(games.end(host,id).closed()); // No second mutation or invented result.
+        assertThrows(BusinessException.class, () -> games.end(host,id));
     }
     @Test void hostCanCloseHumanOnlyWaitingRoomWithoutCreatingGameHistory() {
         long id=rooms.create(host,5,null).roomId();

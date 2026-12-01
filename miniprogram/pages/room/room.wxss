@@ -2,7 +2,8 @@
 .room-page {
   padding-bottom: calc(80rpx + env(safe-area-inset-bottom));
 }
-.role-progress { margin: 30rpx 0 20rpx; }
+.role-progress { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 30rpx 0 20rpx; color: var(--round-muted); font-size: 14px; }
+.pending-role-seat { display: flex; align-items: center; justify-content: center; width: 29px; height: 29px; border: 1px solid var(--round-gold-border); border-radius: 6px; background: var(--round-gold-panel); color: var(--round-gold); font-weight: 600; }
 .lady-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -138,6 +139,7 @@
 .game-status-row mission-track { flex-shrink: 0; }
 .room-quick-actions { display: flex; align-items: center; gap: 4rpx; margin-left: auto; }
 .quick-action { min-width: 60rpx; min-height: 88rpx; padding: 0 6rpx; margin: 0; line-height: 88rpx; font-size: 21rpx; color: var(--muted); background: transparent; white-space: nowrap; }
+.quick-action.quick-danger { color: var(--round-evil); }
 .quick-action::after { border: 0; }
 button.quick-action.private-role-trigger { color: var(--gold); }
 button.quick-action[disabled] { background: transparent !important; color: var(--muted) !important; opacity: 0.45; }
@@ -176,7 +178,6 @@ button.quick-action[disabled] { background: transparent !important; color: var(-
 .lobby-room-button.lobby-robot { --lobby-action-border: #668BA5; }
 .lobby-room-button.lobby-stand { --lobby-action-border: #9A87AE; }
 .lobby-room-button.lobby-more { --lobby-action-border: var(--round-strong-border); }
-.lobby-room-button.lobby-exit { --lobby-action-border: var(--round-evil); }
 .lobby-room-button[loading]::before { display: none; }
 .lobby-copy::after, .lobby-room-button::after, .lobby-start::after, .lobby-rule-option::after, .lobby-rule-save::after { border: 0; }
 .lobby-room-button[disabled], .lobby-start[disabled], .lobby-rule-save[disabled] {
@@ -191,9 +192,6 @@ button.quick-action[disabled] { background: transparent !important; color: var(-
 .lobby-seat-count { color: var(--round-gold); font-size: 13px; font-weight: 600; }
 .lobby-grid { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: space-evenly; gap: 10px; padding: 12px 0 8px; }
 .lobby-row { display: flex; align-items: flex-start; justify-content: center; gap: clamp(8px, 3vw, 18px); }
-.lobby-standing { height: 20px; display: flex; align-items: center; gap: 7px; color: var(--round-muted); font-size: 11px; white-space: nowrap; overflow: hidden; }
-.lobby-standing text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.lobby-standing text:first-child { flex-shrink: 0; }
 .lobby-footer { flex-shrink: 0; display: flex; flex-direction: column; gap: 7px; padding: 5px 0 calc(10px + env(safe-area-inset-bottom)); }
 .lobby-status { color: var(--round-muted); text-align: center; font-size: 12px; line-height: 18px; }
 .lobby-start, .lobby-rule-save {

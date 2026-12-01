@@ -1,9 +1,9 @@
 // Store callbacks on the page instance and send only presentation data to WXML.
 module.exports = {
-  showRoomConfirmation({ title, content, confirmText = '确认', success, complete }) {
+  showRoomConfirmation({ title, content, confirmText = '确认', dangerFilled = false, success, complete }) {
     if (this.data.roomConfirmation) return;
     this.roomConfirmationCallbacks = { success, complete };
-    this.setData({ roomConfirmation: { title, content, confirmText } });
+    this.setData({ roomConfirmation: { title, content, confirmText, dangerFilled } });
   },
   acceptRoomConfirmation() { this.resolveRoomConfirmation(true); },
   dismissRoomConfirmation() { this.resolveRoomConfirmation(false); },

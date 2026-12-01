@@ -13,8 +13,8 @@
   <view wx:if="{{game && game.phase === 'ROLE_CONFIRM'}}" class="game-status-row">
     <text class="muted small">确认身份</text>
     <view class="room-quick-actions">
-      <button class="quick-action" disabled="{{busy}}" bindtap="confirmLeaveRoom">退出</button>
-      <button wx:if="{{room.host}}" class="quick-action" disabled="{{busy}}" bindtap="endGame">结束</button>
+      <button class="quick-action" disabled="{{busy}}" bindtap="confirmLeaveRoom">退出房间</button>
+      <button wx:if="{{room.host}}" class="quick-action quick-danger" disabled="{{busy}}" bindtap="endGame">结束对局</button>
     </view>
   </view>
   <block wx:if="{{!game}}">
@@ -58,11 +58,8 @@
             disabled="{{busy || botAdding || botRemoving || room.mySeatNo == null || room.status !== 'WAITING'}}" bindtap="standUp">
             <image src="/assets/lobby/stand.svg" aria-hidden="{{true}}" /><text>起立</text>
           </button>
-          <button wx:if="{{room.host}}" class="lobby-room-button lobby-more {{(botAdding || botRemoving) && !busy && !ruleSaving ? 'bot-operation-locked' : ''}}" disabled="{{busy || botAdding || botRemoving}}" bindtap="openLobbyMenu">
+          <button class="lobby-room-button lobby-more {{(botAdding || botRemoving) && !busy && !ruleSaving ? 'bot-operation-locked' : ''}}" disabled="{{busy || botAdding || botRemoving}}" bindtap="openLobbyMenu">
             <image src="/assets/lobby/more.svg" aria-hidden="{{true}}" /><text>更多</text>
-          </button>
-          <button wx:else class="lobby-room-button lobby-exit" disabled="{{busy}}" bindtap="leaveRoom">
-            <image src="/assets/lobby/exit.svg" aria-hidden="{{true}}" /><text>退出房间</text>
           </button>
         </view>
 
@@ -74,10 +71,6 @@
             <player-seat wx:for="{{row}}" wx:key="seatNo" lobby="{{true}}" player="{{item}}" bind:select="handleLobbySeat" />
           </view>
         </view>
-        <view class="lobby-standing">
-          <text wx:if="{{standingPlayers.length}}">站立玩家</text>
-          <text wx:for="{{standingPlayers}}" wx:key="playerId" class="{{item.me ? 'gold' : ''}}">{{item.nickname}}</text>
-        </view>
       </view>
     </scroll-view>
     <view class="lobby-footer">
@@ -88,13 +81,14 @@
       <view wx:else class="lobby-status">等待房主开始游戏</view>
     </view>
 
-    <view wx:if="{{lobbyMenuOpen && room.host}}" class="room-more-overlay" catchtap="closeLobbyMenu" catchtouchmove="ignoreTap">
+    <view wx:if="{{lobbyMenuOpen}}" class="room-more-overlay" catchtap="closeLobbyMenu" catchtouchmove="ignoreTap">
       <view class="room-more-dialog lobby-menu-dialog" catchtap="ignoreTap" role="dialog" aria-label="房间操作">
         <view class="room-more-title">房间操作</view>
         <button class="room-more-close" catchtap="closeLobbyMenu" aria-label="关闭菜单">×</button>
         <view class="room-more-actions">
+          <button class="room-more-action" bindtap="homeFromLobbyMenu">返回首页</button>
           <button class="room-more-action" bindtap="leaveFromLobbyMenu">退出房间</button>
-          <button class="room-more-action lobby-close-action" bindtap="closeFromLobbyMenu">关闭房间</button>
+          <button wx:if="{{room.host}}" class="room-more-action lobby-close-action" bindtap="closeFromLobbyMenu">关闭房间</button>
         </view>
       </view>
     </view>
@@ -123,9 +117,10 @@
       <view class="identity-body">
     <card-deal-stage wx:if="{{role}}" gameId="{{game.gameId}}" role="{{role}}" busy="{{busy}}"
       bind:reveal="identityRevealed" bind:confirm="confirmRole" />
-    <view class="footer-note center role-progress">
-      已确认 {{game.confirmedCount}} / {{game.playerCount}} ·
-      全员确认后自动进入第 1 轮
+    <view wx:if="{{roleProgress}}" class="role-progress">
+      <text>未确认</text>
+      <text wx:for="{{roleProgress.seats}}" wx:key="*this" class="pending-role-seat">{{item}}</text>
+      <text wx:if="{{!roleProgress.seats.length}}">{{roleProgress.count}} / {{roleProgress.total}}</text>
     </view>
       </view>
     </scroll-view>
@@ -195,7 +190,6 @@
       <button class="room-more-close" catchtap="closeRoomMore" aria-label="关闭房间操作">×</button>
       <view class="room-rules-summary">本局规则 · {{roomRulesText}}</view>
       <view class="room-more-actions">
-        <button class="room-more-action" disabled="{{busy}}" data-action="leave" bindtap="selectRoomMoreAction">退出房间</button>
         <button wx:if="{{room.host}}" class="room-more-action" disabled="{{busy}}" data-action="end" bindtap="selectRoomMoreAction">结束对局</button>
         <button wx:if="{{canEarlyAssassination}}" class="room-more-action" disabled="{{busy}}" data-action="assassination" bindtap="selectRoomMoreAction">提前刺杀</button>
       </view>

@@ -35,12 +35,20 @@
 .home-action { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 82px; margin: 0; padding: 11px clamp(7px,3.2vw,18px); color: var(--round-text); text-align: left; }
 .home-action.create-action { border: 1.3px solid var(--round-gold-border); }
 .home-action.join-action { border: 1.3px solid #668BA5; }
-.home-action::after, .return-room::after, .all-history::after { border: 0; }
+.home-action::after, .all-history::after { border: 0; }
 .action-icon, .guide-icon { width: 29px; height: 29px; flex-shrink: 0; }
 .action-copy, .guide-copy { min-width: 0; }
 .action-title, .guide-title { font-size: 16px; font-weight: 600; line-height: 23px; }
 .action-caption, .guide-description { margin-top: 3px; }
-.return-room { position: relative; width: 100%; margin: 6px 0 0; padding: 10px; color: var(--round-gold); font-size: 14px; }
+.current-room-card, .current-room-check { margin-top: 12px; border: 1.2px solid var(--round-gold-border); background: var(--round-card); border-radius: 19px; }
+.current-room-card { display: flex; justify-content: space-between; gap: 10px; min-height: 106px; padding: 12px 14px; }
+.current-room-copy { min-width: 0; }
+.current-room-title { color: var(--round-gold); font-size: 14px; font-weight: 600; }
+.current-room-code { color: var(--round-text); font-size: 29px; line-height: 36px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.current-room-meta, .current-room-side { color: var(--round-muted); font-size: 12px; }
+.current-room-side { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; flex: none; }
+.current-room-return { padding: 6px 10px; border: 1px solid var(--round-gold-border); border-radius: 10px; background: var(--round-gold-panel); color: var(--round-gold); font-weight: 600; }
+.current-room-check { min-height: 82px; display: flex; align-items: center; justify-content: center; border-color: var(--round-border); color: var(--round-muted); }
 .recent { position: relative; margin-top: 8px; }
 .recent-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .recent-title { font-size: 18px; font-weight: 700; }

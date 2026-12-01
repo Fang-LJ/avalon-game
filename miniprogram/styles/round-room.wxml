@@ -48,15 +48,16 @@
         <view wx:if="{{ladyHistory}}" class="round-lady-history">
           <view class="lady-history-heading">
             <text>湖中仙女</text>
-            <text class="lady-history-meta">{{ladyHistory.actions.length ? '已传递 ' + ladyHistory.actions.length + ' 次' : '尚未传递'}}</text>
+            <text class="lady-history-meta">{{ladyHistory.used > 0 ? '已传递 ' + ladyHistory.used + ' 次' : ladyHistory.unsynced ? '' : '尚未传递'}}</text>
           </view>
-          <view class="lady-history-path">
+          <view wx:if="{{!ladyHistory.unsynced}}" class="lady-history-path">
             <block wx:for="{{ladyHistory.path}}" wx:key="*this">
               <text wx:if="{{index}}" class="lady-history-arrow" aria-hidden="{{true}}">→</text>
               <text class="lady-history-seat {{index === ladyHistory.path.length - 1 ? 'current' : ''}}">{{item}}</text>
             </block>
           </view>
           <view class="lady-history-meta">当前持有者：{{ladyHistory.currentSeat}}号</view>
+          <view wx:if="{{ladyHistory.unsynced}}" class="lady-history-meta">传递记录暂未同步</view>
           <view wx:for="{{ladyHistory.actions}}" wx:key="sequenceNo" class="lady-history-action">
             <view class="lady-history-action-row">
               <text class="lady-history-meta">第{{item.missionNo}}轮任务后</text>
@@ -76,7 +77,7 @@
 
 <template name="round-confirmation">
   <round-result-dialog title="{{roomConfirmation.title}}" ready="{{true}}" show-cancel="{{true}}"
-    close-on-mask="{{false}}" confirm-text="{{roomConfirmation.confirmText}}"
+    close-on-mask="{{false}}" confirm-text="{{roomConfirmation.confirmText}}" danger-filled="{{roomConfirmation.dangerFilled}}"
     bind:close="dismissRoomConfirmation" bind:confirm="acceptRoomConfirmation">
     <view class="round-confirmation-copy">{{roomConfirmation.content}}</view>
   </round-result-dialog>

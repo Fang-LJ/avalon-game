@@ -366,23 +366,13 @@ public class GameService {
     public EndResult end(long userId, long gameId) {
         GameRow game = roomService.requireRoom(gameId, true);
         roomService.requireHost(userId, game);
-        if ("FINISHED".equals(game.status()) || "CLOSED".equals(game.status())) return new EndResult("CLOSED".equals(game.status()));
+        if ("FINISHED".equals(game.status())) return new EndResult(false);
+        if (!"WAITING".equals(game.status()) && !"PLAYING".equals(game.status()))
+            throw new BusinessException("INVALID_PHASE", "当前房间不能结束");
         assassinationDrafts.clear(gameId);
-        if (repository.isBotGame(gameId)) {
-            repository.closeGame(gameId);
-            repository.deleteBotTestGame(gameId);
-            events.publish(gameId, "ROOM_CLOSED");
-            return new EndResult(true);
-        }
-        if ("WAITING".equals(game.status())) {
-            repository.closeGame(gameId);
-            events.publish(gameId, "ROOM_CLOSED");
-            return new EndResult(true);
-        } else if ("PLAYING".equals(game.status())) {
-            repository.finish(gameId, null, "HOST_ENDED", null);
-            events.publish(gameId, "GAME_FINISHED");
-            return new EndResult(false);
-        } else throw new BusinessException("INVALID_PHASE", "当前房间不能结束");
+        roomService.closeActiveRoom(gameId);
+        events.publish(gameId, "ROOM_CLOSED");
+        return new EndResult(true);
     }
 
     @Transactional(readOnly = true)
@@ -436,11 +426,13 @@ public class GameService {
                 ? players.stream().filter(p -> p.id() == draft.playerId() && p.alignment() == Alignment.GOOD)
                     .map(p -> new AssassinationTarget(p.id(), requireSeat(p), p.nickname())).findFirst().orElse(null)
                 : null;
+        List<Long> confirmed = c.game.phase() == Phase.ROLE_CONFIRM ? repository.confirmedPlayerIds(gameId) : List.of();
+        int confirmedCount = c.game.phase() == Phase.ROLE_CONFIRM ? confirmed.size() : repository.confirmedCount(gameId);
         return new GameState(gameId, gameId, c.game.phase().name(), c.game.missionNo(), c.game.proposalNo(), c.game.rejections(),
                 c.game.goodScore(), c.game.evilScore(), leader.id(), requireSeat(leader), leader.nickname(),
                 c.game.missionNo() <= 5 ? config.teamSize(c.game.missionNo()) : 0, c.game.rules().maxRejections(),
                 c.game.rules().voteMode(), c.game.rules().leaderMode(),
-                repository.confirmedCount(gameId), players.size(), team, voteCount, votes, votedPlayerIds,
+                confirmedCount, confirmed, players.size(), team, voteCount, votes, votedPlayerIds,
                 missionSubmittedPlayerIds, hasVoted, hasSubmittedMission,
                 team.contains(c.player.id()), latestVoteResult, c.player.alignment() == Alignment.EVIL,
                 c.player.role() == Role.ASSASSIN, result, config.ladyOfLake(), c.game.ladyHolderGamePlayerId(),
@@ -453,6 +445,7 @@ public class GameService {
 
     private Context context(long userId, long gameId, boolean lock) {
         GameRow game = repository.game(gameId, lock).orElseThrow(() -> new BusinessException("NOT_FOUND", "对局不存在"));
+        if ("CLOSED".equals(game.status())) throw new BusinessException("NOT_FOUND", "对局已关闭");
         return new Context(game, roomService.requirePlayer(game.id(), userId));
     }
     private ProposalRow currentProposal(GameRow game) {
@@ -502,7 +495,7 @@ public class GameService {
     public record GameState(long gameId, long roomId, String phase, int missionNo, int proposalNo,
                             int consecutiveRejections, int goodScore, int evilScore, long leaderPlayerId,
                             int leaderSeatNo, String leaderNickname, int requiredTeamSize, int maxRejections, String voteMode, String leaderMode,
-                            int confirmedCount, int playerCount, List<Long> selectedPlayerIds, int voteCount,
+                            int confirmedCount, List<Long> confirmedPlayerIds, int playerCount, List<Long> selectedPlayerIds, int voteCount,
                             List<VoteView> votes, List<Long> votedPlayerIds, List<Long> missionSubmittedPlayerIds,
                             boolean hasVoted, boolean hasSubmittedMission, boolean onMission,
                             TeamVoteResult latestVoteResult, boolean evil, boolean assassin,

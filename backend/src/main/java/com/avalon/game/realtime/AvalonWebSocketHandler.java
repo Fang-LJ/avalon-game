@@ -49,6 +49,15 @@ public class AvalonWebSocketHandler extends TextWebSocketHandler {
         if (session.isOpen()) session.close(CloseStatus.SERVER_ERROR);
     }
     @EventListener public void onRoomEvent(RoomEventPublisher.RoomEvent event) {
+        if (event.replacementRoomId() != null) {
+            long replacementId = event.replacementRoomId();
+            clients.values().stream().filter(c -> c.roomId == event.roomId() && c.session.isOpen()).forEach(c ->
+                repository.player(replacementId, c.userId).ifPresent(player -> {
+                    clients.put(c.session.getId(), new Client(c.session, c.userId, replacementId, player.id()));
+                    try { send(c.session, replacementId, event.type(), null, event.roomId()); } catch (Exception ignored) { }
+                }));
+            return;
+        }
         if ("REMATCH_CREATED".equals(event.type())) {
             clients.values().stream().filter(c -> c.roomId == event.roomId() && c.session.isOpen()).forEach(c -> {
                 repository.activeGameForUser(c.userId).ifPresent(game -> repository.player(game.id(), c.userId).ifPresent(player -> {
@@ -60,7 +69,7 @@ public class AvalonWebSocketHandler extends TextWebSocketHandler {
         }
         if (event.teamDraft() != null) {
             clients.values().stream().filter(c -> c.roomId == event.roomId() && c.session.isOpen()).forEach(c -> {
-                try { send(c.session, event.roomId(), event.type(), event.teamDraft()); } catch (Exception ignored) { }
+                try { send(c.session, event.roomId(), event.type(), event.teamDraft(), null); } catch (Exception ignored) { }
             });
             return;
         }
@@ -77,12 +86,13 @@ public class AvalonWebSocketHandler extends TextWebSocketHandler {
         });
     }
     private void send(WebSocketSession session, long roomId, String type) throws Exception {
-        send(session, roomId, type, null);
+        send(session, roomId, type, null, null);
     }
-    private void send(WebSocketSession session, long roomId, String type, TeamDraft draft) throws Exception {
+    private void send(WebSocketSession session, long roomId, String type, TeamDraft draft, Long previousRoomId) throws Exception {
         Map<String, Object> message = new java.util.LinkedHashMap<>();
         message.put("type", type); message.put("roomId", roomId); message.put("at", Instant.now().toString());
         if (draft != null) message.put("teamDraft", draft);
+        if (previousRoomId != null) message.put("previousRoomId", previousRoomId);
         synchronized (session) { session.sendMessage(new TextMessage(objectMapper.writeValueAsString(message))); }
     }
     private String queryParameter(WebSocketSession session, String name) {

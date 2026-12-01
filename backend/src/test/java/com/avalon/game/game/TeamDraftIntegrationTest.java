@@ -156,8 +156,8 @@ class TeamDraftIntegrationTest {
         for(var p:players)games.vote(p.userId(),id,VoteChoice.APPROVE);for(var p:players.stream().filter(p->team().contains(p.id())).toList())games.mission(p.userId(),id,MissionChoice.SUCCESS);
         var round=current();assertEquals(3,round.missionNo());assertEquals(1,round.proposalNo());assertFalse(round.nominated());assertEquals(0,round.revision());
     }
-    @Test void hostFinishAndRematchNeverCarryDraftToAnotherGame() {
-        room(5);var d=games.updateTeamDraft(host,id,request(current(),team()));games.nominateTeam(host,id,request(d,team()));games.end(host,id);assertNull(repo.teamDraft(id));
+    @Test void normalSettlementAndRematchNeverCarryDraftToAnotherGame() {
+        room(5);var d=games.updateTeamDraft(host,id,request(current(),team()));games.nominateTeam(host,id,request(d,team()));repo.finish(id,Winner.EVIL,"THREE_FAILED_MISSIONS",null);assertNull(repo.teamDraft(id));
         var next=games.restart(host,id);assertNotEquals(id,next.roomId());games.start(host,next.roomId());for(var p:repo.players(next.roomId()))games.confirmRole(p.userId(),next.roomId());
         assertFalse(games.state(host,next.roomId()).teamDraft().nominated());assertEquals(List.of(),games.state(host,next.roomId()).teamDraft().selectedPlayerIds());
     }

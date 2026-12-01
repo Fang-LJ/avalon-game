@@ -9,14 +9,15 @@ Page({
     counts: [5, 6, 7, 8, 9, 10],
     maxPlayers: 10,
     navTop: 50,
+    firstCardTop: 96,
     rule: rules(10),
     loading: false,
   },
   onLoad() { this.updateNavigation(); },
   onResize() { this.updateNavigation(); },
   updateNavigation() {
-    const { navTop, navHeight } = readNavigationMetrics();
-    this.setData({ navTop: navTop + Math.max(0, (navHeight - 44) / 2) });
+    const { navTop, navHeight, contentTop } = readNavigationMetrics();
+    this.setData({ navTop: navTop + (navHeight - 44) / 2, firstCardTop: contentTop - 4 });
   },
   goBack() {
     if (getCurrentPages().length > 1) wx.navigateBack();
