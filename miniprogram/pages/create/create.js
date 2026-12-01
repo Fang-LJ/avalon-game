@@ -1,14 +1,26 @@
 const api = require('../../services/avalon');
 const auth = require('../../services/auth');
+const { readNavigationMetrics } = require('../../utils/guest-navigation');
 const { rules } = require('../../utils/presentation');
 const { createDefaults, groups, readRoomRules } = require('../../utils/room-rules');
 Page({
   data: {
     groups, settings: { ...createDefaults },
     counts: [5, 6, 7, 8, 9, 10],
-    maxPlayers: 8,
-    rule: rules(8),
+    maxPlayers: 10,
+    navTop: 50,
+    rule: rules(10),
     loading: false,
+  },
+  onLoad() { this.updateNavigation(); },
+  onResize() { this.updateNavigation(); },
+  updateNavigation() {
+    const { navTop, navHeight } = readNavigationMetrics();
+    this.setData({ navTop: navTop + Math.max(0, (navHeight - 44) / 2) });
+  },
+  goBack() {
+    if (getCurrentPages().length > 1) wx.navigateBack();
+    else wx.reLaunch({ url: '/pages/index/index' });
   },
   onShow() {
     auth.requireSession();

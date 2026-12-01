@@ -1,9 +1,8 @@
 <view wx:if="{{rail}}" class="rail-seat" bindtap="choose" bindtouchstart="beginTouch">
-  <view class="rail-avatar {{player.revealedEvil ? 'rail-revealed' : ''}} {{player.selectionClass}}" bindlongpress="longPress">
+  <view class="rail-avatar {{player.selected || player.revealedEvil ? 'has-highlight' : ''}} {{player.revealedEvil ? 'rail-revealed' : ''}} {{player.selectionClass}}" bindlongpress="longPress">
     <image class="rail-avatar-base" src="/assets/room-v2/avatar.svg" aria-hidden="{{true}}" />
     <image wx:if="{{player.avatarUrl && player.avatarUrl !== '/assets/guest/default-avatar.svg'}}" class="rail-player-image" src="{{player.avatarUrl}}" mode="aspectFill" />
     <text wx:else class="rail-initial">{{player.initial}}</text>
-    <image wx:if="{{player.selected && player.selectionClass === 'selected-team'}}" class="rail-selection" src="/assets/room-v2/selection.svg" aria-hidden="{{true}}" />
     <view wx:if="{{player.leader}}" class="rail-crown" aria-label="队长"><image src="/assets/room-v2/crown.svg" aria-hidden="{{true}}" /></view>
     <view wx:if="{{player.actionDone}}" class="rail-done" aria-label="已完成"><image src="/assets/room-v2/action-done.svg" aria-hidden="{{true}}" /></view>
     <view wx:if="{{player.markType || player.knowledgeType}}" class="rail-identity">
@@ -31,7 +30,7 @@
   bindtouchstart="beginTouch"
 >
   <view
-    class="seat-avatar {{player.empty ? 'empty-avatar' : ''}} {{player.revealedEvil ? 'revealed-evil-ring' : ''}} {{player.selected ? player.selectionClass : ''}}"
+    class="seat-avatar {{player.revealedEvil || player.selected ? 'has-highlight' : ''}} {{player.empty ? 'empty-avatar' : ''}} {{player.revealedEvil ? 'revealed-evil-ring' : ''}} {{player.selected ? player.selectionClass : ''}}"
     bindlongpress="longPress"
   >
     <image
@@ -41,7 +40,7 @@
     />
     <text wx:else>{{player.initial}}</text>
     <text wx:if="{{player.leader}}" class="seat-badge leader-icon">♛</text>
-    <text wx:if="{{player.actionDone}}" class="seat-badge action-done-icon">✓</text>
+    <view wx:if="{{player.actionDone}}" class="seat-badge action-done-icon" aria-label="已完成"><image src="/assets/room-v2/action-done.svg" aria-hidden="{{true}}" /></view>
     <view wx:if="{{player.markType || player.knowledgeType}}" class="seat-badge knowledge-icon {{player.knowledgeClass}}"><knowledge-mark type="{{player.knowledgeType}}" markType="{{player.markType}}" text="{{player.markText}}" tone="{{player.markClass}}" /></view>
     <text wx:if="{{player.me}}" class="seat-badge me-icon">我</text>
   </view>

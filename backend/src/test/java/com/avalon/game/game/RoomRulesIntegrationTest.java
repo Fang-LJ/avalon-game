@@ -6,6 +6,10 @@ import com.avalon.game.common.BusinessException;
 import com.avalon.game.common.GlobalExceptionHandler;
 import com.avalon.game.game.AvalonRepository.GamePlayerRow;
 import com.avalon.game.game.GameTypes.MissionChoice;
+import com.avalon.game.game.GameTypes.Role;
+import com.avalon.game.realtime.AvalonWebSocketHandler;
+import com.avalon.game.realtime.RoomEventPublisher;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.avalon.game.game.GameTypes.VoteChoice;
 import com.avalon.game.room.RoomController;
 import com.avalon.game.room.RoomService;
@@ -13,6 +17,13 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.PayloadApplicationEvent;
+import org.springframework.http.HttpHeaders;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import javax.sql.DataSource;
@@ -20,6 +31,7 @@ import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -74,6 +86,138 @@ class RoomRulesIntegrationTest {
     }
     void completeMission() {
         for (long player : state().selectedPlayerIds()) games.mission(member(player).userId(), id, MissionChoice.SUCCESS);
+    }
+
+    @Test void liveLadyHttpShowsTheSamePathAndOnlyTheAuthenticatedHoldersInspection() throws Exception {
+        start(10, new RoomRules("DARK", 3, "SEQUENTIAL"));
+        var two = players.get(1);
+        var nine = players.get(8);
+        var seven = players.get(6);
+        repo.updateLadyHolder(id, two.id());
+        repo.assignRole(id, nine.id(), Role.MORGANA);
+        repo.assignRole(id, seven.id(), Role.LOYAL_SERVANT);
+        var jwt = mock(JwtService.class);
+        var json = new ObjectMapper();
+        var socket = new AvalonWebSocketHandler(jwt, repo, json);
+        observeRoomEvents(socket);
+        var holderSocket = connect(socket, jwt, two.userId());
+        var targetSocket = connect(socket, jwt, nine.userId());
+        for (int mission = 1; mission <= 3; mission++) {
+            propose();
+            vote(true);
+            completeMission();
+            if (mission == 2) {
+                clearInvocations(holderSocket, targetSocket);
+                games.inspectWithLady(two.userId(), id, nine.id());
+                assertPublicEvents(json, holderSocket, "ROUND_CHANGED", "LADY_OF_LAKE_COMPLETED");
+                assertPublicEvents(json, targetSocket, "ROUND_CHANGED", "LADY_OF_LAKE_COMPLETED");
+            }
+            if (mission == 3) games.inspectWithLady(nine.userId(), id, seven.id());
+        }
+
+        var outsider = repo.insertUser("WECHAT", "outside", "旁观者");
+        for (var p : players) when(jwt.parse("seat" + p.seatNo())).thenReturn(p.userId());
+        when(jwt.parse("outside")).thenReturn(outsider);
+        var mvc = MockMvcBuilders.standaloneSetup(new GameHistoryController(history))
+                .setControllerAdvice(new GlobalExceptionHandler()).addInterceptors(new AuthInterceptor(jwt)).build();
+        var url = "/api/avalon/game/" + id + "/timeline";
+        for (var p : players) {
+            var reply = mvc.perform(get(url).header("Authorization", "Bearer seat" + p.seatNo())
+                            .param("playerId", Long.toString(two.id())))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            var body = json.readTree(reply).get("data");
+            var path = body.get("ladyActions");
+            assertEquals(2, path.size());
+            assertEquals(List.of(2, 9, 7), List.of(path.get(0).get("holderSeatNo").asInt(),
+                    path.get(0).get("targetSeatNo").asInt(), path.get(1).get("targetSeatNo").asInt()));
+            assertEquals(2, path.get(0).get("missionNo").asInt());
+            assertEquals(3, path.get(1).get("missionNo").asInt());
+            for (var event : path)
+                assertEquals(Set.of("sequenceNo", "missionNo", "holderPlayerId", "holderSeatNo", "targetPlayerId", "targetSeatNo"),
+                        json.convertValue(event, Map.class).keySet());
+            var inspections = body.get("myLadyInspections");
+            if (p.id() == two.id() || p.id() == nine.id()) {
+                assertEquals(1, inspections.size());
+                assertEquals(p.id(), inspections.get(0).get("holderPlayerId").asLong());
+                assertEquals(p.id() == two.id() ? "EVIL" : "GOOD", inspections.get(0).get("resultAlignment").asText());
+            } else assertTrue(inspections.isEmpty(), reply);
+        }
+        mvc.perform(get(url).header("Authorization", "Bearer outside")).andExpect(status().isForbidden());
+        games.end(host, id);
+        assertEquals(2, history.replay(host, id).ladyActions().size());
+    }
+
+    @Test void progressBroadcastsAfterCommitToBothClientsWithoutActionDetails() throws Exception {
+        start(5, new RoomRules("DARK", 3, "SEQUENTIAL"));
+        var jwt = mock(JwtService.class);
+        var json = new ObjectMapper();
+        var socket = new AvalonWebSocketHandler(jwt, repo, json);
+        observeRoomEvents(socket);
+        var first = connect(socket, jwt, players.getFirst().userId());
+        var second = connect(socket, jwt, players.getLast().userId());
+        propose();
+        clearInvocations(first, second);
+
+        var transaction = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
+        transaction.executeWithoutResult(status -> {
+            games.vote(host, id, VoteChoice.APPROVE);
+            assertTrue(mockingDetails(first).getInvocations().isEmpty());
+            assertTrue(mockingDetails(second).getInvocations().isEmpty());
+            status.setRollbackOnly();
+        });
+        assertTrue(state().votedPlayerIds().isEmpty());
+        verify(first, never()).sendMessage(any());
+
+        games.vote(host, id, VoteChoice.APPROVE);
+        assertPublicEvents(json, first, "VOTE_PROGRESS_UPDATED");
+        assertPublicEvents(json, second, "VOTE_PROGRESS_UPDATED");
+        var viewer = players.getLast().userId();
+        assertEquals(List.of(players.getFirst().id()), otherClient.state(viewer, id).votedPlayerIds());
+        for (var p : players.subList(1, players.size() - 1)) games.vote(p.userId(), id, VoteChoice.APPROVE);
+        clearInvocations(first, second);
+        games.vote(viewer, id, VoteChoice.APPROVE);
+        assertPublicEvents(json, first, "TEAM_APPROVED", "MISSION_STARTED", "VOTE_COMPLETED");
+        assertPublicEvents(json, second, "TEAM_APPROVED", "MISSION_STARTED", "VOTE_COMPLETED");
+
+        clearInvocations(first, second);
+        games.mission(host, id, MissionChoice.SUCCESS);
+        assertPublicEvents(json, first, "MISSION_PROGRESS_UPDATED");
+        assertPublicEvents(json, second, "MISSION_PROGRESS_UPDATED");
+        assertEquals(List.of(players.getFirst().id()), otherClient.state(viewer, id).missionSubmittedPlayerIds());
+        clearInvocations(first, second);
+        games.mission(players.get(1).userId(), id, MissionChoice.SUCCESS);
+        assertPublicEvents(json, first, "ROUND_CHANGED", "MISSION_COMPLETED");
+        assertPublicEvents(json, second, "ROUND_CHANGED", "MISSION_COMPLETED");
+    }
+
+    private void observeRoomEvents(AvalonWebSocketHandler socket) {
+        context.addApplicationListener(e -> {
+            if (e instanceof PayloadApplicationEvent<?> p && p.getPayload() instanceof RoomEventPublisher.RoomEvent event)
+                socket.onRoomEvent(event);
+        });
+    }
+
+    private WebSocketSession connect(AvalonWebSocketHandler socket, JwtService jwt, long userId) throws Exception {
+        var session = mock(WebSocketSession.class);
+        var headers = new HttpHeaders();
+        headers.set("Authorization", "Bearer user" + userId);
+        when(session.getHandshakeHeaders()).thenReturn(headers);
+        when(session.getId()).thenReturn("user" + userId);
+        when(session.isOpen()).thenReturn(true);
+        when(jwt.parse("user" + userId)).thenReturn(userId);
+        socket.afterConnectionEstablished(session);
+        return session;
+    }
+
+    private void assertPublicEvents(ObjectMapper json, WebSocketSession session, String... types) throws Exception {
+        var messages = ArgumentCaptor.forClass(TextMessage.class);
+        verify(session, times(types.length)).sendMessage(messages.capture());
+        for (int i = 0; i < types.length; i++) {
+            var body = json.readTree(messages.getAllValues().get(i).getPayload());
+            assertEquals(types[i], body.get("type").asText());
+            assertEquals(id, body.get("roomId").asLong());
+            assertEquals(Set.of("type", "roomId", "at"), json.convertValue(body, Map.class).keySet());
+        }
     }
 
     @ParameterizedTest @CsvSource({"OPEN,5,SEQUENTIAL", "DARK,3,RANDOM"})

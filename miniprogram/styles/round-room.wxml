@@ -45,6 +45,29 @@
     <view class="round-history-sheet" catchtap="ignoreTap" aria-role="dialog" aria-label="本局提案记录">
       <view class="round-history-head"><text>本局提案记录</text><button class="round-sheet-button" bindtap="closeHistory">关闭</button></view>
       <scroll-view class="round-history-scroll" scroll-y="{{true}}" enhanced="{{true}}">
+        <view wx:if="{{ladyHistory}}" class="round-lady-history">
+          <view class="lady-history-heading">
+            <text>湖中仙女</text>
+            <text class="lady-history-meta">{{ladyHistory.actions.length ? '已传递 ' + ladyHistory.actions.length + ' 次' : '尚未传递'}}</text>
+          </view>
+          <view class="lady-history-path">
+            <block wx:for="{{ladyHistory.path}}" wx:key="*this">
+              <text wx:if="{{index}}" class="lady-history-arrow" aria-hidden="{{true}}">→</text>
+              <text class="lady-history-seat {{index === ladyHistory.path.length - 1 ? 'current' : ''}}">{{item}}</text>
+            </block>
+          </view>
+          <view class="lady-history-meta">当前持有者：{{ladyHistory.currentSeat}}号</view>
+          <view wx:for="{{ladyHistory.actions}}" wx:key="sequenceNo" class="lady-history-action">
+            <view class="lady-history-action-row">
+              <text class="lady-history-meta">第{{item.missionNo}}轮任务后</text>
+              <text>{{item.holderSeatNo}}号 → {{item.targetSeatNo}}号</text>
+            </view>
+            <view wx:if="{{item.result}}" class="lady-history-private {{item.tone}}">
+              <text>{{item.targetSeatNo}}号属于{{item.result}}</text>
+              <view class="lady-history-visibility"><image src="/assets/room-v2/lady-private-lock.svg" aria-hidden="{{true}}" /><text>仅你可见</text></view>
+            </view>
+          </view>
+        </view>
         <game-log entries="{{entries}}" show-all="{{true}}" />
       </scroll-view>
     </view>

@@ -78,11 +78,26 @@ public class AvalonRepository {
                 (rs,n) -> new MissionActionRow(rs.getLong("id"), rs.getLong("mission_id"),
                         rs.getLong("game_player_id"), MissionChoice.valueOf(rs.getString("action_choice"))), missionId);
     }
+    private static final RowMapper<LadyActionRow> LADY_ACTION = (rs,n) ->
+            new LadyActionRow(rs.getLong("id"), rs.getLong("game_id"), rs.getInt("sequence_no"),
+                    rs.getLong("holder_game_player_id"), rs.getLong("target_game_player_id"),
+                    Alignment.valueOf(rs.getString("result_alignment")));
+
     public List<LadyActionRow> ladyActions(long gameId) {
-        return jdbc.query("select * from t_avalon_lady_action where game_id=? order by sequence_no",
-                (rs,n) -> new LadyActionRow(rs.getLong("id"), rs.getLong("game_id"), rs.getInt("sequence_no"),
-                        rs.getLong("holder_game_player_id"), rs.getLong("target_game_player_id"),
-                        Alignment.valueOf(rs.getString("result_alignment"))), gameId);
+        return jdbc.query("select * from t_avalon_lady_action where game_id=? order by sequence_no", LADY_ACTION, gameId);
+    }
+
+    public List<LadyTransferRow> ladyTransfers(long gameId) {
+        return jdbc.query("select sequence_no,holder_game_player_id,target_game_player_id " +
+                        "from t_avalon_lady_action where game_id=? order by sequence_no",
+                (rs,n) -> new LadyTransferRow(rs.getInt("sequence_no"), rs.getLong("holder_game_player_id"),
+                        rs.getLong("target_game_player_id")), gameId);
+    }
+
+    public List<LadyActionRow> ladyInspections(long gameId, long holderPlayerId) {
+        return jdbc.query("select id,game_id,sequence_no,holder_game_player_id,target_game_player_id,result_alignment " +
+                        "from t_avalon_lady_action where game_id=? and holder_game_player_id=? order by sequence_no",
+                LADY_ACTION, gameId, holderPlayerId);
     }
 
     public boolean waitingRoomCodeExists(String code) {
@@ -358,6 +373,7 @@ public class AvalonRepository {
     public record MissionRow(long id, long gameId, int missionNo, long approvedProposalId, int requiredPlayers,
                              int failThreshold, Integer successCount, Integer failCount, String status) {}
     public record MissionActionRow(long id, long missionId, long gamePlayerId, MissionChoice choice) {}
+    public record LadyTransferRow(int sequenceNo, long holderGamePlayerId, long targetGamePlayerId) {}
     public record LadyActionRow(long id, long gameId, int sequenceNo, long holderGamePlayerId,
                                 long targetGamePlayerId, Alignment resultAlignment) {}
     public record VoteView(long playerId, int seatNo, String nickname, VoteChoice choice) {}

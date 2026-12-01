@@ -167,20 +167,25 @@ button.quick-action[disabled] { background: transparent !important; color: var(-
 .lobby-room-button {
   flex: 1; min-width: 0; width: auto; height: 57px; margin: 0; padding: 0 2px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  border: 1px solid var(--round-border); border-radius: 7px; background: var(--round-card); color: var(--round-text);
-  font-size: 11px; line-height: 14px; white-space: nowrap;
+  border: 1.2px solid var(--lobby-action-border, var(--round-border)); border-radius: 9px; background: var(--round-card); color: var(--round-text);
+  font-size: 11px; font-weight: 600; line-height: 14px; white-space: nowrap;
 }
 .lobby-room-button image { width: 21px; height: 21px; flex-shrink: 0; }
-.lobby-room-button.lobby-edit { background: var(--round-panel); border-color: var(--round-mode-border); color: var(--round-gold); font-weight: 600; }
+.lobby-room-button.lobby-edit { --lobby-action-border: var(--round-gold-border); }
+.lobby-room-button.lobby-invite { --lobby-action-border: #83A990; }
+.lobby-room-button.lobby-robot { --lobby-action-border: #668BA5; }
+.lobby-room-button.lobby-stand { --lobby-action-border: #9A87AE; }
+.lobby-room-button.lobby-more { --lobby-action-border: var(--round-strong-border); }
+.lobby-room-button.lobby-exit { --lobby-action-border: var(--round-evil); }
 .lobby-room-button[loading]::before { display: none; }
 .lobby-copy::after, .lobby-room-button::after, .lobby-start::after, .lobby-rule-option::after, .lobby-rule-save::after { border: 0; }
 .lobby-room-button[disabled], .lobby-start[disabled], .lobby-rule-save[disabled] {
   background: var(--round-avatar-bg) !important; border-color: var(--round-border);
   color: var(--round-disabled-text) !important; opacity: 1;
 }
-.lobby-room-button[disabled] image { opacity: .48; }
-.lobby-room-button.bot-operation-locked[disabled] { background: var(--round-card) !important; color: var(--round-text) !important; }
-.lobby-room-button.bot-operation-locked[disabled] image { opacity: 1; }
+.lobby-room-button[disabled] image { filter: grayscale(1); opacity: .62; }
+.lobby-room-button.bot-operation-locked[disabled] { border-color: var(--lobby-action-border); background: var(--round-card) !important; color: var(--round-text) !important; }
+.lobby-room-button.bot-operation-locked[disabled] image { filter: none; opacity: 1; }
 
 .lobby-seat-heading { display: flex; align-items: center; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--round-strong-border); color: var(--round-text); font-size: 16px; font-weight: 700; }
 .lobby-seat-count { color: var(--round-gold); font-size: 13px; font-weight: 600; }

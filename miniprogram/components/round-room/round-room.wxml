@@ -8,15 +8,15 @@
         <text>{{scene.dark ? '暗票' : '明票'}}</text>
       </view>
       <view class="round-links">
-        <button class="round-link role-link" disabled="{{busy}}" bindtap="openRole">我的身份</button>
-        <button class="round-link" disabled="{{busy}}" bindtap="openHistory">历史</button>
-        <button class="round-link" disabled="{{busy}}" bindtap="openMore">更多</button>
+        <button class="round-link role-link" aria-disabled="{{toolbarLocked}}" bindtap="openRole">我的身份</button>
+        <button class="round-link" aria-disabled="{{toolbarLocked}}" bindtap="openHistory">历史</button>
+        <button class="round-link" aria-disabled="{{toolbarLocked}}" bindtap="openMore">更多</button>
       </view>
     </view>
   </view>
   <slot name="notice" />
   <scroll-view class="round-scroll" scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}" bounces="{{false}}">
-    <view class="round-board">
+    <view class="round-board {{scene.players.length > 8 ? 'full-round-board' : ''}}">
       <view class="round-rail">
         <player-seat wx:for="{{left}}" wx:key="playerId" rail="{{true}}" player="{{item}}" guessEnabled="{{guessEnabled}}" bind:select="select" bind:guess="guess" />
       </view>
@@ -39,7 +39,7 @@
           <view class="special-copy">{{scene.special.text}}</view>
           <view wx:if="{{scene.special.detail}}" class="proposal-label">{{scene.special.detail}}</view>
         </view>
-        <view wx:else class="round-proposal {{scene.forced ? 'forced-proposal' : ''}}">
+        <view wx:else class="round-proposal {{scene.progress ? 'progress-proposal' : ''}} {{scene.forced ? 'forced-proposal' : ''}}">
           <view class="proposal-title">{{scene.proposalTitle}}</view>
           <view wx:if="{{scene.forced}}" class="forced-label">必做轮</view>
           <view class="proposal-divider" />
@@ -49,8 +49,12 @@
           <view class="proposal-slots">
             <view wx:for="{{scene.slots}}" wx:key="index" class="proposal-slot {{item.seatNo ? 'picked' : ''}}">{{item.seatNo || '–'}}</view>
           </view>
+          <view wx:if="{{scene.progress}}" class="proposal-progress {{scene.progress.complete ? 'progress-complete' : ''}}">
+            <view class="proposal-label">{{scene.progress.label}}</view>
+            <view class="proposal-progress-value">{{scene.progress.value}}</view>
+          </view>
         </view>
-        <view class="round-summary">{{scene.summary}}</view>
+        <view wx:if="{{scene.summary}}" class="round-summary">{{scene.summary}}</view>
       </view>
       <view class="round-rail">
         <player-seat wx:for="{{right}}" wx:key="playerId" rail="{{true}}" player="{{item}}" guessEnabled="{{guessEnabled}}" bind:select="select" bind:guess="guess" />

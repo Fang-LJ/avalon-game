@@ -21,8 +21,27 @@ public class GameHistoryService {
     public Timeline timeline(long userId, long gameId) {
         List<GamePlayerRow> players = participants(userId, gameId);
         GameRow game = repository.game(gameId, false).orElseThrow();
-        return new Timeline(gameId, game.rules().voteMode(), proposals(game, players), repository.missions(gameId).stream()
-                .filter(m -> "SUCCESS".equals(m.status()) || "FAILED".equals(m.status())).toList());
+        List<MissionRow> missions = repository.missions(gameId).stream()
+                .filter(m -> "SUCCESS".equals(m.status()) || "FAILED".equals(m.status())).toList();
+        if (!GameRuleConfig.forPlayers(game.playerCount()).ladyOfLake())
+            return new Timeline(gameId, game.rules().voteMode(), proposals(game, players), missions, List.of(), List.of());
+
+        long viewerId = players.stream().filter(p -> p.userId() == userId).findFirst().orElseThrow().id();
+        Map<Long, Integer> seats = players.stream().filter(p -> p.seatNo() != null)
+                .collect(Collectors.toMap(GamePlayerRow::id, GamePlayerRow::seatNo));
+        // The unchanged game rules permit one handoff after each of missions 2, 3 and 4, in that order.
+        // If a game ends early there are fewer actions, never a skipped handoff followed by another one.
+        List<PublicLadyAction> publicActions = repository.ladyTransfers(gameId).stream()
+                .map(a -> new PublicLadyAction(a.sequenceNo(), a.sequenceNo() + 1,
+                        a.holderGamePlayerId(), seats.get(a.holderGamePlayerId()),
+                        a.targetGamePlayerId(), seats.get(a.targetGamePlayerId())))
+                .toList();
+        List<PrivateLadyInspection> inspections = repository.ladyInspections(gameId, viewerId).stream()
+                .filter(a -> a.holderGamePlayerId() == viewerId)
+                .map(a -> new PrivateLadyInspection(a.sequenceNo(), a.holderGamePlayerId(),
+                        a.targetGamePlayerId(), seats.get(a.targetGamePlayerId()), a.resultAlignment()))
+                .toList();
+        return new Timeline(gameId, game.rules().voteMode(), proposals(game, players), missions, publicActions, inspections);
     }
 
     public Replay replay(long userId, long gameId) {
@@ -66,7 +85,12 @@ public class GameHistoryService {
     public record PublicProposal(long proposalId, int missionNo, int proposalNo, long leaderPlayerId,
                                  int leaderSeatNo, String leaderNickname, List<Long> teamPlayerIds, List<Integer> teamSeatNos,
                                  String status, Integer approveCount, Integer rejectCount, List<VoteView> votes) {}
-    public record Timeline(long gameId, String voteMode, List<PublicProposal> proposals, List<MissionRow> missions) {}
+    public record PublicLadyAction(int sequenceNo, int missionNo, long holderPlayerId, Integer holderSeatNo,
+                                   long targetPlayerId, Integer targetSeatNo) {}
+    public record PrivateLadyInspection(int sequenceNo, long holderPlayerId, long targetPlayerId,
+                                        Integer targetSeatNo, Alignment resultAlignment) {}
+    public record Timeline(long gameId, String voteMode, List<PublicProposal> proposals, List<MissionRow> missions,
+                           List<PublicLadyAction> ladyActions, List<PrivateLadyInspection> myLadyInspections) {}
     public record Identity(long playerId, int seatNo, String nickname, Role roleCode, String roleName, Alignment alignment) {}
     public record ReplayMission(MissionRow mission, List<MissionActionRow> actions) {}
     public record Replay(long gameId, String voteMode, String roomCode, int playerCount, Winner winner, String finishReason,

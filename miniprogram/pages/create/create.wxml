@@ -1,9 +1,7 @@
 <view class="page create-page">
-  <page-head
-    title="创建房间"
-    subtitle="选择人数后即可邀请好友加入"
-    back="{{true}}"
-  />
+  <view class="create-nav" style="padding-top:{{navTop}}px">
+    <button class="create-back" bindtap="goBack" aria-label="返回"><view class="create-back-icon" aria-hidden="{{true}}" /></button>
+  </view>
   <view class="card">
     <view class="form-title">游戏人数</view>
     <view class="count-row">

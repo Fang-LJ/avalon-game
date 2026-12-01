@@ -5,7 +5,6 @@ page {
   --round-initial: #514B40;
   --round-mode-border: #B8A57E;
   --round-crown-bg: #D9B56B;
-  --round-done-border: #9E998E;
   --round-selection: #287AB0;
   --round-picked-border: #9CB6CA;
   --round-role-text: #FFFFFF;
@@ -69,5 +68,19 @@ page {
 .round-history-sheet { background: var(--round-bg); border: 1px solid var(--round-strong-border); border-radius: 10px 10px 0 0; color: var(--round-text); width: 100%; padding: 14px 18px calc(12px + env(safe-area-inset-bottom)); }
 .round-history-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--round-divider); font-size: 16px; }
 .round-history-scroll { max-height: 65vh; }
+.round-lady-history { margin-bottom: 12px; padding: 12px; border: 1px solid var(--round-border); border-radius: 12px; background: var(--round-card); font-size: 13px; }
+.lady-history-heading, .lady-history-action-row, .lady-history-private { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; }
+.lady-history-heading { color: var(--round-role-lady); font-size: 16px; font-weight: 600; }
+.lady-history-meta { color: var(--round-muted); font-size: 12px; font-weight: 400; }
+.lady-history-path { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 10px 0 8px; }
+.lady-history-seat { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--round-panel); color: var(--round-initial); font-weight: 600; }
+.lady-history-seat.current { background: var(--round-role-lady); color: #FFFFFF; }
+.lady-history-arrow { color: var(--round-role-lady); }
+.lady-history-action { margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--round-divider); }
+.lady-history-private { margin-top: 6px; padding: 5px 8px; border-radius: 5px; }
+.lady-history-private.evil { background: var(--round-evil-panel); color: var(--round-evil); }
+.lady-history-private.good { background: var(--round-picked-bg); color: var(--round-blue); }
+.lady-history-visibility { display: flex; align-items: center; gap: 4px; color: var(--round-muted); font-size: 11px; }
+.lady-history-visibility image { width: 12px; height: 12px; }
 .round-sheet-button { margin: 0; padding: 0 12px; color: var(--round-text); background: var(--round-card); border: 1px solid var(--round-border); border-radius: 8px; font-size: 13px; line-height: 31px; }
 .round-confirmation-copy { color: var(--round-text); font-size: 14px; line-height: 1.6; text-align: left; }

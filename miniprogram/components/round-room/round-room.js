@@ -2,7 +2,7 @@ const { readNavigationMetrics } = require('../../utils/guest-navigation');
 
 Component({
   options: { multipleSlots: true },
-  properties: { scene: Object, guessEnabled: Boolean, busy: Boolean },
+  properties: { scene: Object, guessEnabled: Boolean, toolbarLocked: Boolean },
   data: { left: [], right: [], navTop: 56, navWidth: 268 },
   observers: {
     'scene.players'(players) {
@@ -18,11 +18,11 @@ Component({
       const { navTop, navWidth } = readNavigationMetrics();
       this.setData({ navTop, navWidth });
     },
-    openRole() { this.triggerEvent('role'); },
-    openHistory() { this.triggerEvent('history'); },
-    openMore() { this.triggerEvent('more'); },
+    openRole() { if (!this.data.toolbarLocked) this.triggerEvent('role'); },
+    openHistory() { if (!this.data.toolbarLocked) this.triggerEvent('history'); },
+    openMore() { if (!this.data.toolbarLocked) this.triggerEvent('more'); },
     select(e) { this.triggerEvent('select', e.detail); },
     guess(e) { this.triggerEvent('guess', e.detail); },
-    mission(e) { this.triggerEvent('mission', { missionNo: Number(e.currentTarget.dataset.mission) }); },
+    mission(e) { if (!this.data.toolbarLocked) this.triggerEvent('mission', { missionNo: Number(e.currentTarget.dataset.mission) }); },
   },
 });

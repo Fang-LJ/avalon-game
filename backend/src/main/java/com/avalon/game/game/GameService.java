@@ -213,6 +213,8 @@ public class GameService {
                 }
             }
             events.publish(gameId, "VOTE_COMPLETED");
+        } else {
+            events.publish(gameId, "VOTE_PROGRESS_UPDATED");
         }
         return state(userId, gameId);
     }
@@ -254,6 +256,8 @@ public class GameService {
                 events.publish(gameId, "ROUND_CHANGED");
             }
             events.publish(gameId, "MISSION_COMPLETED");
+        } else {
+            events.publish(gameId, "MISSION_PROGRESS_UPDATED");
         }
         return state(userId, gameId);
     }

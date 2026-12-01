@@ -66,46 +66,152 @@ function playersForRound(players, selected, game) {
   });
 }
 
-function scene({ game, players, isLeader, room, rule, missions, dark, special, vote, mission, proposal }) {
+function mergeActionProgress(previous, game) {
+  if (!previous || previous.gameId !== game.gameId || previous.phase !== game.phase ||
+      previous.missionNo !== game.missionNo || previous.proposalNo !== game.proposalNo) return game;
+  if (game.phase === 'TEAM_VOTING') return { ...game,
+    ...(Array.isArray(previous.votedPlayerIds) || Array.isArray(game.votedPlayerIds)
+      ? { votedPlayerIds: [...new Set([...(previous.votedPlayerIds || []), ...(game.votedPlayerIds || [])])] } : {}),
+    hasVoted: previous.hasVoted === true || game.hasVoted === true,
+    ...(Number.isInteger(previous.voteCount) || Number.isInteger(game.voteCount)
+      ? { voteCount: Math.max(previous.voteCount || 0, game.voteCount || 0) } : {}),
+  };
+  if (game.phase === 'MISSION_EXECUTING') return { ...game,
+    ...(Array.isArray(previous.missionSubmittedPlayerIds) || Array.isArray(game.missionSubmittedPlayerIds)
+      ? { missionSubmittedPlayerIds: [...new Set([...(previous.missionSubmittedPlayerIds || []), ...(game.missionSubmittedPlayerIds || [])])] } : {}),
+    hasSubmittedMission: previous.hasSubmittedMission === true || game.hasSubmittedMission === true,
+  };
+  return game;
+}
+
+function actionProgress(game, players, myPlayerId, completedPhase = '', expectedTeam) {
+  const phase = completedPhase || game.phase;
+  const voting = phase === 'TEAM_VOTING';
+  if (!voting && phase !== 'MISSION_EXECUTING') return null;
+  const teamIds = expectedTeam || game.selectedPlayerIds || [];
+  const eligible = players.filter(p => Number.isInteger(p.seatNo) &&
+    (voting || teamIds.includes(p.playerId)));
+  const total = (voting ? game.playerCount : expectedTeam?.length || game.requiredTeamSize) || eligible.length;
+  const done = new Set(eligible.filter(p => !!completedPhase ||
+    ui.actionDone(game, { playerId: p.playerId, me: myPlayerId != null ? p.playerId === myPlayerId : p.me }))
+    .map(p => p.playerId));
+  if (completedPhase) return { done, complete: true, label: voting ? '投票已完成' : '任务已完成', value: `${total} / ${total}` };
+
+  const hasIds = Array.isArray(voting ? game.votedPlayerIds : game.missionSubmittedPlayerIds);
+  const hasVoteCount = voting && Number.isInteger(game.voteCount);
+  if (!hasIds && !hasVoteCount)
+    return { done, complete: false, label: voting ? '已确认投票' : '已确认出牌', value: `${done.size} / ${total}` };
+  const count = hasVoteCount ? Math.max(done.size, Math.min(total, game.voteCount)) : done.size;
+  const remaining = Math.max(0, total - count);
+  const exact = hasIds && eligible.length === total && count === done.size;
+  let value = `${remaining} / ${total}`;
+  if (exact && remaining > 0 && remaining <= 4) {
+    const seats = eligible.filter(p => !done.has(p.playerId)).map(p => p.seatNo).sort((a, b) => a - b);
+    value = seats.length === 1 ? `${seats[0]} 号` : seats.join(' · ');
+  }
+  return { done, complete: false, label: voting ? '未投票' : '未做任务', value };
+}
+
+function rememberActionBoard(game, scene, previous) {
+  if (!scene || !['TEAM_VOTING', 'MISSION_EXECUTING'].includes(game.phase)) return previous;
+  return { gameId: game.gameId, phase: game.phase, scene,
+    proposal: { missionNo: game.missionNo, proposalNo: game.proposalNo, leaderPlayerId: game.leaderPlayerId,
+      leaderSeatNo: game.leaderSeatNo, leaderNickname: game.leaderNickname,
+      teamPlayerIds: [...(game.selectedPlayerIds || [])] } };
+}
+
+function completionContext({ game, room, rule, timeline, vote, mission, previous }) {
+  const result = vote || mission;
+  if (!result || (timeline.gameId != null && timeline.gameId !== game.gameId)) return null;
+  const phase = vote ? 'TEAM_VOTING' : 'MISSION_EXECUTING';
+  const missionRecord = mission && (timeline.missions || []).find(m => m.missionNo === mission.missionNo);
+  const proposals = timeline.proposals || [];
+  const recorded = proposals.find(p => p.missionNo === result.missionNo &&
+    (vote ? p.proposalNo === vote.proposalNo : missionRecord?.approvedProposalId
+      ? p.proposalId === missionRecord.approvedProposalId : p.status === 'APPROVED'));
+  const prior = previous?.gameId === game.gameId && previous.phase === phase &&
+    previous.proposal.missionNo === result.missionNo &&
+    (vote ? previous.proposal.proposalNo === vote.proposalNo :
+      !recorded || previous.proposal.proposalNo === recorded.proposalNo) ? previous : null;
+  const proposal = recorded || prior?.proposal;
+  const teamSize = rule.teamSizes[result.missionNo - 1];
+  const resultTotal = vote ? vote.approveCount + vote.rejectCount : mission.successCount + mission.failCount;
+  if (!proposal || !teamSize || new Set(proposal.teamPlayerIds || []).size !== teamSize ||
+      !(proposal.leaderPlayerId || proposal.leaderSeatNo) ||
+      resultTotal !== (vote ? game.playerCount || room.maxPlayers : teamSize)) return null;
+  return {
+    proposal, snapshot: prior?.scene,
+    key: `${game.gameId}:${result.missionNo}:${proposal.proposalNo}:${vote ? 'vote' : 'mission'}`,
+  };
+}
+
+function ladyHistory(game, timeline, viewerId) {
+  if (!game?.ladyEnabled || !game.ladyHolderSeatNo) return null;
+  const privateBySequence = new Map((timeline.myLadyInspections || [])
+    .filter(item => item.holderPlayerId === viewerId)
+    .map(item => [item.sequenceNo, item]));
+  const actions = (timeline.ladyActions || []).filter(item => item.holderSeatNo && item.targetSeatNo)
+    .slice().sort((a, b) => a.sequenceNo - b.sequenceNo).map(item => {
+      const inspection = privateBySequence.get(item.sequenceNo);
+      const alignment = inspection?.targetPlayerId === item.targetPlayerId ? inspection.resultAlignment : '';
+      const result = alignment === 'EVIL' ? '红方' : alignment === 'GOOD' ? '蓝方' : '';
+      return { sequenceNo: item.sequenceNo, missionNo: item.missionNo,
+        holderSeatNo: item.holderSeatNo, targetSeatNo: item.targetSeatNo,
+        result, tone: alignment === 'EVIL' ? 'evil' : 'good' };
+    });
+  const path = actions.length ? [actions[0].holderSeatNo, ...actions.map(item => item.targetSeatNo)] : [game.ladyHolderSeatNo];
+  return { actions, path, currentSeat: path[path.length - 1] };
+}
+
+function scene({ game, players, isLeader, room, rule, missions, dark, special, vote, mission, proposal, snapshot }) {
   if (!game) return null;
   const count = game.playerCount || room.maxPlayers;
-  const phase = game.phase;
-  const missionNo = vote?.missionNo ?? mission?.missionNo ?? game.missionNo;
-  const showingResult = !!(vote || mission);
-  const proposalNo = vote?.proposalNo ?? proposal?.proposalNo ?? game.proposalNo;
-  const lead = proposal ? players.find(p => p.playerId === proposal.leaderPlayerId || p.seatNo === proposal.leaderSeatNo)
-    : players.find(p => p.leader);
-  const size = showingResult ? rule.teamSizes[missionNo - 1] : game.requiredTeamSize;
-  const team = proposal ? players.filter(p => (proposal.teamPlayerIds || []).includes(p.playerId)) : players.filter(p => p.selected);
-  const ids = new Set(team.map(p => p.playerId));
-  const roundPlayers = showingResult ? players.map(p => ({
-    ...p, leader: p.playerId === lead?.playerId, selected: ids.has(p.playerId),
-    selectionClass: ids.has(p.playerId) ? 'selected-team' : '',
-    actionDone: !!vote, disabled: false,
-  })) : players;
-  const completed = (ids, didAct) => {
-    const submitted = new Set(ids || []);
-    if (didAct && room.myPlayerId != null) submitted.add(room.myPlayerId);
-    return submitted.size;
+  const result = vote || mission;
+  const showingResult = !!result;
+  if (showingResult && !proposal) return {
+    dark, title: '正在同步对局结果', players: [], track: [],
+    subtitle: room.roomCode ? `房间 ${room.roomCode} · ${count} 人局` : `${count} 人局`,
+    special: { title: '正在同步提案记录', text: '请稍候' },
   };
-  const summary = vote ? `已投票 ${vote.approveCount + vote.rejectCount} / ${count}`
-    : mission ? '' : phase === 'TEAM_VOTING' ? `已投票 ${Math.max(game.voteCount || 0, completed(game.votedPlayerIds, game.hasVoted))} / ${count}`
-      : phase === 'MISSION_EXECUTING' ? `任务进行中 · ${completed(game.missionSubmittedPlayerIds, game.hasSubmittedMission)} / ${size} 已完成`
-        : phase === 'TEAM_BUILDING' ? (isLeader ? '点击头像选择队员' : '等待队长提名') : '';
-  let title = vote ? '投票结果' : mission ? '任务结果' : TITLES[phase];
-  if (showingResult || ['TEAM_BUILDING', 'TEAM_VOTING', 'MISSION_EXECUTING'].includes(phase))
-    title = `第 ${missionNo} 轮 · ${title}`;
-  const forced = !showingResult && ['TEAM_BUILDING', 'TEAM_VOTING'].includes(phase)
-    && game.proposalNo === game.maxRejections && [3, 5].includes(game.maxRejections);
+  const phase = vote ? 'TEAM_VOTING' : mission ? 'MISSION_EXECUTING' : game.phase;
+  const missionNo = result?.missionNo ?? game.missionNo;
+  const proposalNo = proposal?.proposalNo ?? game.proposalNo;
+  const boardPlayers = snapshot?.players || players;
+  const lead = proposal ? boardPlayers.find(p => p.playerId === proposal.leaderPlayerId || p.seatNo === proposal.leaderSeatNo)
+    : boardPlayers.find(p => p.leader);
+  const size = showingResult ? rule.teamSizes[missionNo - 1] : game.requiredTeamSize;
+  const team = proposal ? boardPlayers.filter(p => proposal.teamPlayerIds.includes(p.playerId)) : boardPlayers.filter(p => p.selected);
+  const teamIds = new Set(team.map(p => p.playerId));
+  const progress = actionProgress(game, boardPlayers, room.myPlayerId,
+    showingResult ? phase : '', proposal?.teamPlayerIds);
+  const roundPlayers = boardPlayers.map(p => {
+    if (!showingResult) return { ...p, actionDone: progress?.done.has(p.playerId) || false };
+    // A current assassination snapshot can contain newly exposed identities.
+    const visible = !snapshot && p.revealedEvil ? { markType: '', markText: '', markClass: '' } : {};
+    return { ...p, ...visible, revealedEvil: false,
+      leader: p.playerId === lead?.playerId, selected: teamIds.has(p.playerId),
+      selectionClass: teamIds.has(p.playerId) ? 'selected-team' : '',
+      actionDone: progress.done.has(p.playerId), disabled: true };
+  });
+  const label = TITLES[phase];
+  const title = ['TEAM_BUILDING', 'TEAM_VOTING', 'MISSION_EXECUTING'].includes(phase)
+    ? `第 ${missionNo} 轮 · ${label}` : label;
+  const forced = ['TEAM_BUILDING', 'TEAM_VOTING'].includes(phase) &&
+    proposalNo === game.maxRejections && [3, 5].includes(game.maxRejections);
+  const leaderName = proposal?.leaderSeatNo && proposal?.leaderNickname
+    ? `${proposal.leaderSeatNo} 号 · ${proposal.leaderNickname}` :
+    lead ? `${lead.seatNo} 号 · ${lead.nickname}` : '';
+  const activeProposal = ['TEAM_BUILDING', 'TEAM_VOTING', 'MISSION_EXECUTING'].includes(phase);
   return { dark, title, forced, subtitle: room.roomCode ? `房间 ${room.roomCode} · ${count} 人局` : `${count} 人局`,
     players: roundPlayers, slots: Array.from({ length: size || 0 }, (_, index) => ({ index, seatNo: team[index]?.seatNo })),
     selectedCount: team.length, size, proposalTitle: `第 ${missionNo} 轮 · 第 ${proposalNo} 次提名`,
-    leaderName: lead ? `${lead.seatNo} 号 · ${lead.nickname}` : '',
-    special: showingResult ? null : special, summary,
-    track: rule.teamSizes.map((teamSize, index) => {
+    leaderName, special: showingResult ? null : special,
+    progress: progress && { label: progress.label, value: progress.value, complete: progress.complete },
+    summary: phase === 'TEAM_BUILDING' ? (isLeader ? '点击头像选择队员' : '等待队长提名') : '',
+    track: snapshot?.track || rule.teamSizes.map((teamSize, index) => {
       const number = index + 1;
       const record = (missions || []).find(item => (item.mission || item).missionNo === number);
-      const state = mission?.missionNo === number ? mission.status : (record?.mission || record)?.status;
+      const state = activeProposal && number >= missionNo ? null : (record?.mission || record)?.status;
       const tone = state === 'SUCCESS' ? 'success' : state === 'FAILED' ? 'failed'
         : number === missionNo ? 'current' : 'pending';
       return { number, teamSize, tone, twoFails: number === 4 && rule.fourth === 2 };
@@ -114,4 +220,4 @@ function scene({ game, players, isLeader, room, rule, missions, dark, special, v
 }
 
 module.exports = { ACTIVE_PHASES, isDarkVote, voteTotals, voteResult, voteIndex, shouldShowVote,
-  publicTimeline, playersForRound, scene };
+  publicTimeline, playersForRound, scene, actionProgress, mergeActionProgress, rememberActionBoard, completionContext, ladyHistory };

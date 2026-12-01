@@ -19,9 +19,11 @@ const PHASES = {
   FINISHED: '游戏结束',
 };
 const roomConfirmation = require('../../utils/room-confirmation');
+const resultTransition = require('../../utils/round-result-transition');
 
 Page({
   ...roomConfirmation,
+  ...resultTransition,
   data: {
     roomConfirmation: null,
     roomId: null,
@@ -46,9 +48,11 @@ Page({
     ladyResultGameId: null,
     missionResultOpen: false,
     voteResult: null,
-    queuedVoteResult: null,
+    queuedVoteResults: [],
+    queuedMissionResults: [],
     roundScene: null,
     sceneResult: '',
+    resultVisible: false,
     historyOpen: false,
     missionResult: null,
     missionResultKey: '',
@@ -56,7 +60,6 @@ Page({
     isLeader: false,
     canEarlyAssassination: false,
     phaseTitle: '',
-    lobbyStatus: '',
     lobbyRows: [],
     lobbyRuleLabels: [],
     lobbySeated: 0,
@@ -74,6 +77,7 @@ Page({
     error: '',
     timeline: { missions: [], proposals: [] },
     entries: [],
+    ladyHistory: null,
     finished: null,
     finishedIdentities: [],
     finishedGroups: [],
@@ -106,8 +110,11 @@ Page({
   onShow() {
     if (!auth.requireSession()) return;
     this.active = true;
-    this.refresh().then(() => {
-      if (this.active) this.stopSocket = socket.connect(event => this.handleRoomEvent(event));
+    const visibility = {};
+    this.visibility = visibility;
+    this.refreshAfterMutation().then(() => {
+      if (this.active && this.visibility === visibility)
+        this.stopSocket = socket.connect(event => this.handleRoomEvent(event));
     });
     this.poller = setInterval(() => this.refresh(), 5000);
   },
@@ -121,6 +128,8 @@ Page({
   },
   stop() {
     this.active = false;
+    this.stateEpoch = (this.stateEpoch || 0) + 1;
+    this.pauseRoundResult();
     this.closeTeamSync();
     this.setData({ roleGuessSheet: null, moreMenuOpen: false, historyOpen: false, lobbyMenuOpen: false, ruleEditor: null, ruleSaveError: '' });
     if (this.stopSocket) this.stopSocket();
@@ -133,9 +142,21 @@ Page({
       return;
     }
     if (event.type === 'TEAM_DRAFT_UPDATED' && event.roomId === this.data.roomId && this.applyTeamDraft(event.teamDraft)) return;
-    if (event.type === 'REMATCH_CREATED') this.setData({ roomId: event.roomId, moreMenuOpen: false });
-    if (this.refreshing) this.refreshing.finally(() => { if (this.active) this.refresh(); });
-    else this.refresh();
+    if (event.type === 'REMATCH_CREATED' && event.roomId !== this.data.roomId) {
+      this.resetRoundResult();
+      this.setData({ roomId: event.roomId, moreMenuOpen: false, resultVisible: false });
+    }
+    else if (event.roomId !== this.data.roomId) return;
+    this.refreshFromEvent();
+  },
+  refreshFromEvent() {
+    if (!this.refreshing) return this.refresh();
+    if (this.eventRefreshPending) return;
+    this.eventRefreshPending = true;
+    this.refreshing.finally(() => {
+      this.eventRefreshPending = false;
+      if (this.active) this.refresh();
+    });
   },
   exitClosedRoom() {
     if (!this.active) return;
@@ -193,6 +214,7 @@ Page({
     const changed =
       room.currentGameId !== (this.data.game && this.data.game.gameId);
     if (changed) {
+      this.resetRoundResult();
       this.dismissRoomConfirmation();
       this.closeTeamSync();
       this.setData({
@@ -206,9 +228,11 @@ Page({
         ladyResultGameId: null,
         missionResultOpen: false,
         voteResult: null,
-        queuedVoteResult: null,
+        queuedVoteResults: [],
+        queuedMissionResults: [],
         roundScene: null,
         sceneResult: '',
+        resultVisible: false,
         historyOpen: false,
         missionResult: null,
         missionResultKey: '',
@@ -218,6 +242,7 @@ Page({
         finishedGroups: [],
         missionDetail: null,
         entries: [],
+        ladyHistory: null,
         draftKey: '',
         roleOverlay: false,
         identityRevealedGameId: null,
@@ -261,6 +286,7 @@ Page({
     });
     if (!snapshot || !this.active || room.roomId !== this.data.roomId || epoch !== (this.stateEpoch || 0)) return;
     const [game, rawTimeline, role] = snapshot;
+    if (this.olderGameState(this.data.game, game)) return;
     const timeline = round.publicTimeline(rawTimeline, round.isDarkVote(room, game));
     this.setData({
       ...this.gameStateUpdate(game),
@@ -275,6 +301,7 @@ Page({
         })),
       },
       entries: ui.liveLogs(timeline, room.players),
+      ladyHistory: round.ladyHistory(game, timeline, room.myPlayerId),
     });
     this.decoratePlayers();
     if (game.phase === 'FINISHED' && !this.data.finished) {
@@ -298,6 +325,7 @@ Page({
     }
   },
   gameStateUpdate(game) {
+    game = round.mergeActionProgress(this.data.game, game);
     if (['ASSASSINATION', 'FINISHED'].includes(game.phase))
       this.clearPrivateGuesses(game.gameId, this.data.room && this.data.room.myPlayerId);
     const team = this.adoptTeamDraft(game);
@@ -312,7 +340,7 @@ Page({
     const dark = round.isDarkVote(this.data.room, game);
     const result = round.voteResult(game.latestVoteResult, dark);
     const opensVote = !this.data.voteResult && this.unseenVote(game, current, result);
-    const pendingVote = this.data.queuedVoteResult || this.data.voteResult;
+    const pendingVote = this.data.queuedVoteResults?.at(-1) || this.data.voteResult;
     if (dark) game = { ...game, votes: [], latestVoteResult: result };
     const selecting = ['TEAM_BUILDING', 'ASSASSINATION', 'LADY_OF_LAKE'].includes(game.phase);
     const target = ui.assassinationTarget(game);
@@ -320,7 +348,7 @@ Page({
       moreMenuOpen: newPhase || opensVote ? false : this.data.moreMenuOpen,
       ...(opensVote ? { voteResult: result, historyOpen: false, roleOverlay: false, missionDetail: null, roleGuessSheet: null } : {}),
       ...(pendingVote && result && round.voteIndex(result) > round.voteIndex(pendingVote)
-        ? { queuedVoteResult: result } : {}),
+        ? { queuedVoteResults: [...(this.data.queuedVoteResults || []), result] } : {}),
       game: team.teamDraftSupported ? { ...game, teamDraft: this.teamSync.draft } : game, draftKey: key,
       ...team,
       selectedIds: game.phase === 'ASSASSINATION' ? (target ? [target.playerId] : [])
@@ -394,33 +422,28 @@ Page({
         current.gameId !== context.gameId || !result || result.gameId !== context.gameId || !PHASES[result.phase]) return false;
     // Invalidate every GET that began before this confirmed POST response, including late errors.
     this.stateEpoch = (this.stateEpoch || 0) + 1;
-    const phases = Object.keys(PHASES);
-    const older = current.phase === 'FINISHED' && result.phase !== 'FINISHED' ||
-      current.phase === 'ASSASSINATION' && !['ASSASSINATION', 'FINISHED'].includes(result.phase) ||
-      result.phase !== 'FINISHED' && (result.missionNo < current.missionNo ||
-        result.missionNo === current.missionNo && (result.proposalNo < current.proposalNo ||
-          result.proposalNo === current.proposalNo && phases.indexOf(result.phase) < phases.indexOf(current.phase)));
-    if (older) return false; // A bot may have advanced the game while the POST response travelled back.
-    if (result.phase === current.phase && result.missionNo === current.missionNo && result.proposalNo === current.proposalNo) {
-      // Completed actions cannot be undone within the same proposal. Preserve newer observed bot ticks.
-      const union = key => [...new Set([...(current[key] || []), ...(result[key] || [])])].sort((a,b) => a-b);
-      result = { ...result,
-        votedPlayerIds: result.phase === 'TEAM_VOTING' ? union('votedPlayerIds') : result.votedPlayerIds,
-        missionSubmittedPlayerIds: result.phase === 'MISSION_EXECUTING' ? union('missionSubmittedPlayerIds') : result.missionSubmittedPlayerIds,
-        hasVoted: result.phase === 'TEAM_VOTING' ? current.hasVoted === true || result.hasVoted === true : result.hasVoted,
-        hasSubmittedMission: result.phase === 'MISSION_EXECUTING' ? current.hasSubmittedMission === true || result.hasSubmittedMission === true : result.hasSubmittedMission,
-      };
-    }
+    // A bot may have advanced the game while the POST response travelled back.
+    if (this.olderGameState(current, result)) return false;
     this.setData(this.gameStateUpdate(result));
     this.decoratePlayers();
     return true;
   },
+  olderGameState(current, result) {
+    if (!current || current.gameId !== result.gameId) return false;
+    const phases = Object.keys(PHASES);
+    return current.phase === 'FINISHED' && result.phase !== 'FINISHED' ||
+      current.phase === 'ASSASSINATION' && !['ASSASSINATION', 'FINISHED'].includes(result.phase) ||
+      result.phase !== 'FINISHED' && (result.missionNo < current.missionNo ||
+        result.missionNo === current.missionNo && (result.proposalNo < current.proposalNo ||
+          result.proposalNo === current.proposalNo && phases.indexOf(result.phase) < phases.indexOf(current.phase)));
+  },
   async runGameMutation(task, { waitForCurrent = false } = {}) {
-    if (this.data.busy || this.data.moreMenuOpen || !this.data.game) return;
+    if (this.data.busy || this.data.sceneResult || this.data.moreMenuOpen || !this.data.game) return;
     const context = { roomId: this.data.roomId, gameId: this.data.game.gameId };
     this.setData({ busy: true });
     try {
       if (waitForCurrent) await this.refreshing;
+      if (this.active === false || this.data.sceneResult || this.data.game?.gameId !== context.gameId) return;
       const result = await task();
       if (this.active === false) return;
       this.applyGameMutationResult(result, context);
@@ -443,8 +466,12 @@ Page({
     const acknowledged = Math.max(Number.isInteger(stored) && stored >= 0 && stored <= 5 ? stored : 0, memory);
     if (result.missionNo <= acknowledged)
       return { acknowledgedMissionResultKey: `${game.gameId}-${acknowledged}` };
-    // Keep an already visible reveal stable; a newer result is shown after its confirmation.
-    if (this.data.missionResultOpen) return {};
+    // Keep the current reveal stable while retaining newer results already observed.
+    if (this.data.missionResultOpen) {
+      const queued = this.data.queuedMissionResults || [];
+      const latest = queued.at(-1) || this.data.missionResult;
+      return result.missionNo > latest.missionNo ? { queuedMissionResults: [...queued, result] } : {};
+    }
     return {
       moreMenuOpen: false, historyOpen: false, roleOverlay: false, missionDetail: null, roleGuessSheet: null,
       missionResultOpen: true, missionResult: result, missionResultKey: key,
@@ -453,7 +480,7 @@ Page({
   },
   confirmMissionResult(e) {
     const { game, missionResult, missionResultOpen, missionResultKey } = this.data;
-    if (!game || !missionResultOpen || !missionResult ||
+    if (!game || !this.data.resultVisible || this.data.sceneResult !== 'mission' || !missionResultOpen || !missionResult ||
         missionResultKey !== `${game.gameId}-${missionResult.missionNo}` ||
         !e || !e.detail || e.detail.missionNo !== missionResult.missionNo) return;
     this.missionResultAcks = this.missionResultAcks || {};
@@ -462,8 +489,11 @@ Page({
       if (typeof wx.setStorageSync === 'function')
         wx.setStorageSync(storageKey(game.gameId), this.missionResultAcks[game.gameId]);
     } catch (_) { /* Keep in-memory acknowledgment if the device storage is full. */ }
-    this.setData({ missionResultOpen: false, acknowledgedMissionResultKey: missionResultKey });
-    this.setData(this.missionResultUpdate(game));
+    const [next, ...queuedMissionResults] = this.data.queuedMissionResults || [];
+    this.setData({ acknowledgedMissionResultKey: missionResultKey, queuedMissionResults,
+      missionResultOpen: !!next,
+      ...(next ? { missionResult: next, missionResultKey: `${game.gameId}-${next.missionNo}` } : {}) });
+    if (!next) this.setData(this.missionResultUpdate(game));
     this.updateRoundScene();
   },
   decoratePlayers() {
@@ -477,7 +507,6 @@ Page({
         lobbyRows,
         lobbySeated,
         lobbyRoleText: ui.rules(room.maxPlayers).evilRoles.replace(/ · /g, ' / '),
-        lobbyStatus: ui.lobbyStatus(room, lobbySeated),
         standingPlayers: room.players.filter(player => player.seatNo == null),
         board: false,
         canEarlyAssassination: false,
@@ -503,7 +532,6 @@ Page({
       ...(role && player.playerId === room.myPlayerId ? ui.identityMark({}, role.roleCode, true) : {}),
       ...(revealedByPlayer[player.playerId] || {}),
       ...ui.assassinationPlayerState(game, player, room.myPlayerId),
-      actionDone: ui.actionDone(game, player),
     })).map(player => ({ ...player,
       ...deduction.displayIdentityMark(player, this.data.personalGuesses[player.playerId], game.phase),
     }));
@@ -519,16 +547,24 @@ Page({
     });
     this.updateRoundScene();
   },
+  voteResultStorageKey(gameId) { return `avalon:vote-result:${gameId}:${this.data.room?.myPlayerId}`; },
   unseenVote(game, current, result) {
-    if (!result || round.voteIndex(result) <= (this.voteAcks?.get(game.gameId) || 0)) return false;
+    if (!result) return false;
+    let stored = 0;
+    try { stored = wx.getStorageSync(this.voteResultStorageKey(game.gameId)); } catch (_) { /* In-memory fallback. */ }
+    const acknowledged = Math.max(this.voteAcks?.get(game.gameId) || 0, Number.isInteger(stored) ? stored : 0);
+    if (round.voteIndex(result) <= acknowledged) return false;
     return round.shouldShowVote(game, current, result);
   },
   closeVoteResult() {
-    const { game, voteResult, queuedVoteResult, sceneResult } = this.data;
-    if (!game || !voteResult || sceneResult !== 'vote') return;
+    const { game, voteResult, sceneResult } = this.data;
+    if (!game || !voteResult || sceneResult !== 'vote' || !this.data.resultVisible) return;
     this.voteAcks ||= new Map();
-    this.voteAcks.set(game.gameId, round.voteIndex(voteResult));
-    this.setData({ voteResult: queuedVoteResult || null, queuedVoteResult: null });
+    const acknowledged = round.voteIndex(voteResult);
+    this.voteAcks.set(game.gameId, acknowledged);
+    try { wx.setStorageSync(this.voteResultStorageKey(game.gameId), acknowledged); } catch (_) { /* In-memory fallback. */ }
+    const [next, ...queuedVoteResults] = this.data.queuedVoteResults || [];
+    this.setData({ voteResult: next || null, queuedVoteResults });
     this.updateRoundScene();
   },
   updateRoundScene() {
@@ -540,16 +576,25 @@ Page({
     const board = !!sceneResult || round.ACTIVE_PHASES.includes(game.phase);
     const vote = sceneResult === 'vote' ? voteResult : null;
     const mission = sceneResult === 'mission' ? missionResult : null;
-    const proposal = vote ? timeline.proposals.find(p => p.missionNo === vote.missionNo && p.proposalNo === vote.proposalNo)
-      : mission ? timeline.proposals.find(p => p.missionNo === mission.missionNo && p.status === 'APPROVED') : null;
+    const completion = round.completionContext({ game, room, rule, timeline, vote, mission, previous: this.lastActionBoard });
+    if (sceneResult && !completion) {
+      const waiting = `${game.gameId}:${(vote || mission).missionNo}:${vote?.proposalNo || ''}:${sceneResult}`;
+      if (this.waitingResult !== waiting) {
+        this.waitingResult = waiting;
+        this.refreshFromEvent();
+      }
+    } else this.waitingResult = '';
     let special = null;
     if (game.phase === 'ASSASSINATION') special = { title: '刺杀梅林阶段',
       text: '刺中梅林，邪恶阵营获胜；刺错则正义阵营获胜', detail: assassinationText };
     if (game.phase === 'LADY_OF_LAKE') special = { title: '湖中仙女',
       text: `当前持有者：${game.ladyHolderNickname || ''}`,
       detail: game.ladyHolder ? (targetName ? `已选择：${targetName}` : '选择从未持有过湖中仙女的玩家') : '等待持有者检查阵营' };
-    this.setData({ board, sceneResult, roundScene: board ? round.scene({ game, room, rule, players,
-      isLeader, missions: timeline.missions, dark: round.isDarkVote(room, game), special, vote, mission, proposal }) : null });
+    const roundScene = board ? round.scene({ game, room, rule, players,
+      isLeader, missions: timeline.missions, dark: round.isDarkVote(room, game), special, vote, mission,
+      proposal: completion?.proposal, snapshot: completion?.snapshot }) : null;
+    if (!sceneResult) this.lastActionBoard = round.rememberActionBoard(game, roundScene, this.lastActionBoard);
+    this.paintRoundScene({ board, sceneResult, roundScene }, completion?.key);
   },
   roleGuessContext() {
     const { room, role } = this.data;
@@ -762,10 +807,11 @@ Page({
     this.decoratePlayers();
   },
   async run(task) {
-    if (this.data.busy || this.data.moreMenuOpen || this.data.botAdding || this.data.botRemoving) return;
+    if (this.data.busy || this.data.sceneResult || this.data.moreMenuOpen || this.data.botAdding || this.data.botRemoving) return;
     this.setData({ busy: true });
     try {
       await this.refreshing;
+      if (this.active === false || this.data.sceneResult) return;
       const result = await task();
       if (result && result.closed) {
         this.exitClosedRoom();
@@ -789,7 +835,7 @@ Page({
   },
   requestEarlyAssassination() {
     const { game, role, roomId, busy } = this.data;
-    if (this.active === false || busy || this.data.roomConfirmation || this.earlyAssassinationDialog || !ui.canStartEarlyAssassination(game, role)) return;
+    if (this.active === false || busy || this.data.sceneResult || this.data.roomConfirmation || this.earlyAssassinationDialog || !ui.canStartEarlyAssassination(game, role)) return;
     this.earlyAssassinationDialog = true;
     let handled = false;
     this.showRoomConfirmation({
@@ -956,20 +1002,28 @@ Page({
         return api.mission(game.gameId, choice);
     }, { waitForCurrent: true });
   },
+  canOpenRoundOverlay() {
+    const d = this.data;
+    return this.active !== false && d.board && !d.sceneResult && !d.historyOpen &&
+      !d.roleOverlay && !d.missionDetail && !d.roleGuessSheet && !d.ladyResult &&
+      !d.moreMenuOpen && !d.roomConfirmation && !this.roomConfirmationOpen && !this.earlyAssassinationDialog;
+  },
   openHistory() {
-    if (this.data.board && !this.data.sceneResult && !this.data.moreMenuOpen)
+    if (this.canOpenRoundOverlay())
       this.setData({ historyOpen: true });
   },
   closeHistory() { this.setData({ historyOpen: false }); },
   inspectLady() {
     const { game, room, ladyTarget } = this.data;
-    if (!game || !room || !ladyTarget) return;
+    if (!game || !room || !ladyTarget || this.data.sceneResult || game.phase !== 'LADY_OF_LAKE' || !game.ladyHolder) return;
     const { gameId } = game;
     const inspectorId = room.myPlayerId;
     const isCurrentInspector = () => this.active !== false &&
       this.data.game?.gameId === gameId && this.data.room?.myPlayerId === inspectorId;
     return this.run(async () => {
-      if (!isCurrentInspector()) return;
+      const current = this.data.game;
+      if (!isCurrentInspector() || current.phase !== 'LADY_OF_LAKE' || !current.ladyHolder ||
+          !(current.ladyEligibleTargetIds || []).includes(ladyTarget)) return;
       const { alignment, targetPlayerId, targetSeatNo, targetNickname } = await api.inspectLady(gameId, ladyTarget);
       if (!isCurrentInspector()) return;
       const side = alignment === 'GOOD' ? { alignmentLabel: '正义阵营', tone: 'good' }
@@ -1019,7 +1073,7 @@ Page({
     });
   },
   openRoleOverlay() {
-    if (this.data.role && !this.data.busy && !this.data.sceneResult && !this.data.moreMenuOpen)
+    if (this.data.role && this.canOpenRoundOverlay())
       this.setData({ roleOverlay: true, missionDetail: null });
   },
   openMissionDetail(event) {
@@ -1041,7 +1095,7 @@ Page({
   assassinate() {
     const game = this.data.game;
     if (!game || game.phase !== 'ASSASSINATION' || !game.assassin ||
-        !this.data.assassinationTarget || this.data.busy ||
+        !this.data.assassinationTarget || this.data.busy || this.data.sceneResult ||
         ui.isRevealedEvil(game, this.data.assassinationTarget)) return;
     const id = this.data.assassinationTarget,
       gameId = this.data.game.gameId;
