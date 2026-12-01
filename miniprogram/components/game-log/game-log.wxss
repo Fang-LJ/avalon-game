@@ -96,4 +96,6 @@
 .history-record { background: var(--elevated); border-color: var(--border); border-radius: var(--round-history-radius, 35rpx); color: var(--text); }
 .history-mission { display: flex; align-items: center; justify-content: space-between; gap: 6px; border-top: 1px solid var(--round-divider, var(--border)); padding-top: 8px; }
 .history-mission > text { flex-shrink: 0; }
+.history-record .replay-action-success { color: var(--round-text); }
+.history-record .lady-log { border-top-color: var(--round-divider); }
 .history-cards { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }

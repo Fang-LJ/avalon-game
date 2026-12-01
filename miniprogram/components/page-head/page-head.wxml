@@ -2,6 +2,7 @@
   <view class="heading-row" style="{{v3 ? 'padding-right:' + v3Right + 'px;' : ''}}">
     <view class="title {{v3 && back ? 'v3-back-title' : ''}}" bindtap="{{back ? 'goBack' : ''}}">
       <block wx:if="{{v3}}"><view wx:if="{{back && parchment}}" class="parchment-back-icon" aria-hidden="{{true}}" /><image wx:elif="{{back}}" class="v3-back-icon" src="/assets/ui-v3/1d450.svg" aria-hidden="{{true}}" /><text>{{title}}</text></block>
+      <block wx:elif="{{back && parchment}}"><text class="parchment-back-arrow">‹ </text>{{title}}</block>
       <block wx:else>{{back ? '‹ ' : ''}}{{title}}</block>
     </view>
     <slot name="right"></slot>

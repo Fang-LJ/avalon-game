@@ -5,7 +5,6 @@ page {
   --round-initial: #514B40;
   --round-mode-border: #B8A57E;
   --round-crown-bg: #D9B56B;
-  --round-gold-panel: #E9DCB9;
   --round-done-border: #9E998E;
   --round-selection: #287AB0;
   --round-picked-border: #9CB6CA;

@@ -1,13 +1,13 @@
 @import "../../styles/parchment-page.wxss";
 
-.profile-entry { display: flex; align-items: center; gap: 14px; min-height: 100px; padding: 14px 15px; }
+.profile-entry { display: flex; align-items: center; gap: 14px; min-height: 130px; padding: 16px 18px; border-radius: 19px; }
 .me-avatar {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 58px;
-  height: 58px;
+  width: 70px;
+  height: 70px;
   overflow: hidden;
   border: 1.5px solid var(--round-gold-border);
   border-radius: 50%;
@@ -17,11 +17,11 @@
 }
 .me-avatar-photo { width: 100%; height: 100%; }
 .profile-copy { flex: 1; min-width: 0; }
-.profile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 23px; font-weight: 700; line-height: 31px; }
+.profile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 25px; font-weight: 700; line-height: 31px; }
 .profile-connection { margin-top: 3px; color: var(--round-muted); font-size: 12px; line-height: 18px; }
 .edit-profile-icon { width: 19px; height: 19px; flex-shrink: 0; }
 
-.my-data { margin-top: 13px; padding: 13px 15px 14px; }
+.my-data { min-height: 126px; border-radius: 14px; margin-top: 13px; padding: 13px 15px 14px; }
 .my-data-title { font-size: 15px; font-weight: 600; line-height: 22px; }
 .my-metrics { display: flex; margin-top: 10px; }
 .my-metric { flex: 1; min-width: 0; text-align: center; }
@@ -29,18 +29,19 @@
 .metric-value { font: 700 30px/35px Georgia, serif; }
 .metric-label { margin-top: 3px; color: var(--round-muted); font-size: 12px; line-height: 17px; }
 
-.menu-group-label { margin: 14px 2px 6px; color: var(--round-muted); font-size: 13px; font-weight: 600; line-height: 19px; }
-.settings-menu { overflow: hidden; border-radius: 8px; }
-.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 10px 14px; font-size: 15px; font-weight: 500; line-height: 20px; }
+.settings-menu { margin-top: 14px; padding: 0 16px; border-radius: 14px; }
+.settings-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 0; font-size: 15px; font-weight: 500; line-height: 20px; }
 .settings-row + .settings-row { border-top: 1px solid var(--round-divider); }
-.settings-row image { width: 17px; height: 17px; flex-shrink: 0; }
+.settings-row text { flex: 1; min-width: 0; }
+.settings-icon { width: 20px; height: 20px; flex-shrink: 0; }
+.settings-chevron { width: 17px; height: 17px; flex-shrink: 0; }
 .logout-button {
   width: 100%;
-  min-height: 45px;
+  min-height: 46px;
   margin: 15px 0 0;
   padding: 10px 14px;
   border: 1px solid var(--round-evil);
-  border-radius: 7px;
+  border-radius: 12px;
   background: var(--round-card);
   color: var(--round-evil);
   font-size: 15px;

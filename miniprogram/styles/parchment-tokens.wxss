@@ -13,6 +13,7 @@ page, .parchment-tab-bar {
   --round-gold: #80602B;
   --round-disabled-text: #9C9486;
   --round-gold-border: #A17B36;
+  --round-gold-panel: #E9DCB9;
   --round-blue: #28699C;
   --round-picked-bg: #E3EAF0;
   --round-good: #287652;

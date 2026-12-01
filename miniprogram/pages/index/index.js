@@ -37,8 +37,13 @@ Page({
   },
   onShow() {
     if (!auth.requireSession()) return;
-    this.setData({ greeting: localGreeting(), headerTop: readNavigationMetrics().contentTop });
+    this.setData({ greeting: localGreeting() });
+    this.updateLayout();
     this.load();
+  },
+  onResize() { this.updateLayout(); },
+  updateLayout() {
+    this.setData({ headerTop: readNavigationMetrics().contentTop });
   },
   onUnload() {
     this._unloaded = true;

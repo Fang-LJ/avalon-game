@@ -13,13 +13,14 @@
   inset: 0;
   z-index: -1;
   width: 100%;
-  height: 100%;
+  /* Preserve the UI 3.2 image scale as the foreground moves independently. */
+  height: calc(var(--home-header-top) + 352px);
   pointer-events: none;
 }
 .home-scenery-fade {
   background: linear-gradient(to bottom, transparent 28%, rgba(240,235,225,.25) 54%, rgba(240,235,225,.66) 78%, var(--round-bg) 100%);
 }
-.home-greeting { padding-bottom: 18px; }
+.home-greeting { padding-bottom: 10px; }
 .greeting-title, .hero-title { font-family: 'Songti SC', STSong, serif; font-weight: 700; }
 .greeting-title { color: var(--round-gold); font-size: 38px; line-height: 1.25; }
 .greeting-name { margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 23px; font-weight: 600; line-height: 32px; }
@@ -32,18 +33,20 @@
 .hero-description, .action-caption, .guide-description { color: var(--round-muted); font-size: 12px; line-height: 18px; }
 .home-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 11px; margin-top: 12px; }
 .home-action { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 82px; margin: 0; padding: 11px clamp(7px,3.2vw,18px); color: var(--round-text); text-align: left; }
+.home-action.create-action { border: 1.3px solid var(--round-gold-border); }
+.home-action.join-action { border: 1.3px solid #668BA5; }
 .home-action::after, .return-room::after, .all-history::after { border: 0; }
 .action-icon, .guide-icon { width: 29px; height: 29px; flex-shrink: 0; }
 .action-copy, .guide-copy { min-width: 0; }
 .action-title, .guide-title { font-size: 16px; font-weight: 600; line-height: 23px; }
 .action-caption, .guide-description { margin-top: 3px; }
-.return-room { width: 100%; margin: 6px 0 0; padding: 10px; color: var(--round-gold); font-size: 14px; }
-.recent { margin-top: 8px; }
+.return-room { position: relative; width: 100%; margin: 6px 0 0; padding: 10px; color: var(--round-gold); font-size: 14px; }
+.recent { position: relative; margin-top: 8px; }
 .recent-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .recent-title { font-size: 18px; font-weight: 700; }
 .all-history { margin: -8px 0; padding: 8px 0 8px 8px; background: transparent; color: var(--round-gold); font-size: 12px; line-height: 20px; }
 .home-page .parchment-card { border-radius: 19px; }
-.home-page .history-game { min-height: 124px; margin: 0; }
+.home-page .history-game { min-height: 108px; margin: 0; }
 .home-page .history-game::before { top: 16px; bottom: 16px; }
 .home-page .history-badge { border-radius: 5px; }
 .home-page .history-meta { align-items: center; line-height: 16px; }

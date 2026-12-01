@@ -1,3 +1,6 @@
+@import "../../styles/parchment-page.wxss";
+
+.replay-page .role-good { color: var(--round-blue); }
 .replay-identities {
   margin-bottom: 65rpx;
 }

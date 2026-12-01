@@ -23,7 +23,7 @@ Page({
   onLoad() { this.updateLayout(); },
   onResize() { this.updateLayout(); },
   updateLayout() {
-    this.setData({ contentTop: readNavigationMetrics().contentTop });
+    this.setData({ contentTop: readNavigationMetrics().contentTop - 4 });
   },
   onShow() {
     if (!auth.requireSession()) return;

@@ -1,5 +1,4 @@
 <view class="page parchment-page parchment-tabs me-page" style="padding-top:{{contentTop}}px;">
-  <view class="parchment-heading">我的</view>
   <view wx:if="{{error}}" class="error" bindtap="load">{{error}}</view>
   <view class="parchment-card profile-entry" bindtap="editProfile">
     <view class="me-avatar">
@@ -17,15 +16,11 @@
       <view class="my-metric"><view class="metric-value gold">{{stats ? stats.winRate : 0}}%</view><view class="metric-label">胜率</view></view>
     </view>
   </view>
-  <view class="menu-group-label">游戏</view>
   <view class="parchment-card settings-menu">
-    <view class="settings-row" bindtap="history"><text>历史战绩</text><image src="/assets/ui-v3/4a70d.svg" aria-hidden="{{true}}" /></view>
-    <view class="settings-row" bindtap="rules"><text>规则与角色说明</text><image src="/assets/ui-v3/4a70d.svg" aria-hidden="{{true}}" /></view>
-  </view>
-  <view class="menu-group-label">更多</view>
-  <view class="parchment-card settings-menu">
-    <view class="settings-row" bindtap="agreement"><text>用户服务协议</text><image src="/assets/ui-v3/4a70d.svg" aria-hidden="{{true}}" /></view>
-    <view class="settings-row" bindtap="privacy"><text>隐私政策</text><image src="/assets/ui-v3/4a70d.svg" aria-hidden="{{true}}" /></view>
+    <view class="settings-row" bindtap="history"><image class="settings-icon" src="/assets/ui-v3-round2/37192.svg" aria-hidden="{{true}}" /><text>历史战绩</text><image class="settings-chevron" src="/assets/ui-v3/4a70d.svg" aria-hidden="{{true}}" /></view>
+    <view class="settings-row" bindtap="rules"><image class="settings-icon" src="/assets/ui-v3-round2/5b292.svg" aria-hidden="{{true}}" /><text>规则与角色说明</text><image class="settings-chevron" src="/assets/ui-v3/4a70d.svg" aria-hidden="{{true}}" /></view>
+    <view class="settings-row" bindtap="agreement"><image class="settings-icon" src="/assets/ui-v3/89d50.svg" aria-hidden="{{true}}" /><text>用户服务协议</text><image class="settings-chevron" src="/assets/ui-v3/4a70d.svg" aria-hidden="{{true}}" /></view>
+    <view class="settings-row" bindtap="privacy"><image class="settings-icon" src="/assets/ui-v3/privacy-shield.svg" aria-hidden="{{true}}" /><text>隐私政策</text><image class="settings-chevron" src="/assets/ui-v3/4a70d.svg" aria-hidden="{{true}}" /></view>
   </view>
   <button class="logout-button" bindtap="logout">退出登录</button>
   <app-tab-bar active="me" v3="{{true}}" />

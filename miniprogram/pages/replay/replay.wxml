@@ -3,6 +3,7 @@
     title="对局复盘"
     subtitle="{{replay ? replay.playerCount + ' 人局 · ' + (!replay.winner ? '房主结束 · 不计胜负' : replay.winner === 'GOOD' ? '正义胜利' : '邪恶胜利') + (replay.duration !== null ? ' · ' + replay.duration + ' 分钟' : '') : '仅本局参与者可查看已结束对局'}}"
     back="{{true}}"
+    parchment="{{true}}"
   />
   <view wx:if="{{error}}" class="error" bindtap="load">
     {{error}} · 点击重试
@@ -15,7 +16,7 @@
         <text
           wx:for="{{replay.players}}"
           wx:key="playerId"
-          class="small {{item.alignment === 'GOOD' ? 'good' : 'evil'}}"
+          class="small {{item.alignment === 'GOOD' ? 'role-good' : 'evil'}}"
         >
           {{item.seatNo}} {{item.nickname}} · {{item.roleName}}
         </text>

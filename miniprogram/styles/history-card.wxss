@@ -2,9 +2,10 @@
   --history-outcome: var(--round-muted);
   --history-badge: var(--round-panel);
   position: relative;
+  min-height: 105px;
   margin-bottom: 10px;
   padding: 12px 15px;
-  border-radius: 8px;
+  border-radius: 13px;
 }
 .outcome-win { --history-outcome: var(--round-good); --history-badge: var(--round-good-panel); }
 .outcome-loss { --history-outcome: var(--round-evil); --history-badge: var(--round-evil-panel); }

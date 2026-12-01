@@ -1,10 +1,10 @@
 const api = require('../../services/avalon');
 const auth = require('../../services/auth');
 const { rules } = require('../../utils/presentation');
-const { defaults, groups, readRoomRules } = require('../../utils/room-rules');
+const { createDefaults, groups, readRoomRules } = require('../../utils/room-rules');
 Page({
   data: {
-    groups, settings: { ...defaults },
+    groups, settings: { ...createDefaults },
     counts: [5, 6, 7, 8, 9, 10],
     maxPlayers: 8,
     rule: rules(8),

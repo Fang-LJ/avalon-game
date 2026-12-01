@@ -1,5 +1,4 @@
 <view class="page parchment-page parchment-tabs history-page" style="padding-top:{{contentTop}}px;">
-  <view class="parchment-heading">历史战绩</view>
   <view class="parchment-card history-overview">
     <view class="overview-row overview-label"><text>已结算对局</text><text>胜率</text></view>
     <view class="overview-row overview-values"><view class="history-total">{{stats ? stats.totalGames : '—'}}</view><view class="history-rate">{{stats ? stats.winRate : 0}}%</view></view>
@@ -18,7 +17,7 @@
     </view>
     <view class="history-result">{{item.outcomeText}}</view>
     <view class="history-meta">
-      <text>{{item.timeText}}{{item.roomCode ? ' · 房间 ' + item.roomCode : ''}}</text>
+      <text>{{item.dateText}}</text>
       <text class="history-replay">查看复盘 ›</text>
     </view>
   </view>

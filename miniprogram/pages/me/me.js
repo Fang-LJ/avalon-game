@@ -19,7 +19,7 @@ Page({
   },
   onResize() { this.updateLayout(); },
   updateLayout() {
-    this.setData({ contentTop: readNavigationMetrics().contentTop });
+    this.setData({ contentTop: readNavigationMetrics().contentTop - 4 });
   },
   async load() {
     try {

@@ -1,4 +1,5 @@
 const defaults = { voteMode: 'OPEN', maxRejections: 5, leaderMode: 'SEQUENTIAL' };
+const createDefaults = { voteMode: 'DARK', maxRejections: 3, leaderMode: 'RANDOM' };
 const groups = [
   { key: 'voteMode', name: '投票模式', options: [
     { value: 'OPEN', label: '明票', description: '投票结束后公开每位玩家的投票方向。' },
@@ -29,4 +30,4 @@ function ruleSummary(room) {
   return settings ? ruleLabels(settings).join(' · ') : '配置无法获取';
 }
 
-module.exports = { defaults, groups, readRoomRules, ruleLabels, ruleSummary };
+module.exports = { defaults, createDefaults, groups, readRoomRules, ruleLabels, ruleSummary };

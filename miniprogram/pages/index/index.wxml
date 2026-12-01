@@ -1,8 +1,8 @@
 <view class="page parchment-page parchment-tabs home-page">
-  <view class="home-landscape">
+  <view class="home-landscape" style="--home-header-top:{{headerTop}}px;">
     <image class="home-scenery" src="/assets/ui-v3-round2/home-castle-warm.svg" mode="scaleToFill" aria-hidden="{{true}}" />
     <view class="home-scenery-fade" aria-hidden="{{true}}"></view>
-    <view class="home-greeting" style="padding-top:{{headerTop - 10}}px;">
+    <view class="home-greeting" style="padding-top:{{headerTop - 21}}px;">
       <view class="greeting-title">{{greeting}}</view>
       <view class="greeting-name">{{profile.nickname || ''}}</view>
     </view>
@@ -35,7 +35,7 @@
       </view>
       <view class="history-result">{{recent.outcomeText}}</view>
       <view class="history-meta">
-        <view><view>{{recent.timeText}}</view><view wx:if="{{recent.roomCode}}">房间 {{recent.roomCode}}</view></view>
+        <text>{{recent.dateText}}</text>
         <text class="history-replay">查看复盘 ›</text>
       </view>
     </view>

@@ -1,7 +1,7 @@
 @import "../../styles/parchment-page.wxss";
 @import "../../styles/history-card.wxss";
 
-.history-overview { padding: 14px 16px; }
+.history-overview { border-radius: 14px; padding: 14px 16px; }
 .overview-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .overview-label { color: var(--round-muted); font-size: 13px; }
 .overview-values { margin-top: 3px; font: 700 36px/43px Georgia, serif; }
@@ -21,13 +21,15 @@
   margin: 0;
   padding: 0 6px;
   border: 1px solid var(--round-border);
-  border-radius: 6px;
+  border-radius: 9px;
   background: var(--round-card);
   color: var(--round-text);
   font-size: 14px;
+  font-weight: 400;
   line-height: 18px;
 }
 .record-filter::after { border: 0; }
 .filter-good { color: var(--round-blue); }
 .filter-evil { color: var(--round-evil); }
-.record-filter.selected { border-color: var(--round-text); background: var(--round-text); color: var(--round-card); font-weight: 600; }
+.record-filter.selected { border-color: var(--round-gold-border); background: var(--round-gold-panel); font-weight: 600; }
+.filter-all.selected { color: var(--round-gold); }

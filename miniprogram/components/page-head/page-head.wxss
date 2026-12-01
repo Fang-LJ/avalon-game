@@ -32,4 +32,5 @@
 .v3-head .v3-back-title { display: flex; align-items: center; gap: 10px; font-size: 24px; line-height: 35px; }
 .v3-back-icon { width: 21px; height: 21px; flex-shrink: 0; }
 
+.parchment-back-arrow { color: var(--round-gold); }
 .parchment-back-icon { width: 10px; height: 10px; margin: 0 4px; flex-shrink: 0; border: solid var(--round-gold); border-width: 0 0 2px 2px; transform: rotate(45deg); }

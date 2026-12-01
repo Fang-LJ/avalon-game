@@ -82,7 +82,7 @@
       任务 {{item.mission.requiredPlayers}} 人 · 失败阈值 {{item.mission.failThreshold}}
     </view>
     <view wx:if="{{replay}}" wx:for="{{item.actions}}" wx:for-item="action" wx:key="id"
-      class="small {{action.choice === 'FAIL' ? 'evil' : 'muted'}}">
+      class="small {{action.choice === 'FAIL' ? 'evil' : 'replay-action-success'}}">
       {{action.playerText}} → {{action.choice === 'FAIL' ? '失败' : '成功'}}
     </view>
     <view wx:if="{{replay && item.ladyText}}" class="lady-log gold small">湖中仙女：{{item.ladyText}}</view>
