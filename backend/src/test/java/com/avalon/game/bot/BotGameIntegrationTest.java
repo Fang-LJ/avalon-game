@@ -308,6 +308,7 @@ class BotGameIntegrationTest {
         for (int i=0;i<4;i++) {
             long user=repository.insertUser("WECHAT","friend"+i,"朋友"+i);
             rooms.join(user,rooms.get(host,id).roomCode(),null);
+            rooms.seat(user,id,i+2);
         }
         games.start(host,id);
         repository.setPhase(id,Phase.valueOf(phase));
@@ -384,7 +385,7 @@ class BotGameIntegrationTest {
         java.util.concurrent.Callable<Boolean> add=()-> {
             go.await();
             try { rooms.addBot(host,id); return true; }
-            catch(BusinessException expected) { assertEquals("房间已满",expected.getMessage()); return false; }
+            catch(BusinessException expected) { assertEquals("房间没有空座位",expected.getMessage()); return false; }
         };
         try {
             var first=executor.submit(add); var second=executor.submit(add); go.countDown();
@@ -400,6 +401,7 @@ class BotGameIntegrationTest {
         for(int i=0;i<4;i++) {
             long user=repository.insertUser("WECHAT","real"+i,"真人"+i);
             rooms.join(user,rooms.get(outsider,real).roomCode(),null);
+            rooms.seat(user,real,i+2);
         }
         games.start(outsider,real);
         for (GamePlayerRow player : repository.players(real)) games.confirmRole(player.userId(),real);
@@ -415,7 +417,11 @@ class BotGameIntegrationTest {
     }
     long humanGameWithKnownRoles() {
         long id = rooms.create(host,10,null).roomId();
-        for (int i=0;i<9;i++) rooms.join(repository.insertUser("WECHAT","early-friend"+i,"朋友"+i),rooms.get(host,id).roomCode(),null);
+        for (int i=0;i<9;i++) {
+            long user = repository.insertUser("WECHAT","early-friend"+i,"朋友"+i);
+            rooms.join(user,rooms.get(host,id).roomCode(),null);
+            rooms.seat(user,id,i+2);
+        }
         games.start(host,id);
         var players = repository.players(id);
         var roles = GameRuleConfig.forPlayers(10).roles();

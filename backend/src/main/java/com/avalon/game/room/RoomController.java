@@ -18,7 +18,8 @@ public class RoomController {
         return ApiResponse.success(service.updateRules(LoginUserContext.require(), roomId, request.rules()));
     }
     @PostMapping("/join") public ApiResponse<RoomService.RoomView> join(@Valid @RequestBody RoomService.JoinRequest request) {
-        return ApiResponse.success(service.join(LoginUserContext.require(), request.roomCode(), request.nickname()));
+        // An old invitation page may request a seat if this response claims the room is still waiting.
+        return ApiResponse.success(service.join(LoginUserContext.require(), request.roomCode(), request.roomRootId(), request.fromInvite()));
     }
     @PostMapping("/{roomId}/leave") public ApiResponse<Void> leave(@PathVariable long roomId) {
         service.leave(LoginUserContext.require(), roomId); return ApiResponse.success(null);
@@ -40,5 +41,10 @@ public class RoomController {
     @DeleteMapping("/{roomId}/bots/{playerId}") public ApiResponse<RoomService.RoomView> removeBot(@PathVariable long roomId, @PathVariable long playerId) {
         return ApiResponse.success(service.removeBot(LoginUserContext.require(), roomId, playerId));
     }
-    @GetMapping("/{roomId}") public ApiResponse<RoomService.RoomView> get(@PathVariable long roomId) { return ApiResponse.success(service.get(LoginUserContext.require(), roomId)); }
+    @GetMapping("/{roomId}") public ApiResponse<RoomService.RoomView> get(@PathVariable long roomId,
+            @RequestHeader(value = "X-Avalon-Room-UI", required = false) String roomUi) {
+        var room = service.get(LoginUserContext.require(), roomId);
+        // Older screens can still show the seats and offer leave, without fetching a nonexistent private role.
+        return ApiResponse.success(roomUi == null ? room.forLegacyClient() : room);
+    }
 }

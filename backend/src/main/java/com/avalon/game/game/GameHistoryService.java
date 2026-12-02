@@ -19,8 +19,12 @@ public class GameHistoryService {
     public GameHistoryService(AvalonRepository repository) { this.repository = repository; }
 
     public Timeline timeline(long userId, long gameId) {
-        List<GamePlayerRow> players = participants(userId, gameId);
-        GameRow game = repository.game(gameId, false).orElseThrow();
+        GameRow game = repository.game(gameId, false)
+                .orElseThrow(() -> new BusinessException("NOT_FOUND", "对局不存在"));
+        List<GamePlayerRow> players = repository.gamePlayers(gameId);
+        Long viewerId = players.stream().filter(p -> p.userId() == userId).map(GamePlayerRow::id).findFirst().orElse(null);
+        if (viewerId == null && repository.player(gameId, userId).isEmpty())
+            throw new BusinessException("FORBIDDEN", "只有本局成员可以查看记录");
         if ("CLOSED".equals(game.status()) && game.phase() != Phase.FINISHED)
             throw new BusinessException("NOT_FOUND", "对局已关闭");
         List<MissionRow> missions = repository.missions(gameId).stream()
@@ -28,7 +32,6 @@ public class GameHistoryService {
         if (!GameRuleConfig.forPlayers(game.playerCount()).ladyOfLake())
             return new Timeline(gameId, game.rules().voteMode(), proposals(game, players), missions, List.of(), List.of());
 
-        long viewerId = players.stream().filter(p -> p.userId() == userId).findFirst().orElseThrow().id();
         Map<Long, Integer> seats = players.stream().filter(p -> p.seatNo() != null)
                 .collect(Collectors.toMap(GamePlayerRow::id, GamePlayerRow::seatNo));
         // The unchanged game rules permit one handoff after each of missions 2, 3 and 4, in that order.
@@ -38,8 +41,8 @@ public class GameHistoryService {
                         a.holderGamePlayerId(), seats.get(a.holderGamePlayerId()),
                         a.targetGamePlayerId(), seats.get(a.targetGamePlayerId())))
                 .toList();
-        List<PrivateLadyInspection> inspections = repository.ladyInspections(gameId, viewerId).stream()
-                .filter(a -> a.holderGamePlayerId() == viewerId)
+        List<PrivateLadyInspection> inspections = viewerId == null ? List.of() : repository.ladyInspections(gameId, viewerId).stream()
+                .filter(a -> a.holderGamePlayerId() == viewerId.longValue())
                 .map(a -> new PrivateLadyInspection(a.sequenceNo(), a.holderGamePlayerId(),
                         a.targetGamePlayerId(), seats.get(a.targetGamePlayerId()), a.resultAlignment()))
                 .toList();

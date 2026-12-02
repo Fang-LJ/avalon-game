@@ -165,7 +165,7 @@ button.quick-action[disabled] { background: transparent !important; color: var(-
 .lobby-rule-copy { margin-top: 3px; color: var(--round-muted); font-size: 11px; line-height: 16px; }
 .lobby-rules-warning { margin-top: 6px; color: var(--round-evil); font-size: 12px; line-height: 17px; }
 
-.lobby-room-actions { display: flex; gap: 6px; margin: 12px 0; }
+.lobby-room-actions { display: flex; gap: 5px; margin: 12px 0; }
 .lobby-room-button {
   flex: 1; min-width: 0; width: auto; height: 57px; margin: 0; padding: 0 2px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
@@ -177,7 +177,20 @@ button.quick-action[disabled] { background: transparent !important; color: var(-
 .lobby-room-button.lobby-invite { --lobby-action-border: #83A990; }
 .lobby-room-button.lobby-robot { --lobby-action-border: #668BA5; }
 .lobby-room-button.lobby-stand { --lobby-action-border: #9A87AE; }
-.lobby-room-button.lobby-more { --lobby-action-border: var(--round-strong-border); }
+.lobby-room-button.lobby-home { --lobby-action-border: #668BA5; }
+.lobby-room-button.lobby-exit { --lobby-action-border: #B8AF9E; }
+.lobby-room-button.lobby-close { --lobby-action-border: #B43B4A; color: #B43B4A; }
+.spectator-settlement-head { padding: 2px 0 12px; color: #29271F; }
+.spectator-heading-line, .spectator-settlement-tools, .spectator-settlement-badge { display: flex; align-items: center; gap: 5px; }
+.spectator-heading-line { font-size: 22px; font-weight: 700; margin-left: -8px; }
+.spectator-settlement-tools { margin-top: 4px; font-size: 12px; }
+.spectator-settlement-tools > text:first-child { flex: 1; }
+.spectator-settlement-badge { color: #686254; white-space: nowrap; }
+.spectator-settlement-badge image, .spectator-settlement-back image { width: 17px; height: 17px; }
+.spectator-settlement-back, .spectator-settlement-history { margin: 0; padding: 0; color: #29271F; line-height: 1; background: transparent; }
+.spectator-settlement-back { width: 34px; height: 38px; display: flex; align-items: center; justify-content: center; }
+.spectator-settlement-history { padding: 7px 8px; border: 1px solid #B8AF9E; border-radius: 6px; font-size: 12px; }
+.spectator-settlement-back::after, .spectator-settlement-history::after { border: 0; }
 .lobby-room-button[loading]::before { display: none; }
 .lobby-copy::after, .lobby-room-button::after, .lobby-start::after, .lobby-rule-option::after, .lobby-rule-save::after { border: 0; }
 .lobby-room-button[disabled], .lobby-start[disabled], .lobby-rule-save[disabled] {
@@ -201,7 +214,6 @@ button.quick-action[disabled] { background: transparent !important; color: var(-
 }
 .lobby-start.bot-add-locked[disabled] { background: var(--round-text) !important; border-color: var(--round-text); color: var(--round-card) !important; }
 
-.lobby-menu-dialog .lobby-close-action { color: var(--round-evil); }
 .lobby-rules-overlay {
   position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center;
   padding: 16px; background: var(--round-mask);

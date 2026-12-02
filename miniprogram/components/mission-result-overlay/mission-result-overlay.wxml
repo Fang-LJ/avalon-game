@@ -1,7 +1,7 @@
 <round-result-dialog wx:if="{{visible}}" title="任务结果"
   status="{{stage === 'RESULT' ? (status === 'SUCCESS' ? '任务成功' : '任务失败') : '正在揭晓任务牌'}}"
   tone="{{stage === 'RESULT' ? (status === 'SUCCESS' ? 'good' : 'evil') : ''}}"
-  ready="{{stage === 'RESULT'}}" bind:close="dismiss" bind:confirm="confirm">
+  ready="{{stage === 'RESULT'}}" show-confirm="{{!spectator}}" close-on-mask="{{!spectator}}" bind:close="dismiss" bind:confirm="confirm">
   <view class="result-table deck-{{stage}}">
     <view wx:for="{{cards}}" wx:key="index" class="result-card" style="--offset: {{item.index - (cardCount - 1) / 2}}">
       <mission-card size="reveal" type="{{item.flipped ? item.type : ''}}" />

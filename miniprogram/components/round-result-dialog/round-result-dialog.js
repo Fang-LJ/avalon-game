@@ -7,6 +7,8 @@ Component({
     danger: Boolean,
     dangerFilled: Boolean,
     showCancel: Boolean,
+    showConfirm: { type: Boolean, value: true },
+    cancelText: { type: String, value: "取消" },
     closeOnMask: { type: Boolean, value: true },
     confirmText: { type: String, value: '确认' },
   },

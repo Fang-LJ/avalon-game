@@ -33,12 +33,24 @@ public class GameService {
 
     @Transactional
     public GameState start(long userId, long gameId) {
+        return start(userId, gameId, false);
+    }
+
+    @Transactional
+    public GameState start(long userId, long gameId, boolean confirmHostTransfer) {
         GameRow game = roomService.requireRoom(gameId, true);
-        if (game.ownerUserId() != userId) throw new BusinessException("FORBIDDEN", "只有房主可以开始游戏");
+        roomService.requireHost(userId, game);
         if (!"WAITING".equals(game.status())) throw new BusinessException("游戏已经开始");
-        List<GamePlayerRow> players = repository.players(gameId);
-        if (players.size() != game.playerCount()) throw new BusinessException("人数未满，暂时不能开始");
+        List<GamePlayerRow> players = seatedMembers(gameId);
         requireCompleteSeating(players, game.playerCount());
+        if (players.stream().noneMatch(p -> p.userId() == userId)) {
+            if (!confirmHostTransfer)
+                throw new BusinessException("HOST_TRANSFER_REQUIRED", "房主需确认移交权限后开局");
+            Set<Long> bots = repository.botUserIds(gameId);
+            List<GamePlayerRow> humans = players.stream().filter(p -> !bots.contains(p.userId())).toList();
+            if (humans.isEmpty()) throw new BusinessException("SEATS_INCOMPLETE", "至少需要一名真人入座");
+            repository.updateGameOwner(gameId, roomService.nextOwner(humans).userId());
+        }
         initializeGame(game, players);
         events.publish(gameId, "GAME_STARTED");
         return state(userId, gameId);
@@ -94,7 +106,7 @@ public class GameService {
         Context c = context(userId, gameId, true);
         GameActionPolicy.requirePhase(c.game.phase(), Phase.ROLE_CONFIRM);
         repository.confirmRole(gameId, c.player.id());
-        if (repository.confirmedCount(gameId) == repository.players(gameId).size()) repository.setPhase(gameId, Phase.TEAM_BUILDING);
+        if (repository.confirmedCount(gameId) == c.game.playerCount()) repository.setPhase(gameId, Phase.TEAM_BUILDING);
         events.publish(gameId, "ROLE_CONFIRMED");
         return state(userId, gameId);
     }
@@ -178,7 +190,7 @@ public class GameService {
     private void requireDraftMembers(long gameId, List<Long> ids, int maximum) {
         if (ids == null || ids.size() > maximum || ids.stream().anyMatch(id -> id == null || id <= 0) ||
                 new HashSet<>(ids).size() != ids.size()) throw new BusinessException("PARAM_ERROR", "选人包含重复成员或超过人数上限");
-        for (Long id : ids) repository.gamePlayer(gameId, id)
+        for (Long id : ids) repository.gamePlayer(gameId, id).filter(p -> p.seatNo() != null && p.role() != null)
                 .orElseThrow(() -> new BusinessException("PARAM_ERROR", "队伍中包含无效玩家"));
     }
 
@@ -190,7 +202,7 @@ public class GameService {
         ProposalRow proposal = currentProposal(c.game);
         try { repository.insertVote(proposal.id(), c.player.id(), choice); }
         catch (DuplicateKeyException e) { throw new BusinessException("DUPLICATE_ACTION", "你已经投过票了"); }
-        int playerCount = repository.players(gameId).size();
+        int playerCount = c.game.playerCount();
         if (repository.voteCount(proposal.id()) == playerCount) {
             int approvals = repository.approveCount(proposal.id());
             boolean approved = GameRulesEngine.teamApproved(approvals, playerCount);
@@ -351,14 +363,13 @@ public class GameService {
         GameActionPolicy.requirePhase(c.game.phase(), Phase.FINISHED);
         if (c.game.ownerUserId() != userId) throw new BusinessException("FORBIDDEN", "只有房主可以再来一局");
         List<GamePlayerRow> oldPlayers = repository.players(gameId);
-        GameActionPolicy.requireRestartPlayerCount(oldPlayers.size(), c.game.playerCount());
-        long newGameId = repository.insertWaitingGame(c.game.code(), c.game.ownerUserId(), c.game.playerCount(), c.game.rules());
+        long newGameId = repository.insertWaitingGame(c.game.code(), c.game.ownerUserId(), c.game.playerCount(), c.game.rules(),
+                repository.roomRootId(gameId));
         for (GamePlayerRow old : oldPlayers) repository.insertGamePlayer(newGameId, old.userId(), old.nickname(), old.seatNo());
         repository.archiveGamePlayers(gameId);
         repository.deleteBotTestGame(gameId);
         assassinationDrafts.clear(gameId);
-        events.publish(gameId, "REMATCH_CREATED");
-        events.publish(newGameId, "REMATCH_CREATED");
+        events.publishReplacement(gameId, newGameId, "REMATCH_CREATED");
         return roomService.get(userId, newGameId);
     }
 
@@ -369,6 +380,7 @@ public class GameService {
         if ("FINISHED".equals(game.status())) return new EndResult(false);
         if (!"WAITING".equals(game.status()) && !"PLAYING".equals(game.status()))
             throw new BusinessException("INVALID_PHASE", "当前房间不能结束");
+        if ("PLAYING".equals(game.status())) context(userId, gameId, true);
         assassinationDrafts.clear(gameId);
         roomService.closeActiveRoom(gameId);
         events.publish(gameId, "ROOM_CLOSED");
@@ -381,8 +393,10 @@ public class GameService {
     }
 
     private GameState state(long userId, long gameId, AssassinationDrafts.Draft draft) {
-        Context c = context(userId, gameId, false);
-        List<GamePlayerRow> players = repository.players(gameId);
+        Context c = memberContext(userId, gameId, false);
+        if (c.game.phase() == null) throw new BusinessException("INVALID_PHASE", "对局尚未开局");
+        boolean participant = c.player.role() != null && c.player.seatNo() != null;
+        List<GamePlayerRow> players = seatedMembers(gameId);
         GameRuleConfig config = GameRuleConfig.forPlayers(c.game.playerCount());
         GamePlayerRow leader = repository.gamePlayerById(c.game.leaderGamePlayerId()).orElseThrow();
         ProposalRow proposal = repository.currentProposal(gameId, c.game.missionNo(), c.game.proposalNo()).orElse(null);
@@ -391,8 +405,8 @@ public class GameService {
         List<Long> team = proposal == null ? List.of() : proposal.teamPlayerIds();
         int voteCount = proposal == null ? 0 : repository.voteCount(proposal.id());
         List<VoteView> votes = c.game.rules().openVotes() && proposal != null && voteCount == c.game.playerCount() ? repository.votes(proposal.id()) : List.of();
-        boolean hasVoted = proposal != null && repository.hasVote(proposal.id(), c.player.id());
-        boolean hasSubmittedMission = mission != null && repository.hasAction(mission.id(), c.player.id());
+        boolean hasVoted = participant && proposal != null && repository.hasVote(proposal.id(), c.player.id());
+        boolean hasSubmittedMission = participant && mission != null && repository.hasAction(mission.id(), c.player.id());
         // Completion only: never select choices or encode submission order in live progress.
         List<Long> votedPlayerIds = c.game.phase() == Phase.TEAM_VOTING && proposal != null
                 ? repository.votedPlayerIds(proposal.id()) : List.of();
@@ -415,7 +429,7 @@ public class GameService {
         GamePlayerRow ladyHolder = c.game.ladyHolderGamePlayerId() == null ? null
                 : repository.gamePlayerById(c.game.ladyHolderGamePlayerId()).orElse(null);
         int ladyUsedCount = config.ladyOfLake() ? repository.ladyActionCount(gameId) : 0;
-        boolean isLadyHolder = c.game.phase() == Phase.LADY_OF_LAKE && Objects.equals(c.game.ladyHolderGamePlayerId(), c.player.id());
+        boolean isLadyHolder = participant && c.game.phase() == Phase.LADY_OF_LAKE && Objects.equals(c.game.ladyHolderGamePlayerId(), c.player.id());
         List<Long> ladyEligibleTargetIds = List.of();
         if (isLadyHolder) {
             Set<Long> previousHolders = repository.ladyHolderHistory(gameId);
@@ -428,22 +442,32 @@ public class GameService {
                 : null;
         List<Long> confirmed = c.game.phase() == Phase.ROLE_CONFIRM ? repository.confirmedPlayerIds(gameId) : List.of();
         int confirmedCount = c.game.phase() == Phase.ROLE_CONFIRM ? confirmed.size() : repository.confirmedCount(gameId);
+        String finalTargetName = c.game.phase() == Phase.FINISHED && c.game.assassinationTargetGamePlayerId() != null
+                ? repository.gamePlayerById(c.game.assassinationTargetGamePlayerId()).map(GamePlayerRow::nickname).orElse(null)
+                : null;
         return new GameState(gameId, gameId, c.game.phase().name(), c.game.missionNo(), c.game.proposalNo(), c.game.rejections(),
                 c.game.goodScore(), c.game.evilScore(), leader.id(), requireSeat(leader), leader.nickname(),
                 c.game.missionNo() <= 5 ? config.teamSize(c.game.missionNo()) : 0, c.game.rules().maxRejections(),
                 c.game.rules().voteMode(), c.game.rules().leaderMode(),
                 confirmedCount, confirmed, players.size(), team, voteCount, votes, votedPlayerIds,
                 missionSubmittedPlayerIds, hasVoted, hasSubmittedMission,
-                team.contains(c.player.id()), latestVoteResult, c.player.alignment() == Alignment.EVIL,
-                c.player.role() == Role.ASSASSIN, result, config.ladyOfLake(), c.game.ladyHolderGamePlayerId(),
+                participant && team.contains(c.player.id()), latestVoteResult, participant && c.player.alignment() == Alignment.EVIL,
+                participant && c.player.role() == Role.ASSASSIN, result, config.ladyOfLake(), c.game.ladyHolderGamePlayerId(),
                 ladyHolder == null ? null : requireSeat(ladyHolder), ladyHolder == null ? null : ladyHolder.nickname(),
                 isLadyHolder, ladyUsedCount, ladyEligibleTargetIds,
-                c.game.winner() == null ? null : c.game.winner().name(), identities, c.game.finishReason(),
+                c.game.winner() == null ? null : c.game.winner().name(), identities, c.game.finishReason(), finalTargetName,
                 revealedEvilIdentities, c.game.phase() == Phase.ASSASSINATION && c.game.goodScore() < 3,
                 target, draft.revision(), c.game.phase() == Phase.TEAM_BUILDING ? currentTeamDraft(c.game) : null);
     }
 
     private Context context(long userId, long gameId, boolean lock) {
+        Context context = memberContext(userId, gameId, lock);
+        if (context.player.role() == null || context.player.seatNo() == null)
+            throw new BusinessException("FORBIDDEN", "只有本局正式玩家可以操作");
+        return context;
+    }
+
+    private Context memberContext(long userId, long gameId, boolean lock) {
         GameRow game = repository.game(gameId, lock).orElseThrow(() -> new BusinessException("NOT_FOUND", "对局不存在"));
         if ("CLOSED".equals(game.status())) throw new BusinessException("NOT_FOUND", "对局已关闭");
         return new Context(game, roomService.requirePlayer(game.id(), userId));
@@ -462,11 +486,15 @@ public class GameService {
             if (index < 0) throw new IllegalStateException("随机队长顺序缺少当前队长");
             return order.get((index + 1) % order.size());
         }
-        List<GamePlayerRow> players = repository.players(game.id());
+        List<GamePlayerRow> players = seatedMembers(game.id());
         GamePlayerRow leader = repository.gamePlayerById(game.leaderGamePlayerId()).orElseThrow();
         int nextSeat = GameRulesEngine.nextSeat(requireSeat(leader), game.playerCount());
         return players.stream().filter(p -> Objects.equals(p.seatNo(), nextSeat)).findFirst()
                 .orElseThrow(() -> new IllegalStateException("正式游戏座位不完整")).id();
+    }
+
+    private List<GamePlayerRow> seatedMembers(long gameId) {
+        return repository.players(gameId).stream().filter(p -> p.seatNo() != null).toList();
     }
 
     private void requireCompleteSeating(List<GamePlayerRow> players, int maxPlayers) {
@@ -502,7 +530,7 @@ public class GameService {
                             MissionResult latestMissionResult, boolean ladyEnabled, Long ladyHolderPlayerId,
                             Integer ladyHolderSeatNo, String ladyHolderNickname, boolean ladyHolder,
                             int ladyUsedCount, List<Long> ladyEligibleTargetIds, String winner, List<PublicIdentity> identities,
-                            String finishReason, List<RevealedIdentity> revealedEvilIdentities, boolean assassinationEarly,
+                            String finishReason, String finalTargetName, List<RevealedIdentity> revealedEvilIdentities, boolean assassinationEarly,
                             AssassinationTarget assassinationTarget, long assassinationTargetRevision, TeamDraft teamDraft) {}
     public record TeamDraftRequest(List<Long> playerIds, int missionNo, int proposalNo, long leaderPlayerId, long expectedRevision) {}
     public record TeamRequest(List<Long> playerIds, Integer missionNo, Integer proposalNo, Long leaderPlayerId, Long expectedDraftRevision) {

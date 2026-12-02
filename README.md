@@ -34,7 +34,7 @@ WebSocket 事件只广播事件名、房间号和时间戳，客户端收到后�
 
 ## 数据库
 
-全新安装只执行 `docs/sql/001_avalon_init.sql`。不要在 V2 的 001 后执行历史脚本 002。已有 V1 开发环境必须先导出全部 `t_avalon_*` 表，确认数据可删除，再单独执行 `docs/sql/003_avalon_v2_schema.sql` 重建；003 不迁移旧数据，也不会处理任何非 Avalon 表。
+全新安装只执行 `docs/sql/001_avalon_init.sql`。不要在 V2 的 001 后执行历史脚本 002。已部署的 V2 数据库升级 UI 3.6 前先备份 Avalon 表，再执行 docs/sql/007_room_invite_lineage.sql。已有 V1 开发环境必须先导出全部 `t_avalon_*` 表，确认数据可删除，再单独执行 `docs/sql/003_avalon_v2_schema.sql` 重建；003 不迁移旧数据，也不会处理任何非 Avalon 表。
 
 - `t_avalon_user`
 - `t_avalon_game`

@@ -1,16 +1,37 @@
-const test=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const root=path.join(__dirname,'..');
-const {historyCard}=require('../utils/history-presentation');
-const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return{promise,resolve,reject};};
-function fixture(api={}) {
- let page,code='',session=true;const routes=[];
- const invite={validRoomCode:v=>typeof v==='string'&&/^\d{6}$/.test(v)?v:'',save:v=>{code=v;},clear:v=>{if(code===v)code='';}};
- const auth={requireSession:()=>session};
- vm.runInNewContext(fs.readFileSync(path.join(root,'pages/join/join.js'),'utf8'),{Page:p=>page=p,require:n=>({'../../services/avalon':{currentRoom:async()=>null,...api},'../../services/auth':auth,'../../utils/invite':invite}[n]),wx:{redirectTo:o=>{routes.push(o.url);o.success?.();},reLaunch:o=>routes.push(o.url)}});
- page.data=structuredClone(page.data);page.setData=v=>Object.assign(page.data,v);page.onLoad({roomCode:'000123'});page._active=true;
- return{page,routes,code:()=>code,session:v=>{session=v;}};
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { historyCard } = require('../utils/history-presentation');
+const { ROOM_FULL } = require('../utils/room-join-feedback');
+
+const root = path.join(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const failure = code => Object.assign(new Error(code), { code });
+
+function fixture(api, query = { roomCode: '000123', roomRootId: '7' }) {
+  let page, session = true;
+  const storage = new Map(), routes = [];
+  const wx = {
+    getStorageSync: key => storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, value),
+    removeStorageSync: key => storage.delete(key),
+    redirectTo: options => routes.push(options.url),
+    reLaunch: options => routes.push(options.url),
+  };
+  const inviteModule = { exports: {} };
+  vm.runInNewContext(read('utils/invite.js'), { module: inviteModule, wx });
+  const invite = inviteModule.exports;
+  const dependencies = { '../../services/avalon': api, '../../services/auth': { requireSession: () => session },
+    '../../utils/invite': invite, '../../utils/room-join-feedback': { ROOM_FULL } };
+  vm.runInNewContext(read('pages/join/join.js'), { Page: config => { page = config; }, require: name => dependencies[name], wx });
+  page.data = structuredClone(page.data);
+  page.setData = update => Object.assign(page.data, update);
+  page.onLoad(query);
+  return { page, invite, routes, session: value => { session = value; } };
 }
-const preview=(extra={})=>({roomCode:'000123',status:'WAITING',maxPlayers:7,currentPlayers:1,seatedPlayers:1,member:false,seats:Array.from({length:7},(_,i)=>({seatNo:i+1,occupied:!i})),...extra});
+
 test('own alignment maps every winning/losing camp without role-name assumptions',()=>{
  for(const alignment of ['GOOD','EVIL'])for(const winner of ['GOOD','EVIL']){
   const card=historyCard({alignment,winner,roleName:'任意角色',won:alignment!==winner});
@@ -20,54 +41,87 @@ test('own alignment maps every winning/losing camp without role-name assumptions
  assert.equal(historyCard({alignment:'EVIL',winner:null,finishReason:'HOST_ENDED'}).outcomeText,'房主结束 · 不计胜负');
  assert.equal(historyCard({alignment:'GOOD',winner:'GOOD',finishReason:'HOST_ENDED'}).outcome,'neutral');
 });
-test('preview is read-only and never joins automatically',async()=>{
- let joins=0;const f=fixture({invitePreview:async code=>{assert.equal(code,'000123');return preview();},joinRoom:()=>joins++});
- await f.page.loadPreview();assert.equal(f.page.data.canJoin,true);assert.equal(f.page.data.preview.seats.length,7);assert.equal(joins,0);assert.equal(f.code(),'000123');
+test('share landing automatically joins once and never requests a seat', async () => {
+  let finish, calls = 0;
+  const reply = new Promise(resolve => { finish = resolve; });
+  const f = fixture({
+    joinRoom: request => {
+      calls++;
+      assert.equal(request.roomCode, '000123');
+      assert.equal(request.roomRootId, 7);
+      assert.equal(request.fromInvite, true);
+      return reply;
+    },
+    seat: () => assert.fail('automatic seating'),
+  });
+  const joining = f.page.onShow();
+  f.page.onShow();
+  finish({ roomId: 9, mySeatNo: null });
+  await joining;
+  f.page.onShow();
+  assert.equal(calls, 1);
+  assert.equal(f.invite.get(), '');
+  assert.deepEqual(f.routes, ['/pages/room/room?roomId=9']);
 });
-test('full, started, expired and transient network states',async()=>{
- for(const [value,kind] of [[preview({currentPlayers:7}),'full'],[preview({status:'PLAYING'}),'started'],[preview({status:'CLOSED'}),'missing']]){
-  const f=fixture({invitePreview:async()=>value});await f.page.loadPreview();assert.equal(f.page.data.state.kind,kind);assert.equal(f.page.data.canJoin,false);
- }
- const f=fixture({invitePreview:async()=>{throw Error('请求超时');}});await f.page.loadPreview();assert.equal(f.page.data.state.kind,'network');assert.equal(f.page.data.previewLoading,false);
+
+test('an active room prompts for permission to navigate back to the original room', async () => {
+  const f = fixture({
+    joinRoom: async () => { throw failure('ACTIVE_ROOM_EXISTS'); },
+    currentRoom: async () => ({ roomId: 8 }),
+  });
+  await f.page.onShow();
+  assert.equal(f.page.data.feedback.title, '你已有房间');
+  assert.deepEqual(f.routes, []);
+  f.page.accept();
+  assert.deepEqual(f.routes, ['/pages/room/room?roomId=8']);
 });
-test('join is single flight and uses server automatic seat, not preview occupancy',async()=>{
- const request=deferred();let joins=0;const f=fixture({invitePreview:async()=>preview(),joinRoom:()=>{joins++;return request.promise;}});
- await f.page.loadPreview();const pending=f.page.submit();f.page.submit();f.page.decline();assert.equal(f.routes.length,0);
- request.resolve({roomId:9,status:'WAITING',mySeatNo:4});await pending;assert.equal(joins,1);assert.equal(f.code(),'');assert.equal(f.routes[0],'/pages/room/room?roomId=9');
+
+test('full room retries against the server and only a successful join clears the intent', async () => {
+  let attempts = 0;
+  const f = fixture({ joinRoom: async () => {
+    if (!attempts++) throw failure('ROOM_FULL');
+    return { roomId: 15 };
+  } });
+  await f.page.onShow();
+  assert.deepEqual(f.page.data.feedback, ROOM_FULL);
+  assert.equal(f.invite.get(), '000123');
+  await f.page.accept();
+  assert.equal(attempts, 2);
+  assert.equal(f.invite.get(), '');
 });
-test('existing standing member uses the original seat API',async()=>{
- let selected;const f=fixture({invitePreview:async()=>preview({member:true}),joinRoom:async()=>({roomId:9,status:'WAITING',mySeatNo:null,maxPlayers:5,players:[{seatNo:1},{seatNo:3}]}),seat:async(id,seat)=>{selected=seat;return{roomId:id};}});
- await f.page.loadPreview();await f.page.submit();assert.equal(selected,2);
+
+test('expired or malformed invitations display an error without a join confirmation screen', async () => {
+  const f = fixture({ joinRoom: async () => { throw failure('INVITE_EXPIRED'); } });
+  await f.page.onShow();
+  assert.equal(f.page.data.feedback.expired, true);
+  const invalid = fixture({}, { roomCode: 'not-a-code' });
+  await invalid.page.onShow();
+  assert.equal(invalid.page.data.feedback.expired, true);
+  const markup = read('pages/join/join.wxml');
+  assert.doesNotMatch(markup, /加入并落座|暂不加入|invite-seats/);
+  assert.match(markup, /正在进入房间/);
 });
-test('already-playing member can return without sending another join',async()=>{
- const f=fixture({invitePreview:async()=>preview({member:true,status:'PLAYING',roomId:9})});await f.page.loadPreview();assert.equal(f.page.data.returning,true);await f.page.submit();assert.equal(f.routes[0],'/pages/room/room?roomId=9');
+
+test('login retains the complete invitation and resumes after authentication', async () => {
+  let calls = 0;
+  const f = fixture({ joinRoom: async () => { calls++; return { roomId: 12 }; } });
+  f.session(false);
+  await f.page.onShow();
+  assert.equal(calls, 0);
+  assert.equal(f.invite.destinationOrHome(), '/pages/join/join?roomCode=000123&roomRootId=7');
+  f.session(true);
+  await f.page.onShow();
+  assert.equal(calls, 1);
 });
-test('an active room takes priority over an unrelated invitation in every phase',async()=>{
- let previewCalls=0;
- for(const status of ['WAITING','PLAYING','FINISHED']){
-  const f=fixture({currentRoom:async()=>({roomId:12,status}),invitePreview:async()=>{previewCalls++;return preview();}});
-  await f.page.loadPreview();
-  assert.equal(f.page.data.canJoin,false);
-  assert.equal(f.routes[0],'/pages/room/room?roomId=12');
-  assert.equal(f.code(),'');
- }
- assert.equal(previewCalls,0);
-});
-test('a failed membership check leaves joining disabled',async()=>{
- const f=fixture({currentRoom:async()=>{throw Error('同步失败');},invitePreview:async()=>preview()});
- await f.page.loadPreview();
- assert.equal(f.page.data.canJoin,false);
- assert.equal(f.page.data.state.kind,'network');
-});
-test('room starts between preview and join: refresh exposes started state',async()=>{
- let reads=0;const f=fixture({invitePreview:async()=>preview({status:reads++?'PLAYING':'WAITING'}),joinRoom:async()=>{throw Object.assign(Error('房间不存在'),{code:'NOT_FOUND'});}});
- await f.page.loadPreview();await f.page.submit();assert.equal(f.page.data.state.kind,'started');assert.equal(f.routes.length,0);
-});
-test('late preview cannot overwrite a newer view or an unloaded page',async()=>{
- const a=deferred(),b=deferred(),started=deferred();let reads=0;const f=fixture({invitePreview:()=>{if(reads++)return b.promise;started.resolve();return a.promise;}});
- const first=f.page.loadPreview();await started.promise;const second=f.page.loadPreview();b.resolve(preview({currentPlayers:3}));await second;a.resolve(preview());await first;assert.equal(f.page.data.preview.currentPlayers,3);
- const q=deferred(),g=fixture({invitePreview:()=>q.promise});const pending=g.page.loadPreview();g.page.onUnload();q.resolve(preview());await pending;assert.equal(g.page.data.preview,null);
-});
-test('unauthenticated invitation persists and decline does not join',async()=>{
- let calls=0;const f=fixture({invitePreview:()=>calls++});f.session(false);f.page.onShow();assert.equal(calls,0);assert.equal(f.code(),'000123');f.session(true);f.page.decline();assert.equal(f.code(),'');assert.equal(f.routes[0],'/pages/index/index');
+
+test('a late success leaves a newer invitation intact and cannot reopen an unloaded page', async () => {
+  let resolve;
+  const f = fixture({ joinRoom: () => new Promise(done => { resolve = done; }) });
+  const pending = f.page.onShow();
+  f.page.onUnload();
+  f.invite.save('000123', 14);
+  resolve({ roomId: 12 });
+  await pending;
+  assert.deepEqual(f.routes, []);
+  assert.equal(f.invite.destinationOrHome(), '/pages/join/join?roomCode=000123&roomRootId=14');
 });

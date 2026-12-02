@@ -140,35 +140,34 @@ class GameServiceStateMachineTest {
         GameRow finished = game(5, 3, 2, Phase.FINISHED);
         prepareContext(finished, players.getFirst());
         when(repository.players(50)).thenReturn(players);
-        when(repository.insertWaitingGame("123456", 201, 5, RoomRules.DEFAULT)).thenReturn(90L);
+        when(repository.insertWaitingGame("123456", 201, 5, RoomRules.DEFAULT, 0L)).thenReturn(90L);
         RoomService.RoomView lobby=roomView(90);
         when(roomService.get(201,90)).thenReturn(lobby);
 
         assertSame(lobby,service.restart(201, 50));
 
-        verify(repository).insertWaitingGame("123456", 201, 5, RoomRules.DEFAULT);
+        verify(repository).insertWaitingGame("123456", 201, 5, RoomRules.DEFAULT, 0L);
         for (GamePlayerRow p : players) verify(repository).insertGamePlayer(90, p.userId(), p.nickname(), p.seatNo());
         verify(repository, never()).closeGame(50);
         verify(repository, never()).deleteGamePlayer(anyLong());
         verify(repository, never()).assignRole(eq(90L), anyLong(), any(Role.class));
         verify(repository,never()).startGame(anyLong(),anyLong(),any(),any());
         verify(repository).archiveGamePlayers(50);
-        verify(events).publish(50,"REMATCH_CREATED");
-        verify(events).publish(90,"REMATCH_CREATED");
+        verify(events).publishReplacement(50, 90, "REMATCH_CREATED");
     }
 
     @Test void restartDoesNotArchiveOldPlayersWhenReplacementCopyFails() {
         GameRow finished = game(5, 3, 2, Phase.FINISHED);
         prepareContext(finished, players.getFirst());
         when(repository.players(50)).thenReturn(players);
-        when(repository.insertWaitingGame("123456", 201, 5, RoomRules.DEFAULT)).thenReturn(90L);
+        when(repository.insertWaitingGame("123456", 201, 5, RoomRules.DEFAULT, 0L)).thenReturn(90L);
         doThrow(new IllegalStateException("copy failed")).when(repository)
                 .insertGamePlayer(eq(90L),eq(players.getFirst().userId()),anyString(),anyInt());
 
         assertThrows(IllegalStateException.class, () -> service.restart(201, 50));
 
         verify(repository, never()).archiveGamePlayers(50);
-        verify(events, never()).publish(50, "REMATCH_CREATED");
+        verify(events, never()).publishReplacement(anyLong(), anyLong(), anyString());
     }
 
     @Test void consecutiveRestartsArchiveAThenBAndKeepCAsOnlyActiveGeneration() {
@@ -183,7 +182,7 @@ class GameServiceStateMachineTest {
         when(roomService.requirePlayer(90, 201)).thenReturn(gameBPlayers.getFirst());
         when(repository.players(50)).thenReturn(gameAPlayers);
         when(repository.players(90)).thenReturn(gameBPlayers);
-        when(repository.insertWaitingGame("123456", 201, 5, RoomRules.DEFAULT)).thenReturn(90L, 130L);
+        when(repository.insertWaitingGame("123456", 201, 5, RoomRules.DEFAULT, 0L)).thenReturn(90L, 130L);
         when(roomService.get(201,90)).thenReturn(roomView(90));
         when(roomService.get(201,130)).thenReturn(roomView(130));
 
@@ -253,6 +252,6 @@ class GameServiceStateMachineTest {
                         Role.LOYAL_SERVANT, Alignment.GOOD, true, true, null)).toList();
     }
     private RoomService.RoomView roomView(long id) {
-        return new RoomService.RoomView(id,"123456",5,"WAITING",null,true,201L,1,5,5,List.of(),true, "OPEN", 5, "SEQUENTIAL");
+        return new RoomService.RoomView(id,"123456",5,"WAITING",null,true,201L,1,5,5,List.of(),true, "OPEN", 5, "SEQUENTIAL", id, 20, RoomService.MemberMode.PLAYER, 0, true);
     }
 }

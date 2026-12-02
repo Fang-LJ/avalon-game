@@ -11,6 +11,7 @@ function request({
   sessionGuard,
 }) {
   const header = { 'content-type': 'application/json' };
+  if (url.startsWith('/api/avalon/room/')) header['X-Avalon-Room-UI'] = '3.6';
   const sessionToken = requireAuth ? tokenStore.getToken() : '';
   if (sessionToken) header.Authorization = `Bearer ${sessionToken}`;
   const requestUrl = `${getConfig().apiBaseUrl}${url}`;

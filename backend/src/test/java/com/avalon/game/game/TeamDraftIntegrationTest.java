@@ -62,7 +62,7 @@ class TeamDraftIntegrationTest {
     @AfterEach void close(){if(jdbc!=null)jdbc.execute("shutdown");if(context!=null)context.close();}
     void room(int count) {
         var room=rooms.create(host,count,null);id=room.roomId();
-        for(int i=1;i<count;i++){long user=repo.insertUser("WECHAT","member"+i,"玩家"+i);rooms.join(user,room.roomCode(),null);}
+        for(int i=1;i<count;i++){long user=repo.insertUser("WECHAT","member"+i,"玩家"+i);rooms.join(user,room.roomCode(),null);rooms.seat(user,id,i+1);}
         games.start(host,id);players=repo.players(id);for(var p:players)games.confirmRole(p.userId(),id);
         jdbc.update("update t_avalon_game set mission_no=2,leader_game_player_id=? where id=?",players.getFirst().id(),id);
         events.clear();

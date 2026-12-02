@@ -15,13 +15,12 @@ module.exports = {
   timeline: (id) => request({ url: `/api/avalon/game/${id}/timeline` }),
   replay: (id) => request({ url: `/api/avalon/game/${id}/replay` }),
   currentRoom: () => request({ url: '/api/avalon/room/current' }),
-  invitePreview: (roomCode) => request({ url: `/api/avalon/room/invite-preview?roomCode=${encodeURIComponent(roomCode)}`, showError: false }),
   room: (id, showError = true) => request({ url: `/api/avalon/room/${id}`, showError }),
   createRoom: (data) =>
     request({ url: '/api/avalon/room/create', method: 'POST', data }),
   updateRoomRules: (id, data) => request({ url: `/api/avalon/room/${id}/rules`, method: 'PUT', data, showError: false }),
   joinRoom: (data) =>
-    request({ url: '/api/avalon/room/join', method: 'POST', data }),
+    request({ url: '/api/avalon/room/join', method: 'POST', data, showError: false }),
   leaveRoom: (id) =>
     request({ url: `/api/avalon/room/${id}/leave`, method: 'POST' }),
   seat: (id, seatNo) =>
@@ -38,8 +37,8 @@ module.exports = {
     request({ url: `/api/avalon/room/${id}/bots/${playerId}`, method: 'DELETE' }),
   endGame: (id) =>
     request({ url: `/api/avalon/game/${id}/end`, method: 'POST' }),
-  start: (roomId) =>
-    request({ url: `/api/avalon/game/start?roomId=${roomId}`, method: 'POST' }),
+  start: (roomId, confirmHostTransfer = false) =>
+    request({ url: `/api/avalon/game/start?roomId=${roomId}&confirmHostTransfer=${confirmHostTransfer}`, method: 'POST' }),
   game: (id) => request({ url: `/api/avalon/game/${id}` }),
   myRole: (id) => request({ url: `/api/avalon/game/${id}/my-role` }),
   confirmRole: (id) =>

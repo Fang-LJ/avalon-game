@@ -73,4 +73,9 @@
       </view>
     </view>
   </view>
+  <round-result-dialog wx:if="{{joinFull}}" title="{{joinFull.title}}" ready="{{true}}"
+    show-cancel="{{true}}" cancel-text="返回首页" confirm-text="重新尝试" close-on-mask="{{false}}"
+    bind:close="closeFullRoom" bind:confirm="retryFullRoom">
+    <view class="join-full-copy">{{joinFull.description}}</view>
+  </round-result-dialog>
 </view>

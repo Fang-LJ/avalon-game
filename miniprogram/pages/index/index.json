@@ -3,5 +3,6 @@
   "navigationBarTextStyle": "black",
   "navigationBarBackgroundColor": "#F0EBE1",
   "backgroundColor": "#F0EBE1",
-  "backgroundTextStyle": "dark"
+  "backgroundTextStyle": "dark",
+  "usingComponents": { "round-result-dialog": "/components/round-result-dialog/round-result-dialog" }
 }

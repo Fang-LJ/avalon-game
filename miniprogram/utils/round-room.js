@@ -2,6 +2,7 @@ const ui = require('./presentation');
 
 const ACTIVE_PHASES = ['TEAM_BUILDING', 'TEAM_VOTING', 'MISSION_EXECUTING', 'ASSASSINATION', 'LADY_OF_LAKE'];
 const TITLES = {
+  ROLE_CONFIRM: '身份揭晓',
   TEAM_BUILDING: '提名阶段', TEAM_VOTING: '组队投票', MISSION_EXECUTING: '执行任务',
   ASSASSINATION: '刺杀梅林', LADY_OF_LAKE: '湖中仙女',
 };
@@ -173,7 +174,7 @@ function ladyHistory(game, timeline, viewerId) {
     .map(item => [item.sequenceNo, item]));
   const actions = transfers.map(item => {
       const inspection = privateBySequence.get(item.sequenceNo);
-      const alignment = inspection?.targetPlayerId === item.targetPlayerId ? inspection.resultAlignment : '';
+      const alignment = inspection && inspection.targetPlayerId === item.targetPlayerId ? inspection.resultAlignment : '';
       const result = alignment === 'EVIL' ? '红方' : alignment === 'GOOD' ? '蓝方' : '';
       return { sequenceNo: item.sequenceNo, missionNo: item.missionNo,
         holderSeatNo: item.holderSeatNo, targetSeatNo: item.targetSeatNo,
@@ -183,17 +184,19 @@ function ladyHistory(game, timeline, viewerId) {
   return { actions, path, currentSeat, used, unsynced: false };
 }
 
-function scene({ game, players, isLeader, room, rule, missions, dark, special, vote, mission, proposal, snapshot }) {
+function scene({ game, players, isLeader, room, rule, missions, dark, special, vote, mission, proposal, snapshot, roleProgress }) {
   if (!game) return null;
   const count = game.playerCount || room.maxPlayers;
   const result = vote || mission;
   const showingResult = !!result;
   if (showingResult && !proposal) return {
-    dark, title: '正在同步对局结果', players: [], track: [],
+    dark, spectator: room.memberMode === 'SPECTATOR', title: '正在同步对局结果', players: [], track: [],
     subtitle: room.roomCode ? `房间 ${room.roomCode} · ${count} 人局` : `${count} 人局`,
     special: { title: '正在同步提案记录', text: '请稍候' },
   };
   const phase = vote ? 'TEAM_VOTING' : mission ? 'MISSION_EXECUTING' : game.phase;
+  const spectator = room.memberMode === 'SPECTATOR';
+  const revealing = phase === 'ROLE_CONFIRM';
   const missionNo = result?.missionNo ?? game.missionNo;
   const proposalNo = proposal?.proposalNo ?? game.proposalNo;
   const boardPlayers = snapshot?.players || players;
@@ -205,6 +208,7 @@ function scene({ game, players, isLeader, room, rule, missions, dark, special, v
   const progress = actionProgress(game, boardPlayers, room.myPlayerId,
     showingResult ? phase : '', proposal?.teamPlayerIds);
   const roundPlayers = boardPlayers.map(p => {
+    if (spectator && revealing) return { ...p, leader: false, lady: false, selected: false, selectionClass: '' };
     if (!showingResult) return { ...p, actionDone: progress?.done.has(p.playerId) || false };
     // A current assassination snapshot can contain newly exposed identities.
     const visible = !snapshot && p.revealedEvil ? { markType: '', markText: '', markClass: '' } : {};
@@ -222,12 +226,12 @@ function scene({ game, players, isLeader, room, rule, missions, dark, special, v
     ? `${proposal.leaderSeatNo} 号 · ${proposal.leaderNickname}` :
     lead ? `${lead.seatNo} 号 · ${lead.nickname}` : '';
   const activeProposal = ['TEAM_BUILDING', 'TEAM_VOTING', 'MISSION_EXECUTING'].includes(phase);
-  return { dark, title, forced, subtitle: room.roomCode ? `房间 ${room.roomCode} · ${count} 人局` : `${count} 人局`,
+  return { dark, title, forced, spectator, revealing, roleProgress, subtitle: room.roomCode ? `房间 ${room.roomCode} · ${count} 人局` : `${count} 人局`,
     players: roundPlayers, slots: Array.from({ length: size || 0 }, (_, index) => ({ index, seatNo: team[index]?.seatNo })),
     selectedCount: team.length, size, proposalTitle: `第 ${missionNo} 轮 · 第 ${proposalNo} 次提名`,
     leaderName, special: showingResult ? null : special,
     progress: progress && { label: progress.label, value: progress.value, complete: progress.complete },
-    summary: phase === 'TEAM_BUILDING' ? (isLeader ? '点击头像选择队员' : '等待队长提名') : '',
+    summary: !spectator && phase === 'TEAM_BUILDING' ? (isLeader ? '点击头像选择队员' : '等待队长提名') : '',
     track: snapshot?.track || rule.teamSizes.map((teamSize, index) => {
       const number = index + 1;
       const record = (missions || []).find(item => (item.mission || item).missionNo === number);

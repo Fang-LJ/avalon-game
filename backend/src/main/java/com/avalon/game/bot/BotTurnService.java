@@ -30,7 +30,7 @@ public class BotTurnService {
         GameRow game = repository.game(gameId, true).orElse(null);
         if (game == null || !"PLAYING".equals(game.status()) || game.phase() == null) return;
         Set<Long> botUsers = repository.botUserIds(gameId);
-        List<GamePlayerRow> players = repository.players(gameId);
+        List<GamePlayerRow> players = repository.players(gameId).stream().filter(p -> p.seatNo() != null && p.role() != null).toList();
         List<GamePlayerRow> bots = players.stream().filter(p -> botUsers.contains(p.userId())).toList();
         switch (game.phase()) {
             case ROLE_CONFIRM -> bots.stream().filter(p -> !p.confirmed()).findFirst()

@@ -9,6 +9,7 @@ Component({
     failCount: Number,
     status: String,
     visible: Boolean,
+    spectator: Boolean,
   },
   data: { stage: 'COLLECT', cards: [], cardCount: 0 },
   observers: {
@@ -55,6 +56,10 @@ Component({
       this.animationKey = key;
       this.confirmRequested = false;
       const cards = resultCards(result);
+      if (this.data.spectator) {
+        this.setData({ stage: 'RESULT', cards: cards.map(card => ({ ...card, flipped: true })), cardCount: cards.length });
+        return;
+      }
       this.setData({ stage: 'COLLECT', cards, cardCount: cards.length });
       if (this.hidden) return this.recoverAnimation();
       this.later(TIMING.COLLECT, function () {

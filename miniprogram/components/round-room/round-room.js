@@ -18,6 +18,7 @@ Component({
       const { navTop, navWidth } = readNavigationMetrics();
       this.setData({ navTop, navWidth });
     },
+    leave() { if (this.data.scene?.spectator) this.triggerEvent('leave'); },
     openRole() { if (!this.data.toolbarLocked) this.triggerEvent('role'); },
     openHistory() { if (!this.data.toolbarLocked) this.triggerEvent('history'); },
     openMore() { if (!this.data.toolbarLocked) this.triggerEvent('more'); },

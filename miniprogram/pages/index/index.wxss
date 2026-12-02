@@ -79,3 +79,5 @@
 .keyboard-open .join-code { margin-top: 12px; }
 .keyboard-open .join-dialog-actions { margin-top: 16px; }
 .keyboard-open .join-error { margin-top: 8px; }
+
+.join-full-copy { color: #686254; font-size: 14px; line-height: 1.5; text-align: center; }

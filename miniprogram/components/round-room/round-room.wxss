@@ -15,6 +15,7 @@
 .round-scroll { flex: 1; height: 0; min-height: 0; }
 .round-board { display: grid; grid-template-columns: minmax(56px, 76px) minmax(0, 205px) minmax(56px, 76px); gap: clamp(3px, 2.3vw, 9px); justify-content: space-between; width: 100%; padding: 0 9px; box-sizing: border-box; max-width: 560px; height: 100%; min-height: 390px; max-height: 514px; margin: auto; position: relative; }
 .full-round-board { min-height: 475px; }
+.round-board.spectator-board::after { display: none; }
 .round-board::after { content: ''; position: absolute; bottom: 0; left: 18px; right: 18px; height: 1px; background: var(--round-strong-border); }
 .round-rail { display: flex; flex-direction: column; justify-content: space-between; padding: 24px 0 19px; min-width: 0; }
 .round-center { display: flex; min-width: 0; flex-direction: column; justify-content: center; padding-bottom: 28px; }
@@ -62,3 +63,11 @@
 .forced-label { display: inline-block; margin-top: 3px; padding: 3px 8px; border-radius: 4px; background: var(--round-evil-panel); color: var(--round-evil); font-size: 11px; font-weight: 600; line-height: 14px; }
 .forced-proposal .proposal-divider { margin: 6px 0 8px; }
 .forced-proposal .team-label { margin: 8px 0 7px; }
+
+.round-title-row { display: flex; align-items: center; min-width: 0; }
+.round-spectator-back { width: 31px; height: 32px; margin: 0 1px 0 -7px; padding: 0; display: flex; align-items: center; justify-content: center; background: transparent; }
+.round-spectator-back::after { border: 0; }
+.round-spectator-back image, .round-spectator-status image { width: 17px; height: 17px; }
+.round-spectator-status { display: flex; align-items: center; gap: 4px; color: #686254; white-space: nowrap; font-size: 12px; }
+.spectator-role-progress { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px; margin: 0 auto; color: #686254; font-size: 13px; }
+.spectator-pending-seat { min-width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; background: #E9DCB9; border: 1px solid #A17B36; color: #80602B; border-radius: 6px; font-size: 14px; font-weight: 600; }

@@ -31,31 +31,21 @@ function join(f,api={},auth={requireSession:()=>true}) {
   return pageAt('pages/join/join.js',{'../../utils/invite':f.invite,'../../services/avalon':api,'../../services/auth':auth},f.wx);
 }
 
-test('WAITING share uses the real six-digit code; playing/closed/malformed rooms share home only',()=>{
-  const f=intent(),p=pageAt('pages/room/room.js',{'../../utils/invite':f.invite},f.wx);
-  p.setData({room:{roomCode:'039839',maxPlayers:8,status:'WAITING'},game:null});
-  const share=p.onShareAppMessage();assert.equal(share.path,'/pages/join/join?roomCode=039839');assert.match(share.title,/8 人局/);
-  for(const status of ['PLAYING','FINISHED','CLOSED']){
-    p.data.room.status=status;assert.equal(p.onShareAppMessage().path,'/pages/index/index');
+test('active room shares carry the durable room lineage and closed rooms share home', () => {
+  const f = intent(), page = pageAt('pages/room/room.js', {'../../utils/invite': f.invite}, f.wx);
+  for (const status of ['WAITING', 'PLAYING', 'FINISHED']) {
+    page.setData({room: {roomCode: '039839', roomRootId: 12, maxPlayers: 8, status}});
+    const share = page.onShareAppMessage();
+    assert.equal(share.path, '/pages/join/join?roomCode=039839&roomRootId=12');
+    assert.match(share.title, /8 人局/);
   }
-  p.data.room.status='WAITING';p.data.game={gameId:1};assert.equal(p.onShareAppMessage().path,'/pages/index/index');
-  p.data.game=null;p.data.room.roomCode='123456&roomId=1';assert.equal(p.onShareAppMessage().path,'/pages/index/index');
-  const markup=read('pages/room/room.wxml');assert.match(markup,/open-type="\{\{!busy && room.currentPlayers < room.maxPlayers && room.status === 'WAITING' \? 'share' : ''\}\}"/);
-  assert.match(markup,/lobby-copy[^>]*bindtap="copyCode"/);
+  page.data.room.status = 'CLOSED';
+  assert.equal(page.onShareAppMessage().path, '/pages/index/index');
+  page.data.room.status = 'WAITING';
+  page.data.room.roomCode = '123456&roomId=1';
+  assert.equal(page.onShareAppMessage().path, '/pages/index/index');
 });
-test('Join query accepts six-digit strings only, saves before session checks and never auto-joins',()=>{
-  const f=intent();let joins=0,checks=0;
-  const p=join(f,{joinRoom:()=>{joins++;}},{requireSession:()=>{checks++;assert.equal(f.invite.get(),'000123');return false;}});
-  p.onLoad({roomCode:'000123'});assert.equal(p.data.roomCode,'000123');assert.equal(p.data.roomCode,'000123');
-  assert.equal(checks,0);p.onShow();assert.equal(checks,1);assert.equal(joins,0);
-  for(const value of ['', '12345','1234567','abc123','123456&x=1',' 123456',123456,null,{}]){
-    const q=join(intent());q.onLoad({roomCode:value});assert.equal(q.data.roomCode,'');assert.equal(q.data.roomCode,'');
-  }
-});
-test('invitation page has no manual-search form and invalid code becomes a clear exception',async()=>{
- const f=intent(),p=join(f);p.onLoad({});p._active=true;await p.loadPreview();assert.equal(p.data.state.kind,'missing');
- const markup=read('pages/join/join.wxml');assert.doesNotMatch(markup,/<input|输入其他房间号/);assert.match(markup,/加入并落座/);
-});
+
 test('unauthenticated invitation survives login and complete or mock profiles route back to Join',()=>{
   for(const mock of [false,true]){
     const f=intent();const p=join(f,{}, {requireSession:()=>{f.wx.reLaunch({url:'/pages/login/login'});return false;}});
@@ -81,22 +71,6 @@ test('editing profile keeps navigateBack and does not hijack it with an invite',
   const p=pageAt('pages/profile/profile.js',{'../../utils/invite':f.invite,'../../services/avalon':{updateProfile:async()=>{}}},f.wx);
   p.setData({mode:'edit',nickname:'玩家',avatarUrl:'https://images.invalid/a.png'});p.syncCanSave();await p.save();
   assert.equal(back,1);assert.equal(f.invite.get(),'398398');assert.equal(f.destinations.length,0);
-});
-test('successful confirmed join clears intent before redirect and preserves exact code',async()=>{
- const f=intent();let sent;f.wx.redirectTo=o=>{assert.equal(f.invite.get(),'');f.destinations.push(o.url);o.success();};
- const p=join(f,{joinRoom:async data=>{sent=data;return {roomId:8,status:'WAITING',mySeatNo:2};}});
- p.onLoad({roomCode:'000123'});p._active=true;p.setData({canJoin:true});await p.submit();
- assert.equal(sent.roomCode,'000123');assert.deepEqual(f.destinations,['/pages/room/room?roomId=8']);
-});
-test('failed confirmed join keeps invitation and updates full-room state',async()=>{
- const f=intent(),p=join(f,{joinRoom:async()=>{throw new Error('房间已满');}});
- p.onLoad({roomCode:'398398'});p._active=true;p.setData({canJoin:true});await p.submit();
- assert.equal(f.invite.get(),'398398');assert.equal(p.data.state.kind,'full');assert.equal(p.data.loading,false);
-});
-test('late join success does not clear a newer invitation',async()=>{
- const f=intent(),post=deferred();f.wx.redirectTo=o=>o.success();
- const p=join(f,{joinRoom:()=>post.promise});p.onLoad({roomCode:'398398'});p._active=true;p.setData({canJoin:true});
- const operation=p.submit();f.invite.save('222222');post.resolve({roomId:8,status:'WAITING',mySeatNo:2});await operation;assert.equal(f.invite.get(),'222222');
 });
 test('invalid stored invites are ignored and storage failures retain intent within the app',()=>{
   const f=intent();f.storage.set(f.invite.KEY,'123456&x=1');assert.equal(f.invite.destinationOrHome(),'/pages/index/index?recover=1');

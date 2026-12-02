@@ -1,1 +1,6 @@
-{ "navigationStyle": "custom", "backgroundColor": "#0d1711" }
+{
+  "navigationStyle": "custom",
+  "backgroundColor": "#F0EBE1",
+  "navigationBarTextStyle": "black",
+  "usingComponents": { "round-result-dialog": "/components/round-result-dialog/round-result-dialog" }
+}

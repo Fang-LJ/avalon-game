@@ -3,6 +3,7 @@ const api = require('../../services/avalon');
 const ui = require('../../utils/presentation');
 const { historyCard } = require('../../utils/history-presentation');
 const invite = require('../../utils/invite');
+const { ROOM_FULL } = require('../../utils/room-join-feedback');
 const { readNavigationMetrics } = require('../../utils/guest-navigation');
 
 function localGreeting() {
@@ -29,6 +30,7 @@ Page({
     greeting: '',
     headerTop: 88,
     joinOpen: false,
+    joinFull: null,
     joinCode: '',
     joinValid: false,
     joinFocus: false,
@@ -105,8 +107,6 @@ Page({
   },
   closeJoin() {
     if (this.data.joining) return;
-    if (this._joinPendingCode) invite.clear(this._joinPendingCode);
-    this._joinPendingCode = '';
     this.setData({ joinOpen: false, joinFocus: false, joinKeyboardHeight: 0 });
     wx.hideKeyboard();
   },
@@ -125,16 +125,11 @@ Page({
     if (!this.data.joinOpen || this.data.joining) return;
     const roomCode = invite.validRoomCode(this.data.joinCode);
     if (!roomCode) return;
-    // Use the invitation page's validator and pending intent, including session recovery.
-    invite.save(roomCode);
-    this._joinPendingCode = roomCode;
     if (!auth.requireSession()) return;
     this.setData({ joining: true, joinError: '', joinFocus: false });
     wx.hideKeyboard();
     try {
       const room = await api.joinRoom({ roomCode });
-      invite.clear(roomCode);
-      this._joinPendingCode = '';
       if (this._unloaded) return;
       await new Promise((resolve, reject) => wx.navigateTo({
         url: `/pages/room/room?roomId=${room.roomId}`,
@@ -146,14 +141,21 @@ Page({
     } catch (error) {
       if (this._unloaded) return;
       if (error.code === 'ACTIVE_ROOM_EXISTS') {
-        invite.clear(roomCode);
-        this._joinPendingCode = '';
+        wx.showToast({ title: '你已有房间', icon: 'none' });
         this.setData({ joinOpen: false, joinFocus: false, joinKeyboardHeight: 0 });
         await this.loadCurrentRoom();
+      } else if (error.code === 'ROOM_FULL') {
+        this.setData({ joinFull: ROOM_FULL, joinOpen: false, joinKeyboardHeight: 0 });
       } else this.setData({ joinError: error.message || '加入失败，请检查房间号后重试' });
     } finally {
       if (!this._unloaded) this.setData({ joining: false });
     }
+  },
+  closeFullRoom() {
+    this.setData({ joinFull: null, joinCode: '', joinValid: false });
+  },
+  retryFullRoom() {
+    this.setData({ joinFull: null, joinOpen: true }, () => this.submitJoin());
   },
   history() { wx.reLaunch({ url: '/pages/history/history' }); },
   replay() {

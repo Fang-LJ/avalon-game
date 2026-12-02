@@ -4,9 +4,9 @@
     <view wx:if="{{status}}" class="dialog-status {{tone}}">{{status}}</view>
     <view class="dialog-divider" />
     <slot />
-    <view class="dialog-actions">
-      <button wx:if="{{showCancel}}" class="dialog-cancel" bindtap="close">取消</button>
-      <button class="dialog-confirm {{dangerFilled ? 'is-danger-filled' : danger ? 'is-danger' : ''}}" disabled="{{!ready}}" bindtap="confirm">{{confirmText}}</button>
+    <view wx:if="{{showConfirm || showCancel}}" class="dialog-actions">
+      <button wx:if="{{showCancel}}" class="dialog-cancel" bindtap="close">{{cancelText}}</button>
+      <button wx:if="{{showConfirm}}" class="dialog-confirm {{dangerFilled ? 'is-danger-filled' : danger ? 'is-danger' : ''}}" disabled="{{!ready}}" bindtap="confirm">{{confirmText}}</button>
     </view>
   </view>
 </view>

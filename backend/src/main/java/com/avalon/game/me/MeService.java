@@ -16,7 +16,7 @@ import java.util.List;
 public class MeService {
     // No left_at filter: archived participants still own their history and statistics.
     static final String FINISHED_FROM = " from t_avalon_game g join t_avalon_game_player p on p.game_id=g.id"
-            + " where p.user_id=? and g.phase='FINISHED' and g.status in ('FINISHED','CLOSED')"
+            + " where p.user_id=? and p.role_code is not null and p.seat_no is not null and g.phase='FINISHED' and g.status in ('FINISHED','CLOSED')"
             + " and not exists (select 1 from t_avalon_game_player test_gp join t_avalon_user test_u on test_u.id=test_gp.user_id"
             + " where test_gp.game_id=g.id and test_u.provider='BOT')";
     private final AvalonRepository repository;

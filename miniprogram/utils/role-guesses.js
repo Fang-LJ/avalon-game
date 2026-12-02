@@ -8,16 +8,18 @@ const OPTION_ORDER = ['MERLIN', 'PERCIVAL', 'LOYAL_SERVANT', 'GOOD_SIDE', 'ASSAS
   'MORGANA', 'MINION', 'MORDRED', 'OBERON', 'EVIL_SIDE'];
 const isSide = code => Object.prototype.hasOwnProperty.call(SIDE_MARKS, code);
 const idValid = id => Number.isSafeInteger(id) && id > 0;
-const allowedPhase = phase => PHASES.includes(phase);
+const allowedPhase = (phase, spectator = false) => PHASES.includes(phase) || spectator && ['ROLE_CONFIRM', 'ASSASSINATION'].includes(phase);
 function storageKey(gameId, myPlayerId) {
   return idValid(gameId) && idValid(myPlayerId) ? `AVALON_ROLE_GUESSES_V1:${gameId}:${myPlayerId}` : '';
 }
 function validContext(c) {
-  return !!c && idValid(c.viewerPlayerId) && roleConfig(c.playerCount)[c.viewerRole] > 0 &&
-    Array.isArray(c.players) && c.players.some(p => p.playerId === c.viewerPlayerId);
+  return !!c && idValid(c.viewerPlayerId) && Array.isArray(c.players) &&
+    (c.spectator ? Object.keys(roleConfig(c.playerCount)).length > 0 :
+      roleConfig(c.playerCount)[c.viewerRole] > 0 && c.players.some(p => p.playerId === c.viewerPlayerId));
 }
 function targetExists(c, id) { return idValid(id) && c.players.some(p => p.playerId === id && !p.empty); }
 function knowledge(c, targetId) {
+  if (c.spectator) return { exactRole: (c.visiblePlayers || []).find(p => p.playerId === targetId)?.roleCode };
   if (targetId === c.viewerPlayerId) return { exactRole: c.viewerRole };
   const visible = (c.visiblePlayers || []).find(p => p.playerId === targetId);
   if (!visible) return {};
@@ -75,6 +77,9 @@ function baseCounts(c) {
 }
 function sanitizeGuesses(c, raw) {
   if (!validContext(c) || !raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  if (c.spectator)
+    return Object.fromEntries(Object.entries(raw).filter(([id, code]) =>
+      String(Number(id)) === id && spectatorCandidates(c, Number(id)).includes(code)));
   const result = {}, counts = baseCounts(c), pair = percivalPair(c);
   if (pair.length && ((raw[pair[0]] === 'MERLIN' && raw[pair[1]] === 'MORGANA') ||
       (raw[pair[0]] === 'MORGANA' && raw[pair[1]] === 'MERLIN'))) {
@@ -105,7 +110,12 @@ function guessCandidates(c, targetId, guesses = {}) {
   const remaining = remainingRoleCounts(c, guesses, targetId);
   return roles.filter(role => remaining[role] > 0);
 }
+function spectatorCandidates(c, targetId) {
+  const roles = allowedRolesForTarget(c, targetId);
+  return roles.length ? [...roles, 'GOOD_SIDE', 'EVIL_SIDE'] : [];
+}
 function markCandidates(c, targetId, guesses = {}) {
+  if (c?.spectator) return spectatorCandidates(c, targetId);
   return [...guessCandidates(c, targetId, guesses), ...sideCandidates(c, targetId)];
 }
 function applyGuess(c, guesses, targetId, role) {
@@ -123,9 +133,9 @@ function clearGuess(c, guesses, targetId) {
   for (const id of pair.includes(targetId) ? pair : [targetId]) delete next[id];
   return next;
 }
-function displayIdentityMark(systemPlayer, role, phase) {
+function displayIdentityMark(systemPlayer, role, phase, spectator = false) {
   const mark = isSide(role) ? SIDE_MARKS[role] : ROLE_MARKS[role];
-  if (!allowedPhase(phase) || systemPlayer.me || systemPlayer.revealedEvil || systemPlayer.markType === 'ROLE' || !mark)
+  if (!allowedPhase(phase, spectator) || systemPlayer.me || systemPlayer.revealedEvil || systemPlayer.markType === 'ROLE' || !mark)
     return {};
   return { markType: 'GUESS', markText: mark[0], markClass: mark[1] };
 }

@@ -60,7 +60,8 @@ class RoomServiceTest {
                 1, 1, null, 0, 0, 0, null, null, null, null, null, null, null, RoomRules.DEFAULT, List.of());
         GamePlayerRow me = new GamePlayerRow(20, 2, 100, 1, "P1", null, null, false, true, null);
         when(repository.game(1, false)).thenReturn(Optional.of(old));
-        when(repository.latestGameForRoomCodeAndUser("123456", 100)).thenReturn(Optional.of(replacement));
+        when(repository.roomRootId(1)).thenReturn(1L);
+        when(repository.latestGameForRootAndUser(1, 100)).thenReturn(Optional.of(replacement));
         when(repository.player(2, 100)).thenReturn(Optional.of(me));
         when(repository.roomPlayers(2)).thenReturn(List.of(
                 new RoomPlayerViewRow(20, 100, 1, "P1", null, true)));
@@ -91,18 +92,18 @@ class RoomServiceTest {
         verify(repository).closeGame(1);
     }
 
-    @Test void joiningPlayerTakesSmallestEmptySeatRatherThanPlayerCountPlusOne() {
+    @Test void newMemberDoesNotAutomaticallyTakeAnEmptySeat() {
         RoomService spy = spy(service);
-        when(repository.waitingGameByCode("123456", true)).thenReturn(Optional.of(game("WAITING", 100)));
+        when(repository.joinableRoom("123456", null)).thenReturn(Optional.of(game("WAITING", 100)));
         when(repository.player(1, 103)).thenReturn(Optional.empty());
         when(repository.activeGameForUser(103)).thenReturn(Optional.empty());
         when(repository.players(1)).thenReturn(List.of(player(10,100,1),player(12,102,3)));
         when(repository.nickname(103)).thenReturn("P3");
-        doReturn(view(1,3,3,false)).when(spy).get(103,1);
+        doReturn(view(1,3,2,false)).when(spy).get(103,1);
 
         spy.join(103,"123456",null);
 
-        verify(repository).insertGamePlayer(1,103,"P3",2);
+        verify(repository).insertGamePlayer(1,103,"P3",null);
         verify(events).publish(1,"PLAYER_JOINED");
     }
 
@@ -232,7 +233,7 @@ class RoomServiceTest {
     }
 
     private RoomService.RoomView view(long id,int members,int seated,boolean canStart) {
-        return new RoomService.RoomView(id,"123456",5,"WAITING",null,true,10,1,members,seated,List.of(),canStart, "OPEN", 5, "SEQUENTIAL");
+        return new RoomService.RoomView(id,"123456",5,"WAITING",null,true,10,1,members,seated,List.of(),canStart, "OPEN", 5, "SEQUENTIAL", id, 20, RoomService.MemberMode.PLAYER, 0, true);
     }
     private void prepareFinishedGame(GamePlayerRow leaving, List<GamePlayerRow> remaining, long owner) {
         when(repository.game(1, true)).thenReturn(Optional.of(game("FINISHED", owner)));

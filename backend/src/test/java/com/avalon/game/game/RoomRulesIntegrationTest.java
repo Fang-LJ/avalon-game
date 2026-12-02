@@ -71,6 +71,8 @@ class RoomRulesIntegrationTest {
         for (int seat = 2; seat <= count; seat++) {
             long member = repo.insertUser("WECHAT", "member" + seat, "玩家" + seat);
             var joined = rooms.join(member, room.roomCode(), null);
+            assertNull(joined.mySeatNo());
+            rooms.seat(member, id, seat);
             assertEquals(rules, new RoomRules(joined.voteMode(), joined.maxRejections(), joined.leaderMode()));
         }
         games.start(host, id);
@@ -237,6 +239,7 @@ class RoomRulesIntegrationTest {
         var lobby = rooms.create(host, 5, null);
         long member = repo.insertUser("WECHAT", "standing", "站立者");
         rooms.join(member, lobby.roomCode(), null);
+        rooms.seat(member, lobby.roomId(), 2);
         rooms.addBot(host, lobby.roomId());
         assertNull(rooms.stand(host, lobby.roomId()).mySeatNo());
         assertTrue(rooms.current(host).host());
@@ -296,6 +299,7 @@ class RoomRulesIntegrationTest {
         assertPublicEvents(json, departed, "ROOM_CLOSED");
 
         rooms.join(leaving.userId(), original.roomCode(), null);
+        rooms.seat(leaving.userId(), waiting.roomId(), leaving.seatNo());
         games.start(owner, waiting.roomId());
         assertEquals("ROLE_CONFIRM", games.state(owner, waiting.roomId()).phase());
         assertTrue(games.state(owner, waiting.roomId()).confirmedPlayerIds().isEmpty());
@@ -324,11 +328,191 @@ class RoomRulesIntegrationTest {
     private RoomService.RoomView openConfirming() {
         var created = rooms.create(host, 5, null, new RoomRules("DARK", 3, "RANDOM"));
         id = created.roomId();
-        for (int seat = 2; seat <= 5; seat++)
-            rooms.join(repo.insertUser("WECHAT", "opening" + seat, "玩家" + seat), created.roomCode(), null);
+        for (int seat = 2; seat <= 5; seat++) {
+            long user = repo.insertUser("WECHAT", "opening" + seat, "玩家" + seat);
+            rooms.join(user, created.roomCode(), null);
+            rooms.seat(user, id, seat);
+        }
         games.start(host, id);
         players = repo.players(id);
         return created;
+    }
+
+    @Test void capacityAndStableInvitationsAreIdempotentUnderConcurrency() throws Exception {
+        var room = rooms.create(host, 5, null);
+        long root = room.roomRootId();
+        assertEquals(1, rooms.join(host, room.roomCode(), root, true).mySeatNo());
+        assertTrue(rooms.join(host, room.roomCode(), null, true).host());
+        assertEquals("INVITE_EXPIRED", assertThrows(BusinessException.class,
+                () -> rooms.join(newMember("unsafe"), room.roomCode(), null, true)).getCode());
+        for (int i = 0; i < 18; i++) {
+            long user = newMember("fill" + i);
+            var joined = rooms.join(user, room.roomCode(), null);
+            assertNull(joined.mySeatNo());
+            assertEquals(RoomService.MemberMode.UNSEATED, joined.memberMode());
+            if (i == 0) {
+                rooms.seat(user, room.roomId(), 2);
+                rooms.seat(user, room.roomId(), 5);
+                assertEquals(5, rooms.join(user, room.roomCode(), root, true).mySeatNo());
+            }
+        }
+        long one = newMember("last one"), two = newMember("last two");
+        var results = race(() -> rooms.join(one, room.roomCode(), root, true), () -> rooms.join(two, room.roomCode(), null));
+        assertEquals(1, Arrays.stream(results).filter("ROOM_FULL"::equals).count());
+        var accepted = Arrays.stream(results).filter(RoomService.RoomView.class::isInstance)
+                .map(RoomService.RoomView.class::cast).findFirst().orElseThrow();
+        assertEquals(20, accepted.currentPlayers());
+        assertEquals(2, accepted.seatedPlayers());
+        long winner = rooms.current(one) != null ? one : two;
+        assertEquals(accepted.myPlayerId(), rooms.join(winner, room.roomCode(), root, true).myPlayerId());
+        rooms.leave(winner, room.roomId());
+        long previouslyRejected = winner == one ? two : one;
+        assertEquals(20, rooms.join(previouslyRejected, room.roomCode(), null).currentPlayers());
+        games.end(host, room.roomId());
+        // Simulate a historically reused six-digit code without preserving its original room generation.
+        long unrelated = repo.insertWaitingGame(room.roomCode(), one, 5, RoomRules.DEFAULT);
+        repo.insertGamePlayer(unrelated, one, "其他房主", 1);
+        assertEquals("INVITE_EXPIRED", assertThrows(BusinessException.class,
+                () -> rooms.join(newMember("unrelated"), room.roomCode(), root, true)).getCode());
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"OPEN", "DARK"})
+    void spectatorsReceiveOnlyPublicDataAndReturnToTheNextLobby(String mode) throws Exception {
+        var room = rooms.create(host, 10, null, new RoomRules(mode, 3, "RANDOM"));
+        id = room.roomId();
+        for (int seat = 2; seat <= 10; seat++) {
+            long member = newMember("player-" + seat);
+            rooms.join(member, room.roomCode(), room.roomRootId(), true);
+            rooms.seat(member, id, seat);
+        }
+        long viewer = newMember("viewer"), other = newMember("viewer-two");
+        rooms.join(viewer, room.roomCode(), null);
+        rooms.join(other, room.roomCode(), room.roomRootId(), true);
+        assertTrue(rooms.get(host, id).canStart());
+        assertEquals(12, rooms.get(host, id).currentPlayers());
+        games.start(host, id);
+        players = repo.gamePlayers(id);
+        assertEquals(10, players.size());
+        var view = rooms.current(viewer);
+        assertEquals(RoomService.MemberMode.SPECTATOR, view.memberMode());
+        assertEquals(10, view.participantCount());
+        assertEquals(10, view.players().size());
+        assertEquals("WAITING", view.forLegacyClient().status());
+        assertNull(view.forLegacyClient().currentGameId());
+        assertEquals("PLAYING", view.status());
+        var jwt = mock(JwtService.class);
+        var socket = new AvalonWebSocketHandler(jwt, repo, new ObjectMapper());
+        observeRoomEvents(socket);
+        when(jwt.parse("legacy-viewer")).thenReturn(viewer);
+        var mvc = MockMvcBuilders.standaloneSetup(new RoomController(rooms)).setControllerAdvice(new GlobalExceptionHandler())
+                .addInterceptors(new AuthInterceptor(jwt)).build();
+        mvc.perform(post("/api/avalon/room/join").header("Authorization", "Bearer legacy-viewer")
+                        .contentType("application/json").content(new ObjectMapper().writeValueAsString(Map.of("roomCode", room.roomCode()))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("PLAYING"))
+                .andExpect(jsonPath("$.data.memberMode").value("SPECTATOR"));
+        mvc.perform(get("/api/avalon/room/" + id).header("Authorization", "Bearer legacy-viewer"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("WAITING"))
+                .andExpect(jsonPath("$.data.currentGameId").doesNotExist());
+        var watching = connect(socket, jwt, viewer);
+        var leaving = connect(socket, jwt, other);
+        rooms.leave(other, id);
+        verify(leaving).close(org.springframework.web.socket.CloseStatus.NORMAL);
+        assertEquals("ROLE_CONFIRM", games.state(viewer, id).phase());
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () -> games.myRole(viewer, id)).getCode());
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () -> games.confirmRole(viewer, id)).getCode());
+        assertEquals("INVALID_PHASE", assertThrows(BusinessException.class, () -> rooms.seat(viewer, id, 1)).getCode());
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () -> games.end(viewer, id)).getCode());
+        for (var player : players.subList(0, 9)) games.confirmRole(player.userId(), id);
+        assertEquals(9, games.state(viewer, id).confirmedPlayerIds().size());
+        games.confirmRole(players.getLast().userId(), id);
+        assertEquals("TEAM_BUILDING", games.state(viewer, id).phase());
+
+        var leader = state();
+        assertThrows(BusinessException.class, () -> games.updateTeamDraft(viewer, id,
+                new GameService.TeamDraftRequest(List.of(players.getFirst().id()), 1, 1, leader.leaderPlayerId(), 0)));
+        assertThrows(BusinessException.class, () -> games.submitTeam(member(leader.leaderPlayerId()).userId(), id,
+                List.of(players.getFirst().id(), players.get(1).id(), view.myPlayerId())));
+        games.updateTeamDraft(member(leader.leaderPlayerId()).userId(), id,
+                new GameService.TeamDraftRequest(List.of(players.getFirst().id()), 1, 1, leader.leaderPlayerId(), 0));
+        assertEquals(List.of(players.getFirst().id()), games.state(viewer, id).teamDraft().selectedPlayerIds());
+        assertEquals(RoomService.MemberMode.SPECTATOR, rooms.join(other, room.roomCode(), room.roomRootId(), true).memberMode());
+        propose();
+        assertThrows(BusinessException.class, () -> games.vote(viewer, id, VoteChoice.APPROVE));
+        for (var player : players.subList(0, 9)) games.vote(player.userId(), id, VoteChoice.APPROVE);
+        assertEquals(9, games.state(viewer, id).votedPlayerIds().size());
+        assertTrue(games.state(viewer, id).votes().isEmpty());
+        assertTrue(history.timeline(viewer, id).proposals().getLast().votes().isEmpty());
+        games.vote(players.getLast().userId(), id, VoteChoice.APPROVE);
+        assertEquals(mode.equals("OPEN") ? 10 : 0, history.timeline(viewer, id).proposals().getLast().votes().size());
+        assertThrows(BusinessException.class, () -> games.mission(viewer, id, MissionChoice.SUCCESS));
+        completeMission();
+        propose();
+        vote(true);
+        completeMission();
+
+        var lady = games.state(viewer, id);
+        assertEquals("LADY_OF_LAKE", lady.phase());
+        assertTrue(lady.ladyEligibleTargetIds().isEmpty());
+        var holder = member(lady.ladyHolderPlayerId());
+        var holderState = games.state(holder.userId(), id);
+        assertFalse(holderState.ladyEligibleTargetIds().contains(view.myPlayerId()));
+        assertThrows(BusinessException.class, () -> games.inspectWithLady(viewer, id, holderState.ladyEligibleTargetIds().getFirst()));
+        games.inspectWithLady(holder.userId(), id, holderState.ladyEligibleTargetIds().getFirst());
+        assertEquals(1, history.timeline(viewer, id).ladyActions().size());
+        assertTrue(history.timeline(viewer, id).myLadyInspections().isEmpty());
+        assertEquals(1, history.timeline(holder.userId(), id).myLadyInspections().size());
+
+        var assassin = players.stream().filter(player -> player.role() == Role.ASSASSIN).findFirst().orElseThrow();
+        assertThrows(BusinessException.class, () -> games.startAssassination(viewer, id));
+        games.startAssassination(assassin.userId(), id);
+        var validTarget = players.stream().filter(p -> p.role() == Role.MERLIN).findFirst().orElseThrow();
+        assertThrows(BusinessException.class, () -> games.selectAssassinationTarget(assassin.userId(), id, view.myPlayerId()));
+        games.selectAssassinationTarget(assassin.userId(), id, validTarget.id());
+        assertEquals(validTarget.id(), games.state(viewer, id).assassinationTarget().playerId());
+        assertTrue(games.state(viewer, id).revealedEvilIdentities().stream().noneMatch(p -> p.playerId() == view.myPlayerId()));
+        games.assassinate(assassin.userId(), id, validTarget.id());
+
+        long late = newMember("late-settlement");
+        assertEquals(RoomService.MemberMode.SPECTATOR, rooms.join(late, room.roomCode(), null).memberMode());
+        assertEquals(10, games.state(late, id).identities().size());
+        assertEquals(validTarget.nickname(), games.state(viewer, id).finalTargetName());
+        assertThrows(BusinessException.class, () -> history.replay(viewer, id));
+        assertThrows(BusinessException.class, () -> games.restart(viewer, id));
+        assertEquals(10, history.replay(host, id).players().size());
+        var me = new com.avalon.game.me.MeService(repo, context.getBean(JdbcTemplate.class));
+        assertEquals(0, me.stats(viewer).totalGames());
+        assertEquals(1, me.stats(host).totalGames());
+        var next = games.restart(host, id);
+        assertEquals(room.roomRootId(), next.roomRootId());
+        assertEquals(13, next.currentPlayers());
+        assertEquals(RoomService.MemberMode.UNSEATED, rooms.current(viewer).memberMode());
+        assertEquals(next.roomId(), rooms.join(viewer, room.roomCode(), room.roomRootId(), true).roomId());
+        assertTrue(org.mockito.Mockito.mockingDetails(watching).getInvocations().stream().anyMatch(invocation ->
+                invocation.getMethod().getName().equals("sendMessage") && ((TextMessage) invocation.getArgument(0)).getPayload().contains("REMATCH_CREATED")));
+    }
+
+    @Test void cancellationKeepsSpectatorsAndStartingWithUnseatedHostRequiresConsent() {
+        var original = openConfirming();
+        long viewer = newMember("waiting-observer");
+        rooms.join(viewer, original.roomCode(), original.roomRootId(), true);
+        rooms.leave(players.get(1).userId(), id);
+        var waiting = rooms.current(viewer);
+        assertEquals(RoomService.MemberMode.UNSEATED, waiting.memberMode());
+        assertEquals(original.roomRootId(), waiting.roomRootId());
+        rooms.stand(host, waiting.roomId());
+        long p1 = newMember("seat-one"), p2 = newMember("seat-two");
+        rooms.join(p1, original.roomCode(), original.roomRootId(), true);
+        rooms.join(p2, original.roomCode(), original.roomRootId(), true);
+        rooms.seat(p1, waiting.roomId(), 1);
+        rooms.seat(p2, waiting.roomId(), 2);
+        assertEquals("HOST_TRANSFER_REQUIRED", assertThrows(BusinessException.class, () -> games.start(host, waiting.roomId())).getCode());
+        games.start(host, waiting.roomId(), true);
+        assertEquals(RoomService.MemberMode.SPECTATOR, rooms.current(host).memberMode());
+        assertNotEquals(host, repo.game(waiting.roomId(), false).orElseThrow().ownerUserId());
+    }
+
+    private long newMember(String name) {
+        return repo.insertUser("WECHAT", name, name);
     }
 
     private Object[] race(Callable<?> left, Callable<?> right) throws Exception {
@@ -507,8 +691,11 @@ class RoomRulesIntegrationTest {
 
     @Test void ruleUpdateAndStartSerializeOnTheSameRoom() throws Exception {
         var room = rooms.create(host, 5, null);
-        for (int seat = 2; seat <= 5; seat++)
-            rooms.join(repo.insertUser("WECHAT", "member" + seat, "成员" + seat), room.roomCode(), null);
+        for (int seat = 2; seat <= 5; seat++) {
+            long user = repo.insertUser("WECHAT", "member" + seat, "成员" + seat);
+            rooms.join(user, room.roomCode(), null);
+            rooms.seat(user, room.roomId(), seat);
+        }
         long gameId = room.roomId();
         var changed = new RoomRules("DARK", 3, "RANDOM");
         var ready = new java.util.concurrent.CountDownLatch(1);

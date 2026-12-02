@@ -26,7 +26,7 @@
 
 <template name="round-vote-result">
   <round-result-dialog title="投票结果" status="{{vote.approved ? '提名通过' : '提名未通过'}}"
-    tone="{{vote.approved ? 'good' : 'evil'}}" ready="{{true}}" bind:close="closeVoteResult" bind:confirm="closeVoteResult">
+    tone="{{vote.approved ? 'good' : 'evil'}}" ready="{{true}}" close-on-mask="{{!spectator}}" show-confirm="{{!spectator}}" bind:close="closeVoteResult" bind:confirm="closeVoteResult">
     <view class="vote-summary">
       <view class="vote-total positive">
         <view class="vote-number">{{vote.approveCount}}</view><view>同意</view>

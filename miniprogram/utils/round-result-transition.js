@@ -22,7 +22,12 @@ module.exports = {
         if (this.active === false || this.roundResultRender !== render) return;
         this.roundResultTimer = null;
         this.roundResultStartedAt = null;
-        this.setData({ resultVisible: true });
+        this.setData({ resultVisible: true }, () => {
+          if (!this.data.spectator || this.active === false || this.roundResultRender !== render) return;
+          this.spectatorResultTimer = setTimeout(() => {
+            if (this.active !== false && this.roundResultRender === render) this.closeSpectatorResult();
+          }, 2500);
+        });
       }, this.roundResultRemaining);
     });
   },
@@ -30,6 +35,8 @@ module.exports = {
     if (this.roundResultStartedAt != null)
       this.roundResultRemaining = Math.max(0, this.roundResultRemaining - (Date.now() - this.roundResultStartedAt));
     clearTimeout(this.roundResultTimer);
+    clearTimeout(this.spectatorResultTimer);
+    this.spectatorResultTimer = null;
     this.roundResultTimer = null;
     this.roundResultStartedAt = null;
     this.roundResultRender = null;

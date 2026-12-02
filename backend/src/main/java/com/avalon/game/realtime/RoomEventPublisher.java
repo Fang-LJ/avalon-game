@@ -14,10 +14,16 @@ public class RoomEventPublisher {
         publish(new RoomEvent(roomId, type));
     }
     public void publishTeamDraft(long roomId, TeamDraft draft) {
-        publish(new RoomEvent(roomId, "TEAM_DRAFT_UPDATED", draft, null));
+        publish(new RoomEvent(roomId, "TEAM_DRAFT_UPDATED", draft, null, null));
     }
     public void publishOpeningCancelled(long roomId, long replacementId) {
-        publish(new RoomEvent(roomId, "OPENING_CANCELLED", null, replacementId));
+        publishReplacement(roomId, replacementId, "OPENING_CANCELLED");
+    }
+    public void publishReplacement(long roomId, long replacementId, String type) {
+        publish(new RoomEvent(roomId, type, null, replacementId, null));
+    }
+    public void publishMemberLeft(long roomId, long userId) {
+        publish(new RoomEvent(roomId, "PLAYER_LEFT", null, null, userId));
     }
     private void publish(RoomEvent event) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
@@ -26,7 +32,7 @@ public class RoomEventPublisher {
             });
         } else publisher.publishEvent(event);
     }
-    public record RoomEvent(long roomId, String type, TeamDraft teamDraft, Long replacementRoomId) {
-        public RoomEvent(long roomId, String type) { this(roomId, type, null, null); }
+    public record RoomEvent(long roomId, String type, TeamDraft teamDraft, Long replacementRoomId, Long memberLeftUserId) {
+        public RoomEvent(long roomId, String type) { this(roomId, type, null, null, null); }
     }
 }

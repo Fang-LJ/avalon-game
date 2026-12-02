@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS t_avalon_user (
 
 CREATE TABLE IF NOT EXISTS t_avalon_game (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  room_root_id BIGINT NULL,
   room_code CHAR(6) NOT NULL,
   owner_user_id BIGINT NOT NULL,
   player_count TINYINT NOT NULL,
@@ -55,6 +56,7 @@ CREATE TABLE IF NOT EXISTS t_avalon_game (
   finished_at DATETIME NULL,
   created_at DATETIME NOT NULL,
   updated_at DATETIME NOT NULL,
+  KEY idx_avalon_room_lineage (room_root_id, id),
   KEY idx_avalon_game_room_status (room_code, status),
   KEY idx_avalon_game_owner_status (owner_user_id, status),
   CONSTRAINT fk_avalon_game_owner FOREIGN KEY (owner_user_id) REFERENCES t_avalon_user(id)

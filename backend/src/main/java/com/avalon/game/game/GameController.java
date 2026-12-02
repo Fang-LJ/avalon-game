@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 public class GameController {
     private final GameService service;
     public GameController(GameService service) { this.service = service; }
-    @PostMapping("/start") public ApiResponse<GameService.GameState> start(@RequestParam long roomId) { return ApiResponse.success(service.start(LoginUserContext.require(), roomId)); }
+    @PostMapping("/start") public ApiResponse<GameService.GameState> start(@RequestParam long roomId, @RequestParam(defaultValue = "false") boolean confirmHostTransfer) { return ApiResponse.success(service.start(LoginUserContext.require(), roomId, confirmHostTransfer)); }
     @GetMapping("/{gameId}") public ApiResponse<GameService.GameState> state(@PathVariable long gameId) { return ApiResponse.success(service.state(LoginUserContext.require(), gameId)); }
     @GetMapping("/{gameId}/my-role") public ApiResponse<GameService.MyRoleView> role(@PathVariable long gameId) { return ApiResponse.success(service.myRole(LoginUserContext.require(), gameId)); }
     @PostMapping("/{gameId}/role-confirm") public ApiResponse<GameService.GameState> confirm(@PathVariable long gameId) { return ApiResponse.success(service.confirmRole(LoginUserContext.require(), gameId)); }

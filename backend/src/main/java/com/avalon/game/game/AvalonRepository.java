@@ -102,13 +102,38 @@ public class AvalonRepository {
     }
 
     public boolean activeRoomCodeExists(String code) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("select count(*)>0 from t_avalon_game g where g.room_code=? and "
-                + "(g.status in ('WAITING','PLAYING') or (g.status='FINISHED' and exists "
-                + "(select 1 from t_avalon_game_player p where p.game_id=g.id and p.left_at is null)))", Boolean.class, code));
+        return Boolean.TRUE.equals(jdbc.queryForObject("select count(*)>0 from t_avalon_game where room_code=?", Boolean.class, code));
     }
     public long insertWaitingGame(String code, long ownerUserId, int playerCount, RoomRules rules) {
-        return insert("insert into t_avalon_game(room_code,owner_user_id,player_count,rule_version,status,phase,vote_mode,max_rejections,leader_mode,created_at,updated_at) values (?,?,?,'AVALON_V1','WAITING',null,?,?,?,now(),now())",
-                code, ownerUserId, playerCount, rules.voteMode(), rules.maxRejections(), rules.leaderMode());
+        return insertWaitingGame(code, ownerUserId, playerCount, rules, null);
+    }
+    public long insertWaitingGame(String code, long ownerUserId, int playerCount, RoomRules rules, Long roomRootId) {
+        return insert("insert into t_avalon_game(room_code,owner_user_id,player_count,rule_version,status,phase,vote_mode,max_rejections,leader_mode,room_root_id,created_at,updated_at) values (?,?,?,'AVALON_V1','WAITING',null,?,?,?,?,now(),now())",
+                code, ownerUserId, playerCount, rules.voteMode(), rules.maxRejections(), rules.leaderMode(), roomRootId);
+    }
+    public long roomRootId(long roomId) {
+        return jdbc.queryForObject("select coalesce(room_root_id,id) from t_avalon_game where id=?", Long.class, roomId);
+    }
+    public Optional<GameRow> joinableRoom(String code, Long rootId) {
+        // Use a primary-key row lock. A rematch may create a new generation while we wait.
+        for (int attempt = 0; attempt < 4; attempt++) {
+            Optional<GameRow> latest = latestGeneration(code, rootId);
+            if (latest.isEmpty()) return Optional.empty();
+            long id = latest.get().id();
+            Optional<GameRow> locked = game(id, true);
+            if (locked.isPresent() && latestGeneration(code, rootId).map(GameRow::id).orElse(0L) == id) return locked;
+        }
+        throw new com.avalon.game.common.BusinessException("ROOM_CHANGED", "房间状态已更新，请重试");
+    }
+    private Optional<GameRow> latestGeneration(String code, Long rootId) {
+        String sql = "select * from t_avalon_game where room_code=?";
+        if (rootId == null) return latestGameByCode(code);
+        return jdbc.query(sql + " and (id=? or room_root_id=?) order by id desc limit 1",
+                GAME, code, rootId, rootId).stream().findFirst();
+    }
+    public boolean hasRoomMembers(long gameId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select count(*)>0 from t_avalon_game_player where game_id=? and left_at is null", Boolean.class, gameId));
     }
     public long insertGamePlayer(long gameId, long userId, String nickname, Integer seatNo) {
         return insert("insert into t_avalon_game_player(game_id,user_id,seat_no,nickname_snapshot,joined_at,updated_at) values (?,?,?,?,now(),now())",
@@ -126,9 +151,9 @@ public class AvalonRepository {
     public Optional<GameRow> activeGameForUser(long userId) {
         return jdbc.query("select g.* from t_avalon_game g join t_avalon_game_player gp on gp.game_id=g.id where gp.user_id=? and gp.left_at is null and g.status in ('WAITING','PLAYING','FINISHED') order by g.id desc limit 1", GAME, userId).stream().findFirst();
     }
-    public Optional<GameRow> latestGameForRoomCodeAndUser(String roomCode, long userId) {
-        return jdbc.query("select g.* from t_avalon_game g join t_avalon_game_player gp on gp.game_id=g.id where g.room_code=? and gp.user_id=? and gp.left_at is null and g.status in ('WAITING','PLAYING','FINISHED') order by g.id desc limit 1",
-                GAME, roomCode, userId).stream().findFirst();
+    public Optional<GameRow> latestGameForRootAndUser(long roomId, long userId) {
+        return jdbc.query("select g.* from t_avalon_game g join t_avalon_game_player gp on gp.game_id=g.id where (g.id=? or g.room_root_id=?) and gp.user_id=? and gp.left_at is null and g.status in ('WAITING','PLAYING','FINISHED') order by g.id desc limit 1",
+                GAME, roomId, roomId, userId).stream().findFirst();
     }
     public List<GamePlayerRow> players(long gameId) {
         return jdbc.query("select * from t_avalon_game_player where game_id=? and left_at is null order by seat_no is null,seat_no,id", GAME_PLAYER, gameId);
@@ -183,13 +208,13 @@ public class AvalonRepository {
         botIds.forEach(this::deleteUnreferencedBotUser);
     }
     public List<GamePlayerRow> gamePlayers(long gameId) {
-        return jdbc.query("select * from t_avalon_game_player where game_id=? order by seat_no", GAME_PLAYER, gameId);
+        return jdbc.query("select * from t_avalon_game_player where game_id=? and seat_no is not null and role_code is not null order by seat_no", GAME_PLAYER, gameId);
     }
     /** Ended-game identities include every participant, including those who have already left. */
     public List<GamePlayerIdentityRow> gamePlayerIdentities(long gameId) {
         return jdbc.query("select gp.id,gp.seat_no,gp.nickname_snapshot,u.avatar_url,gp.role_code,gp.alignment,u.provider"
                         + " from t_avalon_game_player gp join t_avalon_user u on u.id=gp.user_id"
-                        + " where gp.game_id=? order by gp.seat_no,gp.id",
+                        + " where gp.game_id=? and gp.seat_no is not null and gp.role_code is not null order by gp.seat_no,gp.id",
                 (rs,n) -> new GamePlayerIdentityRow(rs.getLong("id"), (Integer) rs.getObject("seat_no"),
                         rs.getString("nickname_snapshot"), rs.getString("avatar_url"),
                         rs.getString("role_code") == null ? null : Role.valueOf(rs.getString("role_code")),
@@ -204,6 +229,13 @@ public class AvalonRepository {
     }
     public Optional<GamePlayerRow> gamePlayerById(long gamePlayerId) {
         return jdbc.query("select * from t_avalon_game_player where id=?", GAME_PLAYER, gamePlayerId).stream().findFirst();
+    }
+    public boolean restoreMembership(long gameId, long userId, String nickname, boolean settled) {
+        // A former participant can return to their own settlement. Live returns are spectator-only.
+        return jdbc.update("update t_avalon_game_player set left_at=null,is_online=true,nickname_snapshot=?,updated_at=now()"
+                + " where game_id=? and user_id=? and left_at is not null"
+                + (settled ? "" : " and seat_no is null and role_code is null"),
+                nickname, gameId, userId) == 1;
     }
     public void deleteGamePlayer(long gamePlayerId) { jdbc.update("delete from t_avalon_game_player where id=?", gamePlayerId); }
     public void leaveGamePlayer(long gamePlayerId) { jdbc.update("update t_avalon_game_player set is_online=false,left_at=now(),updated_at=now() where id=?", gamePlayerId); }

@@ -73,12 +73,20 @@ public class AvalonWebSocketHandler extends TextWebSocketHandler {
             });
             return;
         }
+        if (event.memberLeftUserId() != null && repository.player(event.roomId(), event.memberLeftUserId()).isEmpty()) {
+            clients.values().stream().filter(c -> c.roomId == event.roomId() && c.userId == event.memberLeftUserId())
+                    .forEach(this::disconnect);
+        }
         broadcast(event.roomId(), event.type());
-        if ("GAME_RESTARTED".equals(event.type())) {
+        if ("GAME_RESTARTED".equals(event.type()) || "ROOM_CLOSED".equals(event.type())) {
             clients.values().stream().filter(c -> c.roomId == event.roomId() && c.session.isOpen()).forEach(c -> {
                 try { c.session.close(CloseStatus.NORMAL); } catch (Exception ignored) { }
             });
         }
+    }
+    private void disconnect(Client client) {
+        clients.remove(client.session.getId(), client);
+        try { client.session.close(CloseStatus.NORMAL); } catch (Exception ignored) { }
     }
     private void broadcast(long roomId, String type) {
         clients.values().stream().filter(c -> c.roomId == roomId && c.session.isOpen()).forEach(c -> {

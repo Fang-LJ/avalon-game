@@ -4,13 +4,13 @@
   wx:if="{{room}}"
 >
   <page-head
-    wx:if="{{!board}}"
+    wx:if="{{!board && !spectator}}"
     contained="{{!game || game.phase === 'ROLE_CONFIRM'}}"
     title="{{game && (game.phase === 'TEAM_BUILDING' || game.phase === 'TEAM_VOTING' || game.phase === 'MISSION_EXECUTING') ? '第 ' + game.missionNo + ' 轮 · ' + phaseTitle : phaseTitle}}"
     subtitle="{{!game ? room.maxPlayers + ' 人局' : game.phase === 'ROLE_CONFIRM' ? '仅你自己可见 · 请注意遮挡屏幕' : '房间 ' + room.roomCode + ' · ' + room.maxPlayers + ' 人局'}}"
   />
   <view wx:if="{{error && !board}}" class="error" bindtap="refresh">{{error}}</view>
-  <view wx:if="{{game && game.phase === 'ROLE_CONFIRM'}}" class="game-status-row">
+  <view wx:if="{{!spectator && game && game.phase === 'ROLE_CONFIRM'}}" class="game-status-row">
     <text class="muted small">确认身份</text>
     <view class="room-quick-actions">
       <button class="quick-action" disabled="{{busy}}" bindtap="confirmLeaveRoom">退出房间</button>
@@ -43,23 +43,31 @@
         </view>
 
         <view class="lobby-room-actions">
-          <button wx:if="{{room.host}}" class="lobby-room-button lobby-edit {{(botAdding || botRemoving) && !busy && !ruleSaving ? 'bot-operation-locked' : ''}}" disabled="{{busy || botAdding || botRemoving || ruleSaving}}" bindtap="openLobbyRules">
+          <button wx:if="{{room.host}}" class="lobby-room-button lobby-edit" disabled="{{busy || botAdding || botRemoving || ruleSaving}}" bindtap="openLobbyRules">
             <image src="/assets/lobby/settings.svg" aria-hidden="{{true}}" /><text>修改配置</text>
           </button>
-          <button class="lobby-room-button lobby-invite" disabled="{{busy || room.currentPlayers >= room.maxPlayers || room.status !== 'WAITING'}}"
-            open-type="{{!busy && room.currentPlayers < room.maxPlayers && room.status === 'WAITING' ? 'share' : ''}}">
+          <button class="lobby-room-button lobby-invite" disabled="{{busy || room.currentPlayers >= (room.maxRoomMembers || 20)}}"
+            open-type="{{!busy && room.currentPlayers < (room.maxRoomMembers || 20) ? 'share' : ''}}">
             <image src="/assets/lobby/invite.svg" aria-hidden="{{true}}" /><text>邀请好友</text>
           </button>
-          <button wx:if="{{room.host}}" class="lobby-room-button lobby-robot {{(botAdding || botRemoving) && !busy && room.currentPlayers < room.maxPlayers ? 'bot-operation-locked' : ''}}"
-            disabled="{{busy || botAdding || botRemoving || room.currentPlayers >= room.maxPlayers || room.status !== 'WAITING'}}" loading="{{botAdding}}" bindtap="addBot">
+          <button class="lobby-room-button lobby-home" disabled="{{busy || botAdding || botRemoving}}" bindtap="returnLobbyHome">
+            <image src="/assets/lobby/home.svg" aria-hidden="{{true}}" /><text>返回首页</text>
+          </button>
+          <button class="lobby-room-button lobby-exit" disabled="{{busy || botAdding || botRemoving}}" bindtap="confirmLobbyLeave">
+            <image src="/assets/lobby/exit.svg" aria-hidden="{{true}}" /><text>退出房间</text>
+          </button>
+          <button wx:if="{{room.host}}" class="lobby-room-button lobby-close" disabled="{{busy || botAdding || botRemoving}}" bindtap="endGame">
+            <image src="/assets/lobby/close.svg" aria-hidden="{{true}}" /><text>关闭房间</text>
+          </button>
+        </view>
+        <view wx:if="{{room.testFeatures}}" class="lobby-room-actions">
+          <button wx:if="{{room.host}}" class="lobby-room-button lobby-robot"
+            disabled="{{busy || botAdding || botRemoving || lobbySeated >= room.maxPlayers || room.currentPlayers >= (room.maxRoomMembers || 20)}}"
+            loading="{{botAdding}}" bindtap="addBot">
             <image src="/assets/lobby/robot.svg" aria-hidden="{{true}}" /><text>机器人</text>
           </button>
-          <button class="lobby-room-button lobby-stand {{(botAdding || botRemoving) && !busy && room.mySeatNo != null ? 'bot-operation-locked' : ''}}"
-            disabled="{{busy || botAdding || botRemoving || room.mySeatNo == null || room.status !== 'WAITING'}}" bindtap="standUp">
+          <button class="lobby-room-button lobby-stand" disabled="{{busy || botAdding || botRemoving || room.mySeatNo == null}}" bindtap="standUp">
             <image src="/assets/lobby/stand.svg" aria-hidden="{{true}}" /><text>起立</text>
-          </button>
-          <button class="lobby-room-button lobby-more {{(botAdding || botRemoving) && !busy && !ruleSaving ? 'bot-operation-locked' : ''}}" disabled="{{busy || botAdding || botRemoving}}" bindtap="openLobbyMenu">
-            <image src="/assets/lobby/more.svg" aria-hidden="{{true}}" /><text>更多</text>
           </button>
         </view>
 
@@ -78,19 +86,7 @@
         disabled="{{!room.canStart || busy || botAdding || botRemoving || ruleSaving || lobbySeated < room.maxPlayers}}" loading="{{busy}}" bindtap="startGame">
         {{room.canStart ? '开始游戏' : '开始游戏 · ' + lobbySeated + '/' + room.maxPlayers}}
       </button>
-      <view wx:else class="lobby-status">等待房主开始游戏</view>
-    </view>
-
-    <view wx:if="{{lobbyMenuOpen}}" class="room-more-overlay" catchtap="closeLobbyMenu" catchtouchmove="ignoreTap">
-      <view class="room-more-dialog lobby-menu-dialog" catchtap="ignoreTap" role="dialog" aria-label="房间操作">
-        <view class="room-more-title">房间操作</view>
-        <button class="room-more-close" catchtap="closeLobbyMenu" aria-label="关闭菜单">×</button>
-        <view class="room-more-actions">
-          <button class="room-more-action" bindtap="homeFromLobbyMenu">返回首页</button>
-          <button class="room-more-action" bindtap="leaveFromLobbyMenu">退出房间</button>
-          <button wx:if="{{room.host}}" class="room-more-action lobby-close-action" bindtap="closeFromLobbyMenu">关闭房间</button>
-        </view>
-      </view>
+      <view wx:else class="lobby-status">{{room.mySeatNo != null ? '等待房主开始游戏' : lobbySeated < room.maxPlayers ? '点击空座加入游戏' : '等待开局后观战'}}</view>
     </view>
 
     <view wx:if="{{ruleEditor && room.host}}" class="lobby-rules-overlay" catchtap="closeLobbyRules" catchtouchmove="ignoreTap">
@@ -112,7 +108,7 @@
       </view>
     </view>
   </block>
-  <block wx:elif="{{game.phase === 'ROLE_CONFIRM'}}">
+  <block wx:elif="{{!spectator && game.phase === 'ROLE_CONFIRM'}}">
     <scroll-view class="preparation-scroll" scroll-y="{{true}}" enhanced="{{true}}" bounces="{{false}}" show-scrollbar="{{false}}">
       <view class="identity-body">
     <card-deal-stage wx:if="{{role}}" gameId="{{game.gameId}}" role="{{role}}" busy="{{busy}}"
@@ -126,6 +122,17 @@
     </scroll-view>
   </block>
   <block wx:elif="{{game.phase === 'FINISHED' && !sceneResult}}">
+    <view wx:if="{{spectator}}" class="spectator-settlement-head" style="padding-top:{{spectatorNavTop}}px">
+      <view class="spectator-heading-line" style="max-width:{{spectatorNavWidth}}px">
+        <button class="spectator-settlement-back" bindtap="leaveRoom" disabled="{{busy}}" aria-label="退出观战"><image src="/assets/room-v2/spectator-back.svg" aria-hidden="{{true}}" /></button>
+        <text>游戏结束</text>
+      </view>
+      <view class="spectator-settlement-tools">
+        <text class="muted">房间 {{room.roomCode}} · {{room.maxPlayers}} 人局 · {{game.voteMode === 'DARK' ? '暗票' : '明票'}}</text>
+        <view class="spectator-settlement-badge"><image src="/assets/room-v2/spectator-eye.svg" aria-hidden="{{true}}" /><text>观战中</text></view>
+        <button class="spectator-settlement-history" bindtap="openHistory">历史</button>
+      </view>
+    </view>
     <game-card tone="{{!game.winner ? 'gold' : game.winner === 'GOOD' ? 'good' : 'evil'}}">
       <view class="winner {{!game.winner ? 'gold' : game.winner === 'GOOD' ? 'good' : 'evil'}}">
         {{!game.winner ? '房主已结束本局' : (game.winner === 'GOOD' ? '正义' : '邪恶') + '阵营获胜'}}
@@ -154,22 +161,16 @@
         </view>
       </view>
     </view>
-    <view class="finish-actions actions">
+    <view wx:if="{{!spectator}}" class="finish-actions actions">
       <button wx:if="{{!room.testGame}}" class="btn ghost" bindtap="replay">查看完整复盘</button>
       <button
         wx:if="{{room.host}}"
         class="btn"
-        disabled="{{busy || room.currentPlayers !== room.maxPlayers}}"
+        disabled="{{busy}}"
         bindtap="restart"
       >
         再来一局
       </button>
-      <view
-        class="footer-note"
-        wx:if="{{room.currentPlayers !== room.maxPlayers}}"
-      >
-        人数不足，不能再来一局
-      </view>
       <button class="btn ghost" disabled="{{busy}}" bindtap="leaveRoom">
         退出房间
       </button>
@@ -177,9 +178,9 @@
   </block>
   <round-room wx:else scene="{{roundScene}}" toolbar-locked="{{!!sceneResult}}" guess-enabled="{{canGuessRoles && !busy && !sceneResult}}"
     bind:role="openRoleOverlay" bind:history="openHistory" bind:more="openRoomMore"
-    bind:select="togglePlayer" bind:guess="openRoleGuess" bind:mission="openMissionDetail">
+    bind:select="togglePlayer" bind:guess="openRoleGuess" bind:mission="openMissionDetail" bind:leave="leaveRoom">
     <view slot="notice" wx:if="{{error}}" class="round-notice" bindtap="refresh">{{error}}</view>
-    <view slot="actions">
+    <view wx:if="{{!spectator}}" slot="actions">
       <template is="round-actions" data="{{game, isLeader, busy, teamDraftSupported, teamNominated, teamSyncError, count: selectedIds.length, result: sceneResult, target: assassinationTarget || ladyTarget, targetName}}" />
     </view>
   </round-room>
@@ -197,10 +198,10 @@
   </view>
   <role-guess-sheet wx:if="{{roleGuessSheet && canGuessRoles}}" sheet="{{roleGuessSheet}}" bind:choose="chooseRoleGuess" bind:clear="clearRoleGuess" bind:close="closeRoleGuess" />
   <mission-detail-overlay wx:if="{{missionDetail && !missionResultOpen}}" detail="{{missionDetail}}" bind:close="closeMissionDetail" />
-  <template wx:if="{{sceneResult === 'vote' && resultVisible}}" is="round-vote-result" data="{{vote: voteResult}}" />
+  <template wx:if="{{sceneResult === 'vote' && resultVisible}}" is="round-vote-result" data="{{vote: voteResult, spectator}}" />
   <mission-result-overlay wx:if="{{sceneResult === 'mission' && resultVisible}}" visible="{{true}}"
     missionNo="{{missionResult.missionNo}}" successCount="{{missionResult.successCount}}"
-    failCount="{{missionResult.failCount}}" status="{{missionResult.status}}" bind:confirm="confirmMissionResult" />
+    failCount="{{missionResult.failCount}}" status="{{missionResult.status}}" spectator="{{spectator}}" bind:confirm="confirmMissionResult" />
   <view wx:if="{{roleOverlay && role}}" class="private-overlay" catchtap="ignoreTap">
     <view class="card private-result role-overlay-card">
       <view class="muted small">仅你可见</view>
