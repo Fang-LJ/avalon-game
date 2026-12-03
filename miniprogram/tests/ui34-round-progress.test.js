@@ -188,3 +188,44 @@ test('a displayed spectator result re-arms on foreground only for its own result
   t.mock.timers.tick(1);
   assert.deepEqual(closed, ['mission']);
 });
+
+test('forced result records only totals and never paints player vote checks', () => {
+  const force = { missionNo: 4, proposalNo: 3, approveCount: 10, rejectCount: 0, approved: true, forced: true, votes: [] };
+  const vote = round.voteResult(force, false);
+  assert.equal(vote.forced, true);
+  assert.equal(vote.approveText, undefined);
+  const executing = { ...game, phase: 'MISSION_EXECUTING' };
+  const proposal = { ...force, teamPlayerIds: team, leaderPlayerId: 203, status: 'APPROVED' };
+  const rule = rules(10);
+  const context = round.completionContext({ game: executing, room, rule, timeline: { proposals: [proposal] }, vote });
+  assert.equal(context.key, '7:4:3:forced');
+  const scene = round.scene({ game: executing, room, rule, players, vote, proposal: context.proposal });
+  assert.equal(scene.progress, null);
+  assert.equal(scene.players.some(p => p.actionDone), false);
+  assert.equal(round.shouldShowVote(executing, null, vote), false);
+  assert.equal(round.shouldShowVote(executing, { ...game, phase: 'TEAM_BUILDING' }, vote), true);
+  assert.equal(round.shouldShowVote({ ...executing, phase: 'FINISHED' }, game, vote), false);
+});
+
+for (const spectator of [false, true]) test('forced result auto-closes after 1.5 seconds, spectator=' + spectator, t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  let closed = 0;
+  const page = {
+    ...transition, active: true, data: { spectator, resultVisible: false, voteResult: { forced: true } },
+    setData(update, callback) { Object.assign(this.data, update); callback?.(); },
+    closeVoteResult() { closed++; this.resetRoundResult(); },
+  };
+  page.paintRoundScene({ sceneResult: 'vote' }, '7:4:3:forced');
+  t.mock.timers.tick(500);
+  t.mock.timers.tick(700);
+  page.paintRoundScene({ sceneResult: 'vote' }, '7:4:3:forced');
+  t.mock.timers.tick(799);
+  assert.equal(closed, 0);
+  t.mock.timers.tick(1);
+  assert.equal(closed, 1);
+  page.paintRoundScene({ sceneResult: 'vote' }, '7:5:3:forced');
+  t.mock.timers.tick(500);
+  page.resetRoundResult();
+  t.mock.timers.tick(2000);
+  assert.equal(closed, 1);
+});

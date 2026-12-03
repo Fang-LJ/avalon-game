@@ -14,6 +14,7 @@ const FINISH = {
   THREE_REJECTED_TEAMS: '连续三次组队被否决',
   FIVE_REJECTED_TEAMS: '连续五次组队被否决',
   THREE_FAILED_MISSIONS: '三个任务失败',
+  MERLIN_SURRENDERED: '梅林交牌，刺杀成功',
   MERLIN_ASSASSINATED: '刺客刺中梅林',
   ASSASSINATION_MISSED: '刺客刺杀失败 · 梅林存活',
   EARLY_MERLIN_ASSASSINATED: '提前刺杀命中梅林 · 邪恶获胜',
@@ -96,6 +97,16 @@ const EARLY_ASSASSINATION_PHASES = ['TEAM_BUILDING', 'TEAM_VOTING', 'MISSION_EXE
 function canStartEarlyAssassination(game, role) {
   return !!(game && role && role.roleCode === 'ASSASSIN' && EARLY_ASSASSINATION_PHASES.includes(game.phase));
 }
+function canMerlinSurrender(game, role) {
+  return role?.roleCode === 'MERLIN' && !!game &&
+    (game.phase === 'ASSASSINATION' || EARLY_ASSASSINATION_PHASES.includes(game.phase));
+}
+const MERLIN_SURRENDER_CONFIRMATION = {
+  title: '确认交牌？',
+  content: '交牌后本局将立即结束，邪恶阵营获胜，此操作不可撤销。',
+  confirmText: '确认交牌',
+  dangerFilled: true,
+};
 function revealedEvilIdentities(game) {
   // Phase and role whitelist: never turn a GOOD identity into a public UI mark.
   return game && game.phase === 'ASSASSINATION'
@@ -135,7 +146,7 @@ function rejectionState(game) {
     ? game.maxRejections : 0;
   const count = game && Number.isInteger(game.consecutiveRejections)
     ? Math.max(0, Math.min(max, game.consecutiveRejections)) : 0;
-  return { dots: Array.from({ length: max }, (_, i) => i < count), forced: max > 0 && count === max - 1 };
+  return { dots: Array.from({ length: max }, (_, i) => i < count), forced: max > 0 && count >= max - 1 };
 }
 // Only private /my-role data enters here. Never infer identity from public players.
 function identityMark(player, viewerRole, self = false) {
@@ -261,7 +272,7 @@ function logs(timeline, players, replay = false) {
         .filter((v) => v.choice === 'REJECT')
         .map((v) => v.seatNo)
         .join(' '),
-      statusText: {
+      statusText: p.forced ? '强制发车' : {
         VOTING: '等待全员投票',
         APPROVED: '组队通过',
         REJECTED: '组队未通过',
@@ -320,28 +331,28 @@ function finishedGroups(identities = [], winner) {
   });
 }
 function settlement(game, timeline, endedText = '房主已结束本局') {
-  const tone = { GOOD: 'good', EVIL: 'evil' }[game.winner] || 'ended';
-  const target = game.identities?.find(player => player.playerId === game.assassinationTargetPlayerId);
-  const name = game.finalTargetName || target?.nickname;
-  const seat = game.finalTargetSeatNo || target?.seatNo;
-  const summary = {
-    tone,
-    title: { good: '正义阵营获胜', evil: '邪恶阵营获胜' }[tone] || endedText,
-    reasonText: FINISH[game.finishReason] || game.finishReason || '',
-    targetText: name ? (seat ? seat + '号 · ' : '') + name : '',
-  };
-  if (!Array.isArray(timeline?.missions)) return summary;
+  const tone = game.finishReason === 'HOST_ENDED' ? 'ended' : { GOOD: 'good', EVIL: 'evil' }[game.winner] || 'ended';
+  const merlinSeat = game.identities?.find(player => player.roleCode === 'MERLIN')?.seatNo;
+  const reason = game.finishReason;
+  let reasonText = FINISH[reason] || reason || '';
+  if (reason === 'THREE_FAILED_MISSIONS') reasonText = '破坏三次任务';
+  if (merlinSeat && ['MERLIN_ASSASSINATED', 'EARLY_MERLIN_ASSASSINATED'].includes(reason))
+    reasonText = '刺杀（' + merlinSeat + '号梅林）成功';
+  if (merlinSeat && ['ASSASSINATION_MISSED', 'EARLY_ASSASSINATION_MISSED'].includes(reason))
+    reasonText = '刺杀失败（梅林：' + merlinSeat + '号）';
+  const summary = { tone, title: { good: '亚瑟的忠臣获胜', evil: '莫德雷德的爪牙获胜' }[tone] || endedText, reasonText };
+  if (!Array.isArray(timeline?.missions) || (timeline.gameId != null && timeline.gameId !== game.gameId)) return summary;
   const results = new Map(timeline.missions.map(entry => {
     const mission = entry.mission || entry;
     return [mission.missionNo, mission.status];
   }));
   const rounds = Array.from({ length: 5 }, (_, index) => {
     const status = results.get(index + 1);
-    const tone = status === 'SUCCESS' ? 'success' : status === 'FAILED' ? 'failed' : 'pending';
-    return { number: index + 1, tone, label: { success: '成功', failed: '失败', pending: '未执行' }[tone] };
+    if (status === 'SUCCESS') return { number: index + 1, tone: 'success', label: '成功' };
+    if (status === 'FAILED') return { number: index + 1, tone: 'failed', label: '失败' };
+    return { number: index + 1, tone: 'pending', label: '未执行' };
   });
-  return { ...summary, rounds, success: rounds.filter(round => round.tone === 'success').length,
-    failure: rounds.filter(round => round.tone === 'failed').length };
+  return { ...summary, rounds };
 }
 function missionDetail(timeline, players, missionNo) {
   if (!timeline || !Number.isInteger(missionNo) || missionNo < 1 || missionNo > 5) return null;
@@ -358,10 +369,11 @@ function missionDetail(timeline, players, missionNo) {
   return { missionNo, proposalId: proposal.proposalId, proposalNo: proposal.proposalNo,
     leaderText: view.leaderText, teamSeatText: view.teamSeatText, approveText: view.approveText,
     rejectText: view.rejectText, status: mission.status,
-    ...(proposal.dark ? { dark: true, approveCount: proposal.approveCount, rejectCount: proposal.rejectCount } : {}),
+    ...(proposal.forced ? { forced: true } : {}),
+    ...(proposal.dark || proposal.forced ? { dark: !!proposal.dark, approveCount: proposal.approveCount, rejectCount: proposal.rejectCount } : {}),
     cards: cards.map(({ index, type }) => ({ index, type })) };
 }
-const RULES_TEXT = '5–10 人 · 后端自动裁定。队长选人，全员严格过半通过后执行任务；正义只能出成功，邪恶可出成功或失败。三个任务失败或必做轮提案被否决：邪恶获胜。三个成功后刺杀梅林决定胜负；刺客也可提前发动刺杀。进入刺杀后所有邪恶身份公开，不能返回任务，刺中梅林邪恶胜，否则正义胜。7 人以上第 4 任务需 2 张失败票。仅 10 人局在第 2/3/4 任务后使用湖中仙女。梅林看不到莫德雷德；派西维尔看到梅林/莫甘娜；刺杀前奥伯伦与邪恶同伴互不可见。';
+const RULES_TEXT = '5–10 人 · 后端自动裁定。队长选人，普通提案经全员严格过半同意后执行；同一任务的第 3 或第 5 次提案按本局设置免投票直接执行。正义只能出成功，邪恶可出成功或失败。三个任务失败时邪恶获胜；三个任务成功后刺杀梅林决定胜负。刺客可提前刺杀，梅林也可提前交牌，交牌时邪恶获胜。进入刺杀后所有邪恶身份公开，不能返回任务，刺中梅林邪恶胜，否则正义胜。7 人以上第 4 任务需 2 张失败票。仅 10 人局在第 2/3/4 任务后使用湖中仙女。梅林看不到莫德雷德；派西维尔看到梅林/莫甘娜；刺杀前奥伯伦与邪恶同伴互不可见。';
 function showRules() {
   wx.showModal({
     title: '规则与角色说明',
@@ -385,6 +397,8 @@ module.exports = {
   privateKnowledge,
   identityMark,
   canStartEarlyAssassination,
+  canMerlinSurrender,
+  MERLIN_SURRENDER_CONFIRMATION,
   revealedEvilIdentities,
   revealedEvilMark,
   assassinationPlayerState,

@@ -10,12 +10,12 @@
     <scroll-view class="detail-scroll" scroll-y="{{true}}">
       <view class="detail-scroll-content">
         <view class="detail-proposal-title">第 {{detail.missionNo}} 轮 · 第 {{detail.proposalNo}} 次提案</view>
-        <view class="muted small">通过提案</view>
+        <view class="muted small">{{detail.forced ? '强制发车' : '通过提案'}}</view>
         <view class="detail-fields">
           <text class="muted">队长</text><text class="detail-value">{{detail.leaderText}}</text>
           <text class="muted">队伍</text><text class="detail-value">{{detail.teamSeatText}}</text>
-          <text class="good">同意</text><text class="detail-value good">{{detail.dark ? detail.approveCount + '票' : detail.approveText || '无'}}</text>
-          <text class="evil">反对</text><text class="detail-value evil">{{detail.dark ? detail.rejectCount + '票' : detail.rejectText || '无'}}</text>
+          <text class="good">同意</text><text class="detail-value good">{{detail.dark || detail.forced ? detail.approveCount + '票' : detail.approveText || '无'}}</text>
+          <text class="evil">反对</text><text class="detail-value evil">{{detail.dark || detail.forced ? detail.rejectCount + '票' : detail.rejectText || '无'}}</text>
         </view>
         <view class="detail-cards-title muted small">任务结果</view>
         <view class="detail-cards">

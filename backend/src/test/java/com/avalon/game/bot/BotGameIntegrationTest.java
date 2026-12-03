@@ -417,6 +417,37 @@ class BotGameIntegrationTest {
         assertTrue(repository.activeGameForUser(host).isEmpty());
         assertEquals(0,context.getBean(MeService.class).games(host,1,10,null).total());
     }
+    @Test void botCaptainDispatchesTheMandatoryTeamAndBotsSubmitMissionsInsteadOfVotes() {
+        long id = rooms.create(host, 5, null, new RoomRules("OPEN", 3, "SEQUENTIAL")).roomId();
+        for (int i = 0; i < 4; i++) rooms.addBot(host, id);
+        games.start(host, id);
+        games.confirmRole(host, id);
+        for (int i = 0; i < 4; i++) bots.act(id);
+        var home = repository.player(id, host).orElseThrow();
+        repository.updateAfterRejectedTeam(id, 1, 0, home.id());
+        var team = repository.gamePlayers(id).stream().filter(p -> p.userId() != host)
+                .limit(2).map(GamePlayerRow::id).toList();
+        var strategy = context.getBean(BotStrategy.class);
+        org.mockito.Mockito.doReturn(VoteChoice.REJECT).when(strategy).vote();
+
+        games.submitTeam(host, id, team);
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            games.vote(host, id, VoteChoice.REJECT);
+            for (int i = 0; i < 4; i++) bots.act(id);
+            assertEquals(Phase.TEAM_BUILDING, repository.game(id, false).orElseThrow().phase());
+            bots.act(id);
+        }
+        var forced = games.state(host, id);
+        assertEquals("MISSION_EXECUTING", forced.phase());
+        assertTrue(forced.latestVoteResult().forced());
+        assertEquals(5, forced.latestVoteResult().approveCount());
+        var proposal = repository.proposals(id).getLast();
+        for (int i = 0; i < 2; i++) bots.act(id);
+        assertEquals(0, repository.voteCount(proposal.id()));
+        var mission = repository.missions(id).getFirst();
+        assertTrue(repository.actionCount(mission.id()) >= 1);
+    }
+
     @Test void allSuccessTenPlayerGameUsesOneLadyInspectionBeforeAssassination() {
         BotStrategy strategy=context.getBean(BotStrategy.class);
         org.mockito.Mockito.doReturn(VoteChoice.APPROVE).when(strategy).vote();

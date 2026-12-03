@@ -87,7 +87,7 @@ class GameServiceStateMachineTest {
 
     @Test void fifthRejectedProposalIsPersistedThenFinishesForEvil() {
         GameRow game = game(2, 0, 0, Phase.TEAM_VOTING, 5, 4);
-        ProposalRow proposal = new ProposalRow(60, 50, 2, 5, 101, List.of(101L, 102L, 103L), "VOTING", 0, 0);
+        ProposalRow proposal = new ProposalRow(60, 50, 2, 5, 101, List.of(101L, 102L, 103L), "VOTING", 0, 0, false);
         prepareContext(game, players.get(1));
         when(repository.currentProposal(50, 2, 5)).thenReturn(Optional.of(proposal));
         when(repository.players(50)).thenReturn(players);
@@ -103,7 +103,7 @@ class GameServiceStateMachineTest {
 
     @Test void approvedProposalCreatesOneMissionReferencingTheProposal() {
         GameRow game = game(1, 0, 0, Phase.TEAM_VOTING);
-        ProposalRow proposal = new ProposalRow(60, 50, 1, 1, 101, List.of(101L, 102L), "VOTING", 0, 0);
+        ProposalRow proposal = new ProposalRow(60, 50, 1, 1, 101, List.of(101L, 102L), "VOTING", 0, 0, false);
         prepareContext(game, players.get(1));
         when(repository.currentProposal(50, 1, 1)).thenReturn(Optional.of(proposal));
         when(repository.players(50)).thenReturn(players);
@@ -119,7 +119,7 @@ class GameServiceStateMachineTest {
 
     @Test void duplicateVoteAndMissionActionAreRejected() {
         GameRow voting = game(1, 0, 0, Phase.TEAM_VOTING);
-        ProposalRow proposal = new ProposalRow(60, 50, 1, 1, 101, List.of(101L, 102L), "VOTING", 0, 0);
+        ProposalRow proposal = new ProposalRow(60, 50, 1, 1, 101, List.of(101L, 102L), "VOTING", 0, 0, false);
         prepareContext(voting, players.get(1));
         when(repository.currentProposal(50, 1, 1)).thenReturn(Optional.of(proposal));
         doThrow(new DuplicateKeyException("duplicate")).when(repository).insertVote(60, 102, VoteChoice.APPROVE);
@@ -214,7 +214,7 @@ class GameServiceStateMachineTest {
         prepareContext(game, actor);
         MissionRow mission = new MissionRow(70, 50, game.missionNo(), 60, 1, 1, null, null, "EXECUTING");
         ProposalRow proposal = new ProposalRow(60, 50, game.missionNo(), game.proposalNo(), 101,
-                List.of(102L), "APPROVED", 3, 2);
+                List.of(102L), "APPROVED", 3, 2, false);
         when(repository.currentMission(50, game.missionNo())).thenReturn(Optional.of(mission));
         when(repository.proposal(60)).thenReturn(Optional.of(proposal));
         when(repository.actionCount(70)).thenReturn(1);

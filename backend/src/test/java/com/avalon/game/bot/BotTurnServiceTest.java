@@ -48,7 +48,7 @@ class BotTurnServiceTest {
     }
     @Test void votesSkipBotsAlreadySubmittedAndUseTheStrategy() {
         phase(Phase.TEAM_VOTING);
-        when(repository.currentProposal(50,1,1)).thenReturn(Optional.of(new ProposalRow(60,50,1,1,2,List.of(1L,2L),"VOTING",0,0)));
+        when(repository.currentProposal(50,1,1)).thenReturn(Optional.of(new ProposalRow(60,50,1,1,2,List.of(1L,2L),"VOTING",0,0, false)));
         when(repository.hasVote(60,2)).thenReturn(true);
         when(strategy.vote()).thenReturn(VoteChoice.REJECT);
         service.act(50); verify(games).vote(103,50,VoteChoice.REJECT); verifyNoMoreInteractions(games);
@@ -56,7 +56,7 @@ class BotTurnServiceTest {
     }
     @Test void missionOnlyUsesAssignedBotAlignmentAndSkipsNonMembersAndDuplicateActions() {
         phase(Phase.MISSION_EXECUTING);
-        when(repository.currentProposal(50,1,1)).thenReturn(Optional.of(new ProposalRow(60,50,1,1,2,List.of(1L,2L),"APPROVED",5,0)));
+        when(repository.currentProposal(50,1,1)).thenReturn(Optional.of(new ProposalRow(60,50,1,1,2,List.of(1L,2L),"APPROVED",5,0, false)));
         when(repository.currentMission(50,1)).thenReturn(Optional.of(new MissionRow(70,50,1,60,2,1,null,null,"EXECUTING")));
         when(strategy.mission(Alignment.EVIL)).thenReturn(MissionChoice.FAIL);
         service.act(50); verify(games).mission(102,50,MissionChoice.FAIL);

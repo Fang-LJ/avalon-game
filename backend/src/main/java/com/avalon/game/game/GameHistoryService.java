@@ -85,13 +85,13 @@ public class GameHistoryService {
             boolean resolved = "APPROVED".equals(p.status()) || "REJECTED".equals(p.status());
             return new PublicProposal(p.id(), p.missionNo(), p.proposalNo(), leader.id(), leader.seatNo(),
                     leader.nickname(), p.teamPlayerIds(), seats, p.status(), resolved ? p.approveCount() : null,
-                    resolved ? p.rejectCount() : null, resolved && game.rules().openVotes() ? repository.votes(p.id()) : List.of());
+                    resolved ? p.rejectCount() : null, p.forced(), resolved && game.rules().openVotes() && !p.forced() ? repository.votes(p.id()) : List.of());
         }).toList();
     }
 
     public record PublicProposal(long proposalId, int missionNo, int proposalNo, long leaderPlayerId,
                                  int leaderSeatNo, String leaderNickname, List<Long> teamPlayerIds, List<Integer> teamSeatNos,
-                                 String status, Integer approveCount, Integer rejectCount, List<VoteView> votes) {}
+                                 String status, Integer approveCount, Integer rejectCount, boolean forced, List<VoteView> votes) {}
     public record PublicLadyAction(int sequenceNo, int missionNo, long holderPlayerId, Integer holderSeatNo,
                                    long targetPlayerId, Integer targetSeatNo) {}
     public record PrivateLadyInspection(int sequenceNo, long holderPlayerId, long targetPlayerId,

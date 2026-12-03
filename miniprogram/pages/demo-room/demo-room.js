@@ -13,7 +13,7 @@ Page({
   ...roomConfirmation,
   ...resultTransition,
   data: { roomConfirmation: null, room: null, game: null, role: null, displayPlayers: [], selectedIds: [], entries: [],
-    rule: ui.rules(5), overlayTop: 68, canEarlyAssassination: false, error: '', isLeader: false,
+    rule: ui.rules(5), overlayTop: 68, canEarlyAssassination: false, canMerlinSurrender: false, error: '', isLeader: false,
     missionResultOpen: false, missionResult: null, voteResult: null, sceneResult: '', resultVisible: false, roundScene: null,
     historyOpen: false, moreMenuOpen: false, missionDetail: null,
     roleOverlay: false, targetId: null, targetName: '', finishedGroups: [], finished: null,
@@ -66,10 +66,11 @@ Page({
     const key = game ? `${game.gameId}:${game.phase}:${game.missionNo}:${game.proposalNo}` : 'waiting';
     const changed = key !== this.stageKey; this.stageKey = key;
     const result = game && game.latestMissionResult;
-    const missionResultOpen = !!(result && result.missionNo > this.resultAck);
+    const surrendered = game?.finishReason === 'MERLIN_SURRENDERED';
+    const missionResultOpen = !surrendered && !!(result && result.missionNo > this.resultAck);
     const resolved = timeline.proposals.filter(p => p.status === 'APPROVED' || p.status === 'REJECTED').at(-1);
     const vote = resolved && round.voteResult({ ...resolved, approved: resolved.status === 'APPROVED' }, dark);
-    const voteResult = vote && round.voteIndex(vote) > this.voteAck ? vote : null;
+    const voteResult = vote && !surrendered && (!vote.forced || game.phase !== 'FINISHED') && round.voteIndex(vote) > this.voteAck ? vote : null;
     const sceneResult = voteResult ? 'vote' : missionResultOpen ? 'mission' : '';
     const selectedIds = game && game.phase === 'TEAM_BUILDING'
       ? (changed ? [] : this.data.selectedIds) : game && game.phase === 'ASSASSINATION'
@@ -100,6 +101,7 @@ Page({
     if (game && !sceneResult) this.lastActionBoard = round.rememberActionBoard(game, roundScene, this.lastActionBoard);
     this.paintRoundScene({ revision, room, roomRulesText: ruleSummary(room), game, role: projectedRole, displayPlayers, isLeader, selectedIds,
       canEarlyAssassination: !!game && game.assassin && ['TEAM_BUILDING', 'TEAM_VOTING', 'MISSION_EXECUTING'].includes(game.phase) && !sceneResult,
+      canMerlinSurrender: ui.canMerlinSurrender(game, role),
       entries: ui.liveLogs(timeline, room.players), missionResult: result, missionResultOpen, voteResult, sceneResult, roundScene,
       mySeatNo,
       publicRoleCard: game?.phase === 'FINISHED' ? this.data.publicRoleCard : null,
@@ -188,11 +190,17 @@ Page({
   ignoreTap() {},
   assassinate() { this.act({ type: 'ASSASSINATE', targetId: this.data.targetId }); },
   earlyAssassination() { if (!this.active || !this.data.canEarlyAssassination) return; this.closeMore(); this.confirmAction('提前刺杀', '立即进入刺杀阶段。刺错会让正义获胜，是否继续？', () => this.act({ type: 'EARLY_ASSASSINATION' })); },
-  confirmAction(title, content, callback) {
+  surrenderMerlin() {
+    if (!this.active || this.data.sceneResult || !this.data.canMerlinSurrender) return;
+    this.closeMore();
+    this.confirmAction(ui.MERLIN_SURRENDER_CONFIRMATION.title, ui.MERLIN_SURRENDER_CONFIRMATION.content,
+      () => this.act({ type: 'MERLIN_SURRENDER' }), ui.MERLIN_SURRENDER_CONFIRMATION);
+  },
+  confirmAction(title, content, callback, options = {}) {
     if (this.confirmingAction || !this.engine) return;
     this.confirmingAction = true; this.cancelBot();
     const engine = this.engine;
-    this.showRoomConfirmation({ title, content, success: result => {
+    this.showRoomConfirmation({ ...options, title, content, success: result => {
       if (engine !== this.engine) return;
       this.confirmingAction = false;
       if (!this.active) return;

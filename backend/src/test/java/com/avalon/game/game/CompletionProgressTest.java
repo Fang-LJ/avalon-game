@@ -43,7 +43,7 @@ class CompletionProgressTest {
     }
     void proposal() {
         when(repository.currentProposal(1, 1, 1)).thenReturn(Optional.of(new ProposalRow(21, 1,
-                1, 1, 11, List.of(11L, 12L), "VOTING", 0, 0)));
+                1, 1, 11, List.of(11L, 12L), "VOTING", 0, 0, false)));
     }
     void mission() {
         when(repository.currentMission(1, 1)).thenReturn(Optional.of(new MissionRow(31, 1,
@@ -79,7 +79,7 @@ class CompletionProgressTest {
         phase(Phase.TEAM_VOTING); proposal();
         when(repository.voteCount(21)).thenReturn(1);
         when(repository.latestResolvedProposal(1)).thenReturn(Optional.of(new ProposalRow(20, 1,
-                1, 1, 11, List.of(11L, 12L), "REJECTED", 2, 3)));
+                1, 1, 11, List.of(11L, 12L), "REJECTED", 2, 3, false)));
         when(repository.votes(20)).thenReturn(List.of(new VoteView(11, 1, "玩家1", VoteChoice.REJECT)));
         var state = games.state(101, 1);
         assertTrue(state.votes().isEmpty());

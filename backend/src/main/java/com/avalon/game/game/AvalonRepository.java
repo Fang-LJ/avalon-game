@@ -48,7 +48,7 @@ public class AvalonRepository {
             rs.getBoolean("role_confirmed"), rs.getBoolean("is_online"), rs.getObject("left_at", LocalDateTime.class));
     private static final RowMapper<ProposalRow> PROPOSAL = (rs, n) -> new ProposalRow(rs.getLong("id"), rs.getLong("game_id"),
             rs.getInt("mission_no"), rs.getInt("proposal_no"), rs.getLong("leader_game_player_id"),
-            parseTeam(rs.getString("team_player_ids")), rs.getString("status"), rs.getInt("approve_count"), rs.getInt("reject_count"));
+            parseTeam(rs.getString("team_player_ids")), rs.getString("status"), rs.getInt("approve_count"), rs.getInt("reject_count"), rs.getBoolean("forced_approved"));
     private static final RowMapper<MissionRow> MISSION = (rs, n) -> new MissionRow(rs.getLong("id"), rs.getLong("game_id"),
             rs.getInt("mission_no"), rs.getLong("approved_proposal_id"), rs.getInt("required_players"),
             rs.getInt("fail_threshold"), (Integer) rs.getObject("success_count"), (Integer) rs.getObject("fail_count"),
@@ -337,6 +337,10 @@ public class AvalonRepository {
         jdbc.update("update t_avalon_proposal set status=?,approve_count=?,reject_count=?,resolved_at=now() where id=?",
                 approved ? "APPROVED" : "REJECTED", approveCount, rejectCount, proposalId);
     }
+    public void forceApproveProposal(long proposalId, int playerCount) {
+        jdbc.update("update t_avalon_proposal set status='APPROVED',approve_count=?,reject_count=0,forced_approved=true,resolved_at=now() where id=?",
+                playerCount, proposalId);
+    }
     public void insertVote(long proposalId, long gamePlayerId, VoteChoice choice) {
         jdbc.update("insert into t_avalon_vote(proposal_id,game_player_id,vote_choice,created_at) values (?,?,?,now())",
                 proposalId, gamePlayerId, choice.name());
@@ -428,7 +432,7 @@ public class AvalonRepository {
         }
     }
     public record ProposalRow(long id, long gameId, int missionNo, int proposalNo, long leaderGamePlayerId,
-                              List<Long> teamPlayerIds, String status, int approveCount, int rejectCount) {}
+                              List<Long> teamPlayerIds, String status, int approveCount, int rejectCount, boolean forced) {}
     public record VoteRow(long id, long proposalId, long gamePlayerId, VoteChoice choice) {}
     public record MissionRow(long id, long gameId, int missionNo, long approvedProposalId, int requiredPlayers,
                              int failThreshold, Integer successCount, Integer failCount, String status) {}

@@ -203,10 +203,15 @@ public class GameService {
         GameRuleConfig config = GameRuleConfig.forPlayers(c.game.playerCount());
         GameActionPolicy.requireTeamSize(playerIds, config.teamSize(c.game.missionNo()));
         requireDraftMembers(gameId, playerIds, config.teamSize(c.game.missionNo()));
-        repository.insertProposal(gameId, c.game.missionNo(), c.game.proposalNo(), c.player.id(),
+        long proposalId = repository.insertProposal(gameId, c.game.missionNo(), c.game.proposalNo(), c.player.id(),
                 playerIds.stream().sorted().toList());
-        repository.setPhase(gameId, Phase.TEAM_VOTING);
-        events.publish(gameId, "TEAM_SUBMITTED");
+        if (c.game.rejections() >= c.game.rules().maxRejections() - 1) {
+            repository.forceApproveProposal(proposalId, c.game.playerCount());
+            beginMission(c.game, proposalId, config);
+        } else {
+            repository.setPhase(gameId, Phase.TEAM_VOTING);
+            events.publish(gameId, "TEAM_SUBMITTED");
+        }
         return state(userId, gameId);
     }
 
@@ -247,14 +252,10 @@ public class GameService {
             boolean approved = GameRulesEngine.teamApproved(approvals, playerCount);
             repository.resolveProposal(proposal.id(), approved, approvals, playerCount - approvals);
             if (approved) {
-                GameRuleConfig config = GameRuleConfig.forPlayers(playerCount);
-                repository.insertMission(gameId, c.game.missionNo(), proposal.id(), config.teamSize(c.game.missionNo()),
-                        config.failThreshold(c.game.missionNo()));
-                repository.setPhase(gameId, Phase.MISSION_EXECUTING);
-                events.publish(gameId, "TEAM_APPROVED");
-                events.publish(gameId, "MISSION_STARTED");
+                beginMission(c.game, proposal.id(), GameRuleConfig.forPlayers(playerCount));
             } else {
                 int rejections = c.game.rejections() + 1;
+                // Only an already-open final ballot from a pre-upgrade game can reach this branch.
                 if (rejections >= c.game.rules().maxRejections()) {
                     repository.finish(gameId, Winner.EVIL, rejections == 3 ? "THREE_REJECTED_TEAMS" : "FIVE_REJECTED_TEAMS", null);
                     events.publish(gameId, "GAME_FINISHED");
@@ -268,6 +269,14 @@ public class GameService {
             events.publish(gameId, "VOTE_PROGRESS_UPDATED");
         }
         return state(userId, gameId);
+    }
+
+    private void beginMission(GameRow game, long proposalId, GameRuleConfig config) {
+        int missionNo = game.missionNo();
+        repository.insertMission(game.id(), missionNo, proposalId, config.teamSize(missionNo), config.failThreshold(missionNo));
+        repository.setPhase(game.id(), Phase.MISSION_EXECUTING);
+        events.publish(game.id(), "TEAM_APPROVED");
+        events.publish(game.id(), "MISSION_STARTED");
     }
 
     @Transactional
@@ -393,6 +402,16 @@ public class GameService {
     }
 
     @Transactional
+    public GameState surrenderMerlin(long userId, long gameId) {
+        Context c = context(userId, gameId, true);
+        GameActionPolicy.requireMerlinSurrender(c.player.role(), c.game.status(), c.game.phase());
+        repository.finish(gameId, Winner.EVIL, "MERLIN_SURRENDERED", null);
+        assassinationDrafts.clear(gameId);
+        events.publish(gameId, "GAME_FINISHED");
+        return state(userId, gameId);
+    }
+
+    @Transactional
     public RoomService.RoomView restart(long userId, long gameId) {
         Context c = context(userId, gameId, true);
         GameActionPolicy.requirePhase(c.game.phase(), Phase.FINISHED);
@@ -476,8 +495,8 @@ public class GameService {
                 ? repository.missionSubmittedPlayerIds(mission.id()) : List.of();
         ProposalRow latestResolved = repository.latestResolvedProposal(gameId).orElse(null);
         TeamVoteResult latestVoteResult = latestResolved == null ? null : new TeamVoteResult(latestResolved.missionNo(),
-                latestResolved.proposalNo(), "APPROVED".equals(latestResolved.status()), latestResolved.approveCount(), latestResolved.rejectCount(),
-                c.game.rules().openVotes() ? repository.votes(latestResolved.id()) : List.of());
+                latestResolved.proposalNo(), "APPROVED".equals(latestResolved.status()), latestResolved.approveCount(), latestResolved.rejectCount(), latestResolved.forced(),
+                c.game.rules().openVotes() && !latestResolved.forced() ? repository.votes(latestResolved.id()) : List.of());
         List<PublicIdentity> identities = c.game.phase() == Phase.FINISHED ? repository.gamePlayerIdentities(gameId).stream()
                 .map(gp -> new PublicIdentity(gp.id(), Objects.requireNonNull(gp.seatNo()), gp.nickname(), gp.avatarUrl(),
                         gp.role().name(), gp.role().label(), gp.alignment().name(), gp.isBot()))
@@ -577,7 +596,7 @@ public class GameService {
     public record MyRoleView(String roleCode, String roleName, String alignmentCode, String alignmentName,
                              boolean confirmed, String instruction, List<RoleVisibilityService.VisiblePlayer> visiblePlayers) {}
     public record MissionResult(int missionNo, Integer successCount, Integer failCount, String status) {}
-    public record TeamVoteResult(int missionNo, int proposalNo, boolean approved, int approveCount, int rejectCount, List<VoteView> votes) {}
+    public record TeamVoteResult(int missionNo, int proposalNo, boolean approved, int approveCount, int rejectCount, boolean forced, List<VoteView> votes) {}
     public record PublicIdentity(long playerId, int seatNo, String nickname, String avatarUrl,
                                  String roleCode, String roleName, String alignment, boolean isBot) {}
     public record RevealedIdentity(long playerId, int seatNo, String nickname, String roleCode, String roleName) {}

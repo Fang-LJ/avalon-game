@@ -621,7 +621,8 @@ class RoomRulesIntegrationTest {
         long watcher = newMember("watch-close");
         var room = rooms.current(host);
         rooms.join(watcher, room.roomCode(), null);
-        for (int i = 0; i < 3; i++) { propose(); vote(false); }
+        var merlin = players.stream().filter(p -> p.role() == Role.MERLIN).findFirst().orElseThrow();
+        games.surrenderMerlin(merlin.userId(), id);
         assertEquals("FINISHED", state().phase());
         var jwt = mock(JwtService.class);
         var json = new ObjectMapper();
@@ -899,41 +900,66 @@ class RoomRulesIntegrationTest {
         catch (BusinessException e) { return e.getCode(); }
     }
 
-    @ParameterizedTest @CsvSource({"OPEN,5,SEQUENTIAL", "DARK,3,RANDOM"})
-    void everyBallotStillRequiredAndDarkDirectionsStayPrivateThroughReplay(String mode, int limit, String leaders) {
-        start(5, new RoomRules(mode, limit, leaders));
-        int expectedDetails = mode.equals("OPEN") ? 5 : 0;
-        for (int attempt = 1; attempt <= limit; attempt++) {
+    @ParameterizedTest @CsvSource({"OPEN,5,SEQUENTIAL,5", "DARK,3,RANDOM,6", "OPEN,3,RANDOM,7", "DARK,5,SEQUENTIAL,8", "OPEN,5,RANDOM,9", "DARK,3,SEQUENTIAL,10"})
+    void ordinaryVotesStayPrivateAndForcedDispatchCreatesNoBallots(String mode, int limit, String leaders, int count) {
+        start(count, new RoomRules(mode, limit, leaders));
+        int expectedDetails = mode.equals("OPEN") ? count : 0;
+        for (int attempt = 1; attempt < limit; attempt++) {
             assertEquals(attempt, state().proposalNo());
             assertEquals(limit, state().maxRejections());
-            long leader = state().leaderPlayerId();
             propose();
-            for (var p : players.subList(0, 4)) games.vote(p.userId(), id, VoteChoice.REJECT);
+            for (var p : players.subList(0, count - 1)) games.vote(p.userId(), id, VoteChoice.REJECT);
             var partial = state();
             assertEquals("TEAM_VOTING", partial.phase());
-            assertEquals(4, partial.votedPlayerIds().size());
+            assertEquals(count - 1, partial.votedPlayerIds().size());
             assertTrue(partial.votes().isEmpty());
             var live = history.timeline(host, id).proposals().getLast();
             assertTrue(live.votes().isEmpty());
             assertNull(live.rejectCount());
             games.vote(players.getLast().userId(), id, VoteChoice.APPROVE);
             var result = state().latestVoteResult();
-            assertEquals(4, result.rejectCount());
+            assertEquals(count - 1, result.rejectCount());
             assertEquals(1, result.approveCount());
             assertEquals(expectedDetails, result.votes().size());
             assertEquals(expectedDetails, history.timeline(host, id).proposals().getLast().votes().size());
-            if (attempt == limit) assertEquals(leader, state().leaderPlayerId());
+            assertFalse(result.forced());
         }
-        assertEquals("EVIL", state().winner());
-        assertEquals(limit == 3 ? "THREE_REJECTED_TEAMS" : "FIVE_REJECTED_TEAMS", state().finishReason());
-        assertEquals(expectedDetails, state().votes().size());
+        var before = state();
+        long leader = member(before.leaderPlayerId()).userId();
+        var team = players.stream().limit(before.requiredTeamSize()).map(GamePlayerRow::id).toList();
+        var nonLeader = players.stream().filter(p -> p.userId() != leader).findFirst().orElseThrow();
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () -> games.submitTeam(nonLeader.userId(), id, team)).getCode());
+        assertThrows(BusinessException.class, () -> games.submitTeam(leader, id, team.subList(1, team.size())));
+        var draft = games.updateTeamDraft(leader, id, new GameService.TeamDraftRequest(team, before.missionNo(),
+                before.proposalNo(), before.leaderPlayerId(), before.teamDraft().revision()));
+        assertEquals("STALE_DRAFT", assertThrows(BusinessException.class, () -> games.submitTeam(leader, id,
+                new GameService.TeamRequest(team, before.missionNo(), before.proposalNo(), before.leaderPlayerId(), draft.revision() - 1))).getCode());
+        var dispatched = games.submitTeam(leader, id, new GameService.TeamRequest(team, before.missionNo(),
+                before.proposalNo(), before.leaderPlayerId(), draft.revision()));
+        assertEquals("MISSION_EXECUTING", dispatched.phase());
+        assertTrue(dispatched.latestVoteResult().forced());
+        assertEquals(count, dispatched.latestVoteResult().approveCount());
+        assertEquals(0, dispatched.latestVoteResult().rejectCount());
+        assertEquals(0, dispatched.voteCount());
+        assertTrue(dispatched.votedPlayerIds().isEmpty());
+        assertTrue(dispatched.latestVoteResult().votes().isEmpty());
+        assertThrows(BusinessException.class, () -> games.vote(leader, id, VoteChoice.APPROVE));
+        assertThrows(BusinessException.class, () -> games.submitTeam(leader, id, team));
+        var recorded = history.timeline(host, id).proposals().getLast();
+        assertTrue(recorded.forced());
+        assertEquals(team.size(), recorded.teamSeatNos().size());
+        assertTrue(recorded.votes().isEmpty());
+        assertEquals(0, repo.voteCount(recorded.proposalId()));
+        assertEquals(1, repo.missions(id).size());
+        completeMission();
+        assertEquals(0, state().consecutiveRejections());
+        var merlin = players.stream().filter(p -> p.role() == Role.MERLIN).findFirst().orElseThrow();
+        games.surrenderMerlin(merlin.userId(), id);
         var replay = history.replay(host, id);
         assertEquals(mode, replay.voteMode());
-        for (var proposal : replay.proposals()) {
-            assertEquals(expectedDetails, proposal.votes().size());
-            assertEquals(List.of(1, 2), proposal.teamSeatNos());
-            assertEquals(5, repo.votes(proposal.proposalId()).size());
-        }
+        assertTrue(replay.proposals().getLast().forced());
+        assertTrue(replay.proposals().getLast().votes().isEmpty());
+        assertEquals(1, replay.missions().size());
         var rematch = games.restart(host, id);
         assertEquals(mode, rematch.voteMode());
         assertEquals(limit, rematch.maxRejections());
@@ -954,7 +980,7 @@ class RoomRulesIntegrationTest {
         for (int i = 0; i < 5; i++) {
             assertEquals(order.get(i), state().leaderPlayerId());
             propose();
-            vote(i == 4);
+            if (i < 4) vote(false);
         }
         assertEquals("MISSION_EXECUTING", state().phase());
         assertEquals(order.getLast(), state().leaderPlayerId());
@@ -972,7 +998,7 @@ class RoomRulesIntegrationTest {
         var order = repo.game(id,false).orElseThrow().leaderOrder();
         assertEquals(GameRulesEngine.initialLadyHolderSeat(state().leaderSeatNo(), 10), state().ladyHolderSeatNo());
         for (int i = 0; i < 2; i++) { propose(); vote(false); }
-        propose(); vote(true); completeMission();
+        propose(); completeMission();
         assertEquals(2, state().missionNo());
         assertEquals(1, state().proposalNo());
         assertEquals(order.get(3), state().leaderPlayerId());
@@ -987,6 +1013,127 @@ class RoomRulesIntegrationTest {
         assertEquals(3, state().missionNo());
         assertEquals(order.get(4), state().leaderPlayerId());
         assertEquals(order, new AvalonRepository(context.getBean(JdbcTemplate.class)).game(id,false).orElseThrow().leaderOrder());
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"TEAM_BUILDING", "TEAM_VOTING", "MISSION_EXECUTING", "LADY_OF_LAKE", "ASSASSINATION"})
+    void onlyMerlinCanSurrenderInEveryActivePhase(String phase) {
+        start(10, new RoomRules("OPEN", 3, "RANDOM"));
+        long spectator = newMember("surrender-viewer");
+        rooms.join(spectator, rooms.current(host).roomCode(), null);
+        var merlin = players.stream().filter(p -> p.role() == Role.MERLIN).findFirst().orElseThrow();
+        var assassin = players.stream().filter(p -> p.role() == Role.ASSASSIN).findFirst().orElseThrow();
+        switch (phase) {
+            case "TEAM_VOTING" -> {
+                propose();
+                games.vote(host, id, VoteChoice.APPROVE);
+            }
+            case "MISSION_EXECUTING" -> { propose(); vote(true); }
+            case "LADY_OF_LAKE" -> { playMission(false); playMission(false); }
+            case "ASSASSINATION" -> {
+                games.startAssassination(assassin.userId(), id);
+                games.selectAssassinationTarget(assassin.userId(), id, merlin.id());
+            }
+            default -> {}
+        }
+        assertEquals(phase, state().phase());
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () -> games.surrenderMerlin(assassin.userId(), id)).getCode());
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () -> games.surrenderMerlin(spectator, id)).getCode());
+        var proposals = repo.proposals(id);
+        var missions = repo.missions(id);
+        var ending = games.surrenderMerlin(merlin.userId(), id);
+        assertEquals("FINISHED", ending.phase());
+        assertEquals("EVIL", ending.winner());
+        assertEquals("MERLIN_SURRENDERED", ending.finishReason());
+        assertNull(ending.finalTargetSeatNo());
+        assertNotNull(repo.game(id, false).orElseThrow().finishedAt());
+        assertEquals(proposals, repo.proposals(id));
+        assertEquals(missions, repo.missions(id));
+        assertEquals("MERLIN_SURRENDERED", games.state(spectator, id).finishReason());
+        assertEquals("MERLIN_SURRENDERED", history.replay(merlin.userId(), id).finishReason());
+        assertEquals("INVALID_PHASE", assertThrows(BusinessException.class, () -> games.surrenderMerlin(merlin.userId(), id)).getCode());
+        var me = new com.avalon.game.me.MeService(repo, context.getBean(JdbcTemplate.class));
+        assertEquals(1, me.stats(merlin.userId()).totalGames());
+        long next = games.returnToLobby(host, id).roomId();
+        assertThrows(BusinessException.class, () -> games.surrenderMerlin(merlin.userId(), id));
+        assertEquals("WAITING", rooms.current(spectator).status());
+        assertEquals(next, rooms.current(merlin.userId()).roomId());
+    }
+
+    @Test void merlinHostCannotSurrenderBeforePlayAndCanOncePlayStarts() {
+        var waiting = rooms.create(host, 5, null, new RoomRules("OPEN", 3, "SEQUENTIAL"), true);
+        id = waiting.roomId();
+        assertThrows(BusinessException.class, () -> games.surrenderMerlin(host, id));
+        for (int seat = 2; seat <= 5; seat++) {
+            var player = newMember("opening-player-" + seat);
+            rooms.join(player, waiting.roomCode(), null);
+            rooms.seat(player, id, seat);
+        }
+        games.dealRoles(host, id);
+        var owner = repo.player(id, host).orElseThrow();
+        var formerMerlin = repo.gamePlayers(id).stream().filter(p -> p.role() == Role.MERLIN).findFirst().orElseThrow();
+        repo.assignRole(id, formerMerlin.id(), owner.role());
+        repo.assignRole(id, owner.id(), Role.MERLIN);
+        assertEquals("INVALID_PHASE", assertThrows(BusinessException.class, () -> games.surrenderMerlin(host, id)).getCode());
+        for (var player : repo.gamePlayers(id)) games.confirmRole(player.userId(), id);
+        games.startConfirmedGame(host, id);
+        assertEquals("MERLIN_SURRENDERED", games.surrenderMerlin(host, id).finishReason());
+    }
+
+    @Test void surrenderAndAssassinationCannotBothSettle() throws Exception {
+        start(5, new RoomRules("DARK", 3, "RANDOM"));
+        var merlin = players.stream().filter(p -> p.role() == Role.MERLIN).findFirst().orElseThrow();
+        var assassin = players.stream().filter(p -> p.role() == Role.ASSASSIN).findFirst().orElseThrow();
+        games.startAssassination(assassin.userId(), id);
+        var outcomes = race(() -> games.surrenderMerlin(merlin.userId(), id),
+                () -> otherClient.assassinate(assassin.userId(), id, merlin.id()));
+        assertEquals(1, Arrays.stream(outcomes).filter(GameService.GameState.class::isInstance).count());
+        assertEquals(1, Arrays.stream(outcomes).filter("INVALID_PHASE"::equals).count());
+        assertTrue(Set.of("MERLIN_SURRENDERED", "EARLY_MERLIN_ASSASSINATED").contains(state().finishReason()));
+        assertEquals("EVIL", state().winner());
+    }
+
+    @Test void surrenderAndFinalFailedMissionCannotBothSettle() throws Exception {
+        start(5, new RoomRules("OPEN", 3, "SEQUENTIAL"));
+        playMission(true);
+        playMission(true);
+        var merlin = players.stream().filter(p -> p.role() == Role.MERLIN).findFirst().orElseThrow();
+        var evil = players.stream().filter(p -> p.role() == Role.ASSASSIN).findFirst().orElseThrow();
+        var turn = state();
+        games.submitTeam(member(turn.leaderPlayerId()).userId(), id, List.of(merlin.id(), evil.id()));
+        vote(true);
+        games.mission(merlin.userId(), id, MissionChoice.SUCCESS);
+        var outcomes = race(() -> games.surrenderMerlin(merlin.userId(), id),
+                () -> otherClient.mission(evil.userId(), id, MissionChoice.FAIL));
+        assertEquals(1, Arrays.stream(outcomes).filter(GameService.GameState.class::isInstance).count());
+        var result = state();
+        assertTrue(Set.of("MERLIN_SURRENDERED", "THREE_FAILED_MISSIONS").contains(result.finishReason()));
+        assertEquals("EVIL", result.winner());
+        assertEquals(result.finishReason().equals("MERLIN_SURRENDERED") ? 2 : 3, result.evilScore());
+    }
+
+    @Test void forcedFourthMissionKeepsTwoFailureThreshold() {
+        start(10, new RoomRules("OPEN", 3, "SEQUENTIAL"));
+        for (int mission = 1; mission <= 3; mission++) {
+            playMission(mission == 1);
+            if (mission > 1) {
+                var holder = member(state().ladyHolderPlayerId());
+                var eligible = games.state(holder.userId(), id).ladyEligibleTargetIds();
+                games.inspectWithLady(holder.userId(), id, eligible.getFirst());
+            }
+        }
+        for (int i = 0; i < 2; i++) { propose(); vote(false); }
+        var current = state();
+        var evil = players.stream().filter(p -> p.role() == Role.ASSASSIN).findFirst().orElseThrow();
+        var team = java.util.stream.Stream.concat(java.util.stream.Stream.of(evil.id()),
+                players.stream().map(GamePlayerRow::id).filter(playerId -> playerId != evil.id())).limit(5).toList();
+        var started = games.submitTeam(member(current.leaderPlayerId()).userId(), id, team);
+        assertEquals("MISSION_EXECUTING", started.phase());
+        assertEquals(2, repo.currentMission(id, 4).orElseThrow().failThreshold());
+        for (long actor : team)
+            games.mission(member(actor).userId(), id, actor == evil.id() ? MissionChoice.FAIL : MissionChoice.SUCCESS);
+        assertEquals("ASSASSINATION", state().phase());
+        assertEquals(1, state().latestMissionResult().failCount());
+        assertEquals("SUCCESS", state().latestMissionResult().status());
     }
 
     @Test void racingLastBallotsResolveOnceAndBroadcastNoPersonalChoices() throws Exception {

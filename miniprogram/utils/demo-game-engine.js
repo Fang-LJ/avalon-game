@@ -74,9 +74,11 @@ function createGame({ random = Math.random, voteMode = defaults.voteMode, maxRej
         requireAction(Array.isArray(action.team) && action.team.length === rule.teamSizes[round - 1] &&
           new Set(action.team).size === action.team.length && action.team.every(id => member(id)), '任务队伍人数或成员不正确');
         team = action.team.slice().sort((a, b) => a - b); votes = {}; actions = {};
+        const forced = rejections >= maxRejections - 1;
         proposals.push({ proposalId: proposals.length + 1, missionNo: round, proposalNo, leaderPlayerId: leader,
-          leaderSeatNo: leader, leaderNickname: member(leader).nickname, teamPlayerIds: team.slice(), status: 'VOTING', votes: [] });
-        phase = 'TEAM_VOTING'; break;
+          leaderSeatNo: leader, leaderNickname: member(leader).nickname, teamPlayerIds: team.slice(),
+          status: forced ? 'APPROVED' : 'VOTING', votes: [], ...(forced ? { forced: true, approveCount: players.length, rejectCount: 0 } : {}) });
+        phase = forced ? 'MISSION_EXECUTING' : 'TEAM_VOTING'; break;
       case 'VOTE': {
         phaseIs('TEAM_VOTING'); requireAction(['APPROVE', 'REJECT'].includes(action.choice), '请选择赞成或反对');
         requireAction(!votes[actor.playerId], '不能重复表决'); votes[actor.playerId] = action.choice;
@@ -87,8 +89,7 @@ function createGame({ random = Math.random, voteMode = defaults.voteMode, maxRej
           proposal.approveCount = approvals; proposal.rejectCount = 5 - approvals;
           proposal.status = approvals >= 3 ? 'APPROVED' : 'REJECTED';
           if (approvals >= 3) phase = 'MISSION_EXECUTING';
-          else if (++rejections >= maxRejections) finish('EVIL', maxRejections === 3 ? 'THREE_REJECTED_TEAMS' : 'FIVE_REJECTED_TEAMS');
-          else { proposalNo++; nextLeader(); team = []; phase = 'TEAM_BUILDING'; }
+          else { rejections++; proposalNo++; nextLeader(); team = []; phase = 'TEAM_BUILDING'; }
         }
         break;
       }
@@ -117,6 +118,9 @@ function createGame({ random = Math.random, voteMode = defaults.voteMode, maxRej
         assassinationTarget = target.playerId;
         finish(target.roleCode === 'MERLIN' ? 'EVIL' : 'GOOD', target.roleCode === 'MERLIN' ? 'MERLIN_ASSASSINATED' : 'ASSASSINATION_MISSED'); break;
       }
+      case 'MERLIN_SURRENDER':
+        requireAction(ui.canMerlinSurrender({ phase }, actor), '当前不能交牌');
+        finish('EVIL', 'MERLIN_SURRENDERED'); break;
       case 'END': requireAction(actor.me && !['WAITING', 'FINISHED'].includes(phase), '体验已经结束'); finish(null, 'HOST_ENDED'); break;
       default: throw new Error('未知操作');
     }

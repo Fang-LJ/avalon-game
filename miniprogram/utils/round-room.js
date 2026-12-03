@@ -26,9 +26,10 @@ function voteResult(result, dark) {
     ? result : voteTotals(result.votes);
   if (!Number.isInteger(approveCount) || !Number.isInteger(rejectCount) || approveCount < 0 || rejectCount < 0 || approveCount + rejectCount === 0) return null;
   const { missionNo, proposalNo, approved } = result;
+  const forced = result.forced === true;
   const seats = choice => (result.votes || []).filter(vote => vote.choice === choice).map(vote => vote.seatNo).join(' · ');
-  return { missionNo, proposalNo, approved, approveCount, rejectCount, dark,
-    ...(dark ? {} : { approveText: seats('APPROVE'), rejectText: seats('REJECT') }) };
+  return { missionNo, proposalNo, approved, approveCount, rejectCount, dark, ...(forced ? { forced } : {}),
+    ...(dark || forced ? {} : { approveText: seats('APPROVE'), rejectText: seats('REJECT') }) };
 }
 
 function voteIndex({ missionNo, proposalNo }) { return missionNo * 100 + proposalNo; }
@@ -36,6 +37,7 @@ function voteIndex({ missionNo, proposalNo }) { return missionNo * 100 + proposa
 function shouldShowVote(game, previous, result) {
   if (!result) return false;
   const sameProposal = game.missionNo === result.missionNo && game.proposalNo === result.proposalNo;
+  if (result.forced) return game.phase !== 'FINISHED' && previous?.gameId === game.gameId && voteIndex(result) >= voteIndex(previous);
   if (sameProposal && game.phase === 'TEAM_VOTING') return false;
   if (previous?.gameId === game.gameId && voteIndex(result) >= voteIndex(previous)) return true;
   return sameProposal && game.phase === 'MISSION_EXECUTING' ||
@@ -142,7 +144,7 @@ function completionContext({ game, room, rule, timeline, vote, mission, previous
       resultTotal !== (vote ? game.playerCount || room.maxPlayers : teamSize)) return null;
   return {
     proposal, snapshot: prior?.scene,
-    key: `${game.gameId}:${result.missionNo}:${proposal.proposalNo}:${vote ? 'vote' : 'mission'}`,
+    key: `${game.gameId}:${result.missionNo}:${proposal.proposalNo}:${vote?.forced ? 'forced' : vote ? 'vote' : 'mission'}`,
   };
 }
 
@@ -194,7 +196,7 @@ function scene({ game, players, isLeader, room, rule, missions, dark, special, v
     subtitle: room.roomCode ? `房间 ${room.roomCode} · ${count} 人局` : `${count} 人局`,
     special: { title: '正在同步提案记录', text: '请稍候' },
   };
-  const phase = vote ? 'TEAM_VOTING' : mission ? 'MISSION_EXECUTING' : game.phase;
+  const phase = vote?.forced || mission ? 'MISSION_EXECUTING' : vote ? 'TEAM_VOTING' : game.phase;
   const spectator = room.memberMode === 'SPECTATOR';
   const revealing = phase === 'ROLE_CONFIRM';
   const missionNo = result?.missionNo ?? game.missionNo;
@@ -205,7 +207,7 @@ function scene({ game, players, isLeader, room, rule, missions, dark, special, v
   const size = showingResult ? rule.teamSizes[missionNo - 1] : game.requiredTeamSize;
   const team = proposal ? boardPlayers.filter(p => proposal.teamPlayerIds.includes(p.playerId)) : boardPlayers.filter(p => p.selected);
   const teamIds = new Set(team.map(p => p.playerId));
-  const progress = actionProgress(game, boardPlayers, room.myPlayerId,
+  const progress = vote?.forced ? null : actionProgress(game, boardPlayers, room.myPlayerId,
     showingResult ? phase : '', proposal?.teamPlayerIds);
   const roundPlayers = boardPlayers.map(p => {
     if (spectator && revealing) return { ...p, leader: false, lady: false, selected: false, selectionClass: '' };
@@ -215,13 +217,12 @@ function scene({ game, players, isLeader, room, rule, missions, dark, special, v
     return { ...p, ...visible, revealedEvil: false,
       leader: p.playerId === lead?.playerId, selected: teamIds.has(p.playerId),
       selectionClass: teamIds.has(p.playerId) ? 'selected-team' : '',
-      actionDone: progress.done.has(p.playerId), disabled: true };
+      actionDone: progress?.done.has(p.playerId) || false, disabled: true };
   });
   const label = TITLES[phase];
   const title = ['TEAM_BUILDING', 'TEAM_VOTING', 'MISSION_EXECUTING'].includes(phase)
     ? `第 ${missionNo} 轮 · ${label}` : label;
-  const forced = ['TEAM_BUILDING', 'TEAM_VOTING'].includes(phase) &&
-    proposalNo === game.maxRejections && [3, 5].includes(game.maxRejections);
+  const forced = vote?.forced === true || phase === 'TEAM_BUILDING' && ui.rejectionState(game).forced;
   const leaderName = proposal?.leaderSeatNo && proposal?.leaderNickname
     ? `${proposal.leaderSeatNo} 号 · ${proposal.leaderNickname}` :
     lead ? `${lead.seatNo} 号 · ${lead.nickname}` : '';
@@ -231,7 +232,7 @@ function scene({ game, players, isLeader, room, rule, missions, dark, special, v
     selectedCount: team.length, size, proposalTitle: `第 ${missionNo} 轮 · 第 ${proposalNo} 次提名`,
     leaderName, special: showingResult ? null : special,
     progress: progress && { label: progress.label, value: progress.value, complete: progress.complete },
-    summary: !spectator && phase === 'TEAM_BUILDING' ? (isLeader ? '点击头像选择队员' : '等待队长提名') : '',
+    summary: !spectator && phase === 'TEAM_BUILDING' ? (isLeader ? '点击头像选择队员' : forced ? '等待队长确认发车' : '等待队长提名') : '',
     track: snapshot?.track || rule.teamSizes.map((teamSize, index) => {
       const number = index + 1;
       const record = (missions || []).find(item => (item.mission || item).missionNo === number);

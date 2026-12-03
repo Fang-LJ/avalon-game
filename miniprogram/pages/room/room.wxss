@@ -218,6 +218,7 @@ button.quick-action[disabled] { background: transparent !important; color: var(-
 .room-more-actions { display: flex; flex-direction: column; gap: 18rpx; }
 .room-more-action { width: 100%; margin: 0; padding: 0 20rpx; height: 78rpx; box-sizing: border-box; line-height: 74rpx; font-size: 27rpx; border: 1px solid var(--round-border); border-radius: 18rpx; color: var(--round-text); background: var(--round-card); }
 .round-page .role-overlay-card > .good { color: var(--round-blue); }
+.room-more-action.surrender { color: var(--round-evil); border-color: var(--round-evil); background: var(--round-evil-panel); }
 .room-more-action::after, .room-more-close::after { border: 0; }
 .room-rules-summary { margin: 0 0 14px; border-bottom: 1px solid var(--round-divider); padding-bottom: 12px; color: var(--round-muted); font-size: 13px; text-align: center; }
 .room-more-close { background: var(--round-card); border: 1px solid var(--round-border); border-radius: 6px; }

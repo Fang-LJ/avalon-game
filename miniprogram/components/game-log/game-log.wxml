@@ -8,7 +8,11 @@
         <button class="pager-arrow" data-step="1" disabled="{{item.pageNo === total}}" catchtap="shiftHistory" aria-label="下一张提案">›</button>
       </view>
     </view>
-    <view class="vote-cells vote-count-{{item.voteCells.length}}" style="grid-template-columns:repeat({{item.voteCells.length}},minmax(0,1fr));">
+    <view wx:if="{{item.forced}}" class="muted small">
+      <view>队长：{{item.leaderText}} · 提名：{{item.teamSeatText}}</view>
+      <view>强制发车 · {{item.approveCount}}同意 {{item.rejectCount}}反对</view>
+    </view>
+    <view wx:else class="vote-cells vote-count-{{item.voteCells.length}}" style="grid-template-columns:repeat({{item.voteCells.length}},minmax(0,1fr));">
       <view wx:for="{{item.voteCells}}" wx:for-item="cell" wx:key="seatNo" class="vote-cell vote-{{cell.tone}} {{cell.selected ? 'on-team' : ''}}" aria-label="{{cell.seatNo + '号，' + (cell.tone === 'approve' ? '同意' : cell.tone === 'reject' ? '反对' : cell.tone === 'disabled' ? '未使用' : '投票未公开') + (cell.selected ? '，任务队员' : '') + (cell.leader ? '，队长' : '')}}">
         <text wx:if="{{cell.leader}}" class="vote-crown" aria-hidden="{{true}}">♛</text>
         <text>{{cell.seatNo}}</text>
@@ -45,11 +49,11 @@
       <text class="proposal-label">队长</text>
       <text class="proposal-value proposal-leader">{{item.leaderText}}</text>
       <text class="proposal-label">同意</text>
-      <text class="proposal-value good">{{item.dark ? item.approveCount : item.approveText || '无'}}</text>
+      <text class="proposal-value good">{{item.dark || item.forced ? item.approveCount : item.approveText || '无'}}</text>
       <text class="proposal-label">队伍</text>
       <text class="proposal-value">{{item.teamSeatText}}</text>
       <text class="proposal-label">反对</text>
-      <text class="proposal-value evil">{{item.dark ? item.rejectCount : item.rejectText || '无'}}</text>
+      <text class="proposal-value evil">{{item.dark || item.forced ? item.rejectCount : item.rejectText || '无'}}</text>
     </view>
     <view class="proposal-mission">
       <text wx:if="{{item.missionCards.length}}" class="mission-result-label {{item.mission.status === 'SUCCESS' ? 'good' : 'evil'}}">任务{{item.mission.status === 'SUCCESS' ? '成功' : '失败'}}</text>
@@ -72,8 +76,8 @@
     </view>
     <view class="muted small">队长：{{item.leaderText}}</view>
     <view class="muted small">队伍：{{item.teamSeatText}}</view>
-    <view wx:if="{{item.resolved}}" class="good small history-vote">同意：{{item.dark ? item.approveCount + '票' : item.approveText || '无'}}</view>
-    <view wx:if="{{item.resolved}}" class="evil small history-vote">反对：{{item.dark ? item.rejectCount + '票' : item.rejectText || '无'}}</view>
+    <view wx:if="{{item.resolved}}" class="good small history-vote">同意：{{item.dark || item.forced ? item.approveCount + '票' : item.approveText || '无'}}</view>
+    <view wx:if="{{item.resolved}}" class="evil small history-vote">反对：{{item.dark || item.forced ? item.rejectCount + '票' : item.rejectText || '无'}}</view>
     <view wx:if="{{item.missionCards.length}}" class="history-mission">
       <text class="small {{item.mission.status === 'SUCCESS' ? 'good' : 'evil'}}">任务{{item.mission.status === 'SUCCESS' ? '成功' : '失败'}}</text>
       <view class="history-cards"><mission-card wx:for="{{item.missionCards}}" wx:key="index" size="history" type="{{item.type}}" /></view>

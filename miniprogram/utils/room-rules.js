@@ -6,8 +6,8 @@ const groups = [
     { value: 'DARK', label: '暗票', description: '投票结束后仅公开同意、反对总票数。' },
   ] },
   { key: 'maxRejections', name: '强制轮规则', options: [
-    { value: 3, label: '3轮强制', description: '同一任务第3次提案为必做轮。' },
-    { value: 5, label: '5轮强制', description: '同一任务第5次提案为必做轮。' },
+    { value: 3, label: '3轮强制', description: '同一任务第3次提案免投票，直接发车。' },
+    { value: 5, label: '5轮强制', description: '同一任务第5次提案免投票，直接发车。' },
   ] },
   { key: 'leaderMode', name: '队长轮换', options: [
     { value: 'RANDOM', label: '随机队长', description: '开局随机生成队长轮换顺序。' },

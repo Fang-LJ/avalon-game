@@ -166,7 +166,7 @@ test('all-history sheet opens only for multiple resolved entries and survives re
 });
 test('replay remains full vertical history with secret actions and Lady only behind replay flag', () => {
   assert.match(read('pages/replay/replay.js'), /ui.logs\(replay, replay.players, true\)/);
-  assert.match(read('components/game-log/game-log.wxml'), /replay \|\| expanded \|\| index === entries.length - 1/);
+  assert.match(read('components/game-log/game-log.wxml'), /replay \|\| showAll \|\| expanded \|\| index === entries.length - 1/);
   assert.match(read('components/game-log/game-log.wxml'), /replay && item.ladyText/);
   assert.match(read('components/game-log/game-log.wxml'), /replay && item.mission/);
   const finished = read('pages/room/room.wxml').split("game.phase === 'FINISHED'")[1].split('<block wx:else>')[0];
@@ -194,7 +194,7 @@ test('settlement grid uses compact vertical seats and preserves full role names'
   assert.match(css, /\.identity-nickname \{[^}]*text-overflow: ellipsis/);
   assert.match(css, /\.finish-actions \{[^}]*grid-template-columns/);
   assert.ok(markup.indexOf('openSettledRoleCard') < markup.indexOf('identity-avatar'));
-  assert.match(markup, /item.seatLabel}}：{{item.nickname/);
+  assert.match(markup, /identity-seat">{{item.seatLabel}}：<\/text><text class="identity-nickname">{{item.nickname/);
   assert.doesNotMatch(markup, /· 胜利/);
   assert.doesNotMatch(read('pages/room/room.wxml'), /查看复盘/);
   assert.match(read('pages/history/history.wxml'), /查看复盘/);
@@ -209,20 +209,48 @@ test('settlement grid uses compact vertical seats and preserves full role names'
   }
 });
 
-test('settlement trusts completed mission status and handles early wins and unplayed rounds', () => {
-  const hero = { winner: 'GOOD', finishReason: 'EARLY_ASSASSINATION_MISSED', finalTargetName: '同名', finalTargetSeatNo: 7 };
-  assert.equal(ui.settlement(hero).rounds, undefined);
-  const good = ui.settlement(hero, { missions: [] });
-  assert.equal(good.tone, 'good');
-  assert.equal(good.targetText, '7号 · 同名');
-  assert.deepEqual(good.rounds.map(round => round.tone), Array(5).fill('pending'));
-  const evil = ui.settlement({ winner: 'EVIL', finishReason: 'REJECTIONS' }, { missions: [
-    { missionNo: 1, status: 'FAILED' }, { missionNo: 2, status: 'SUCCESS' },
-    { missionNo: 4, status: 'SUCCESS', failCount: 1 }, { missionNo: 5, status: 'EXECUTING' },
-  ] });
-  assert.equal(evil.tone, 'evil');
-  assert.deepEqual(evil.rounds.map(round => round.tone), ['failed', 'success', 'pending', 'success', 'pending']);
-  assert.equal(evil.success, 2);
-  assert.equal(evil.failure, 1);
-  assert.equal(ui.settlement({}).tone, 'ended');
+test('settlement uses the real Merlin seat and keeps legacy endings', () => {
+  const identities = [{ playerId: 3, seatNo: 3, roleCode: 'LOYAL_SERVANT' }, { playerId: 7, seatNo: 7, roleCode: 'MERLIN' }];
+  for (const [winner, finishReason, expected] of [
+    ['EVIL', 'THREE_FAILED_MISSIONS', '破坏三次任务'],
+    ['EVIL', 'MERLIN_ASSASSINATED', '刺杀（7号梅林）成功'],
+    ['EVIL', 'EARLY_MERLIN_ASSASSINATED', '刺杀（7号梅林）成功'],
+    ['EVIL', 'MERLIN_SURRENDERED', '梅林交牌，刺杀成功'],
+    ['GOOD', 'ASSASSINATION_MISSED', '刺杀失败（梅林：7号）'],
+    ['GOOD', 'EARLY_ASSASSINATION_MISSED', '刺杀失败（梅林：7号）'],
+    ['EVIL', 'THREE_REJECTED_TEAMS', '连续三次组队被否决'],
+    ['EVIL', 'FIVE_REJECTED_TEAMS', '连续五次组队被否决'],
+  ]) {
+    const summary = ui.settlement({ winner, finishReason, finalTargetSeatNo: 3, identities });
+    assert.equal(summary.title, winner === 'GOOD' ? '亚瑟的忠臣获胜' : '莫德雷德的爪牙获胜');
+    assert.equal(summary.reasonText, expected);
+    assert.deepEqual(Object.keys(summary), ['tone', 'title', 'reasonText']);
+  }
+  assert.equal(ui.settlement({ winner: 'EVIL', finishReason: 'HOST_ENDED' }).tone, 'ended');
+  const markup = read('styles/round-room.wxml').split('<template name="settlement-summary">')[1].split('</template>')[0];
+  assert.doesNotMatch(markup, /任务结果|刺杀目标|mission-|divider/);
+});
+
+test('settlement task track trusts completed statuses and leaves unplayed rounds neutral', () => {
+  const game = { gameId: 1, winner: 'EVIL', finishReason: 'MERLIN_SURRENDERED' };
+  assert.equal(ui.settlement(game).rounds, undefined);
+  assert.equal(ui.settlement(game, { gameId: 2, missions: [] }).rounds, undefined);
+  const timeline = { gameId: 1, missions: [
+    { missionNo: 1, status: 'FAILED' },
+    { mission: { missionNo: 2, status: 'SUCCESS', failCount: 1 } },
+    { missionNo: 4, status: 'EXECUTING' },
+  ] };
+  const { rounds } = ui.settlement(game, timeline);
+  assert.deepEqual(rounds.map(round => round.tone), ['failed', 'success', 'pending', 'pending', 'pending']);
+  assert.deepEqual(rounds.map(round => round.number), [1, 2, 3, 4, 5]);
+  for (const page of ['room', 'demo-room'])
+    assert.match(read('pages/' + page + '/' + page + '.wxml'), /is="settlement-missions"/);
+});
+
+test('forced vote shows a confirmation button for spectators', () => {
+  const vote = read('styles/round-room.wxml').split('<template name="round-vote-result">')[1].split('</template>')[0];
+  assert.match(vote, /show-confirm="\{\{spectator \|\| !vote.forced\}\}"/);
+  assert.match(vote, /bind:confirm="closeVoteResult"/);
+  assert.match(read('components/mission-result-overlay/mission-result-overlay.wxml'),
+    /ready="\{\{stage === 'RESULT'\}\}"[^>]*bind:confirm="confirm"/);
 });

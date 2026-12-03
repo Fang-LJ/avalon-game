@@ -86,14 +86,34 @@ test('mission validates membership, legal cards and duplicates; publishes only a
   assert.equal(e.getView().game.missionNo, 2); assert.equal(e.getView().game.requiredTeamSize, 3);
   assert.doesNotMatch(JSON.stringify(e.getView().timeline.missions), /roleCode|actorId|actions|choice/);
 });
-test('five consecutive rejections finish evil; successful task resets count and rotates leader', () => {
+test('fifth proposal skips ballots, records system approval and resets on the next mission', () => {
   const e = game();
-  for (let i = 0; i < 5; i++) { submit(e); vote(e, 2); }
-  assert.equal(e.getView().game.finishReason, 'FIVE_REJECTED_TEAMS'); assert.equal(e.getView().game.winner, 'EVIL');
-  assert.equal(e.botTurn(), null); assert.throws(() => e.dispatch({ type: 'VOTE', actorId: 1, choice: 'APPROVE' }));
-  const f = game(); submit(f); vote(f, 1); const leader = f.getView().game.leaderPlayerId; mission(f);
-  assert.equal(f.getView().game.consecutiveRejections, 0); assert.equal(f.getView().game.proposalNo, 1);
-  assert.equal(f.getView().game.leaderPlayerId, leader % 5 + 1);
+  for (let i = 0; i < 4; i++) { submit(e); vote(e, 2); }
+  const leader = e.getView().game.leaderPlayerId;
+  submit(e);
+  const dispatched = e.getView();
+  assert.equal(dispatched.game.phase, 'MISSION_EXECUTING');
+  const p = dispatched.timeline.proposals.at(-1);
+  assert.equal(p.forced, true);
+  assert.equal(p.approveCount, 5);
+  assert.deepEqual(p.votes, []);
+  assert.throws(() => e.dispatch({ type: 'VOTE', actorId: 1, choice: 'APPROVE' }));
+  for (const actorId of dispatched.game.selectedPlayerIds) e.dispatch({ type: 'MISSION', actorId, choice: 'SUCCESS' });
+  assert.equal(e.getView().game.consecutiveRejections, 0);
+  assert.equal(e.getView().game.proposalNo, 1);
+  assert.equal(e.getView().game.leaderPlayerId, leader % 5 + 1);
+});
+test('Merlin surrender is private to that role and produces a normal local finish', () => {
+  const e = game();
+  const merlin = [1,2,3,4,5].find(id => e.getView(id).role.roleCode === 'MERLIN');
+  const other = [1,2,3,4,5].find(id => id !== merlin);
+  assert.throws(() => e.dispatch({ type: 'MERLIN_SURRENDER', actorId: other }));
+  assert.equal(e.getView().game.phase, 'TEAM_BUILDING');
+  e.dispatch({ type: 'MERLIN_SURRENDER', actorId: merlin });
+  assert.equal(e.getView().game.finishReason, 'MERLIN_SURRENDERED');
+  assert.equal(e.getView().game.winner, 'EVIL');
+  assert.equal(e.getView().game.assassinationTargetPlayerId, null);
+  assert.deepEqual(e.getView().timeline.missions, []);
 });
 test('three failed missions end evil immediately without assassination', () => {
   const e = game(); for (let i = 0; i < 3; i++) mission(e, true);
@@ -182,7 +202,7 @@ test('custom dark random rotation cycles across mandatory approvals and resets f
     const g = e.getView().game;
     leaders.push(g.leaderPlayerId);
     const team = [1, 2, 3].slice(0, g.requiredTeamSize);
-    submit(e, team); vote(e, approve ? 5 : 0);
+    submit(e, team); if (!approve) vote(e, 0);
     const p = e.getView(2).timeline.proposals.at(-1);
     assert.deepEqual(p.votes, []);
     assert.equal(p.rejectCount, approve ? 0 : 5);
@@ -194,21 +214,22 @@ test('custom dark random rotation cycles across mandatory approvals and resets f
   }
   assert.equal(new Set(leaders.slice(0, 5)).size, 5);
   assert.equal(leaders[5], leaders[0]);
-  for (let i = 0; i < 3; i++) { submit(e); vote(e, 1); }
-  assert.equal(e.getView().game.finishReason, 'THREE_REJECTED_TEAMS');
+  for (let i = 0; i < 2; i++) { submit(e); vote(e, 1); }
+  submit(e);
+  assert.equal(e.getView().game.phase, 'MISSION_EXECUTING');
+  assert.equal(e.getView().timeline.proposals.at(-1).forced, true);
 });
 
-test('mandatory notice is scoped to the configured proposal in nomination and voting', () => {
+test('mandatory notice uses rejections in the nomination phase only', () => {
   const { scene } = require('../utils/round-room');
-  const view = (phase, proposalNo, maxRejections) => scene({
-    game: { phase, missionNo: 4, proposalNo, maxRejections, requiredTeamSize: 5 },
+  const view = (phase, consecutiveRejections, maxRejections) => scene({
+    game: { phase, missionNo: 4, proposalNo: 42, consecutiveRejections, maxRejections, requiredTeamSize: 5 },
     room: { maxPlayers: 10 }, rule: { teamSizes: [3, 4, 4, 5, 5] }, players: [],
   });
   for (const limit of [3, 5]) {
-    for (const phase of ['TEAM_BUILDING', 'TEAM_VOTING']) {
-      assert.equal(view(phase, limit, limit).forced, true);
-      assert.equal(view(phase, limit - 1, limit).forced, false);
-    }
-    assert.equal(view('MISSION_EXECUTING', limit, limit).forced, false);
+    assert.equal(view('TEAM_BUILDING', limit - 1, limit).forced, true);
+    assert.equal(view('TEAM_BUILDING', limit - 2, limit).forced, false);
+    assert.equal(view('TEAM_VOTING', limit - 1, limit).forced, false);
+    assert.equal(view('MISSION_EXECUTING', limit - 1, limit).forced, false);
   }
 });

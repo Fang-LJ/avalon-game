@@ -11,6 +11,13 @@ public final class GameActionPolicy {
     public static void requirePhase(Phase actual, Phase expected) {
         if (actual != expected) throw new BusinessException("INVALID_PHASE", "当前游戏阶段不能执行此操作");
     }
+    public static void requireMerlinSurrender(Role role, String status, Phase phase) {
+        if (role != Role.MERLIN) throw new BusinessException("FORBIDDEN", "只有梅林可以交牌");
+        if (!"PLAYING".equals(status) || phase == null ||
+                !Set.of(Phase.TEAM_BUILDING, Phase.TEAM_VOTING, Phase.MISSION_EXECUTING,
+                        Phase.LADY_OF_LAKE, Phase.ASSASSINATION).contains(phase))
+            throw new BusinessException("INVALID_PHASE", "当前不能交牌");
+    }
     public static void requireLeader(long actorPlayerId, long leaderPlayerId) {
         if (actorPlayerId != leaderPlayerId) throw new BusinessException("FORBIDDEN", "只有当前队长可以提交队伍");
     }

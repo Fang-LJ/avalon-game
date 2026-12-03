@@ -37,6 +37,7 @@ module.exports = {
     request({ url: `/api/avalon/room/${id}/bots`, method: 'POST' }),
   removeBot: (id, playerId) =>
     request({ url: `/api/avalon/room/${id}/bots/${playerId}`, method: 'DELETE' }),
+  surrenderMerlin: id => request({ url: '/api/avalon/game/' + id + '/merlin-surrender', method: 'POST' }),
   endGame: (id) =>
     request({ url: `/api/avalon/game/${id}/end`, method: 'POST' }),
   dealRoles: (id) => request({ url: '/api/avalon/game/' + id + '/deal-roles', method: 'POST' }),

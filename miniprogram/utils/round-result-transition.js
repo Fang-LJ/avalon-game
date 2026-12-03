@@ -1,11 +1,13 @@
 // Start the hold after setData has painted the board and count only foreground time.
 const HOLD_MS = 500;
+const FORCED_RESULT_MS = 1500;
 
 module.exports = {
   paintRoundScene(update, resultKey = '') {
     if (resultKey !== this.roundResultKey) {
       this.pauseRoundResult();
       this.roundResultKey = resultKey;
+      this.forcedResultDeadline = null;
       this.roundResultRemaining = HOLD_MS;
       update = { ...update, resultVisible: false };
     }
@@ -36,12 +38,16 @@ module.exports = {
     });
   },
   scheduleSpectatorClose(kind, render = this.roundResultRender) {
-    if (!this.data.spectator || this.active === false || !render || this.roundResultRender !== render ||
+    const forced = kind === 'vote' && this.data.voteResult?.forced === true;
+    if ((!forced && !this.data.spectator) || this.active === false || !render || this.roundResultRender !== render ||
         this.data.sceneResult !== kind || this.spectatorResultTimer != null) return;
+    if (forced) this.forcedResultDeadline ??= Date.now() + FORCED_RESULT_MS;
     this.spectatorResultTimer = setTimeout(() => {
       this.spectatorResultTimer = null;
-      if (this.active !== false && this.roundResultRender === render) this.closeSpectatorResult(kind);
-    }, 2500);
+      if (this.active === false || this.roundResultRender !== render) return;
+      if (forced) this.closeVoteResult();
+      else this.closeSpectatorResult(kind);
+    }, forced ? Math.max(0, this.forcedResultDeadline - Date.now()) : 2500);
   },
   pauseRoundResult() {
     if (this.roundResultStartedAt != null)
@@ -56,6 +62,7 @@ module.exports = {
   resetRoundResult() {
     this.pauseRoundResult();
     this.roundResultKey = '';
+    this.forcedResultDeadline = null;
     this.spectatorMissionShownKey = '';
     this.lastActionBoard = null;
   },

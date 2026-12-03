@@ -24,7 +24,7 @@ class GameHistoryServiceTest {
         when(repository.game(1,false)).thenReturn(Optional.of(game("PLAYING", Phase.TEAM_VOTING)));
     }
     @Test void liveTimelineDoesNotReadOrSerializeSecretsOrUnfinishedVotes() throws Exception {
-        when(repository.proposals(1)).thenReturn(List.of(new ProposalRow(21,1,1,1,11,List.of(11L,12L),"VOTING",1,0)));
+        when(repository.proposals(1)).thenReturn(List.of(new ProposalRow(21,1,1,1,11,List.of(11L,12L),"VOTING",1,0, false)));
         when(repository.missions(1)).thenReturn(List.of(new MissionRow(31,1,1,21,2,1,null,null,"EXECUTING")));
         var timeline = service.timeline(101,1);
         assertTrue(timeline.proposals().getFirst().votes().isEmpty());
@@ -38,7 +38,7 @@ class GameHistoryServiceTest {
         verify(repository, never()).ladyActions(anyLong());
     }
     @Test void resolvedTimelinePublishesVotesAndAggregatesOnly() {
-        when(repository.proposals(1)).thenReturn(List.of(new ProposalRow(21,1,1,1,11,List.of(11L,12L),"APPROVED",2,0)));
+        when(repository.proposals(1)).thenReturn(List.of(new ProposalRow(21,1,1,1,11,List.of(11L,12L),"APPROVED",2,0, false)));
         when(repository.votes(21)).thenReturn(List.of(new VoteView(11,1,"梅",VoteChoice.APPROVE)));
         when(repository.missions(1)).thenReturn(List.of(new MissionRow(31,1,1,21,2,1,1,1,"FAILED")));
         var timeline = service.timeline(101,1);
@@ -67,7 +67,7 @@ class GameHistoryServiceTest {
     }
     @Test void archivedParticipantCanReadAllEndedDetailsIncludingActionsAndLady() {
         when(repository.game(1,false)).thenReturn(Optional.of(game("FINISHED",Phase.FINISHED)));
-        when(repository.proposals(1)).thenReturn(List.of(new ProposalRow(21,1,2,1,11,List.of(11L,12L),"APPROVED",2,0)));
+        when(repository.proposals(1)).thenReturn(List.of(new ProposalRow(21,1,2,1,11,List.of(11L,12L),"APPROVED",2,0, false)));
         when(repository.votes(21)).thenReturn(List.of(new VoteView(11,1,"梅",VoteChoice.APPROVE)));
         when(repository.missions(1)).thenReturn(List.of(new MissionRow(31,1,2,21,2,1,1,1,"FAILED")));
         when(repository.missionActions(31)).thenReturn(List.of(new MissionActionRow(41,31,12,MissionChoice.FAIL)));
@@ -88,7 +88,7 @@ class GameHistoryServiceTest {
         var ended = new GameRow(1,"123456",101,10,"AVALON_V1","FINISHED",Phase.FINISHED,
                 3,1,11L,0,1,1,12L,null,"HOST_ENDED",null,null,null,null, RoomRules.DEFAULT, List.of());
         when(repository.game(1,false)).thenReturn(Optional.of(ended));
-        when(repository.proposals(1)).thenReturn(List.of(new ProposalRow(21,1,3,1,11,List.of(11L,12L),"VOTING",1,0)));
+        when(repository.proposals(1)).thenReturn(List.of(new ProposalRow(21,1,3,1,11,List.of(11L,12L),"VOTING",1,0, false)));
         var replay = service.replay(101,1);
         assertEquals("HOST_ENDED", replay.finishReason());
         assertNull(replay.winner());

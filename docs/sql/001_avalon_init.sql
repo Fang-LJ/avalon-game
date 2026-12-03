@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS t_avalon_proposal (
   status VARCHAR(16) NOT NULL,
   approve_count TINYINT NOT NULL DEFAULT 0,
   reject_count TINYINT NOT NULL DEFAULT 0,
+  forced_approved TINYINT(1) NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL,
   resolved_at DATETIME NULL,
   UNIQUE KEY uk_avalon_proposal_round (game_id, mission_no, proposal_no),

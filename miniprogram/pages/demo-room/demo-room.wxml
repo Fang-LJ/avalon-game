@@ -7,6 +7,7 @@
   </block>
   <block wx:elif="{{game.phase === 'FINISHED' && !roundScene}}">
     <template is="settlement-summary" data="{{finished}}" />
+    <template is="settlement-missions" data="{{finished}}" />
     <template is="settlement-identities" data="{{finishedGroups}}" />
     <game-log wx:if="{{entries.length}}" entries="{{entries}}" gameId="{{game.gameId}}" compact="{{false}}" replay="{{false}}" />
     <view class="finish-actions">
@@ -18,7 +19,7 @@
     bind:role="openRole" bind:history="openHistory" bind:more="openMore" bind:select="selectSeat" bind:mission="openMissionDetail">
     <view slot="notice" wx:if="{{error}}" class="round-notice">{{error}}</view>
     <view slot="actions">
-      <template is="round-actions" data="{{game, isLeader, count: selectedIds.length, result: sceneResult, target: targetId, targetName}}" />
+      <template is="round-actions" data="{{game, isLeader, forced: roundScene.forced, count: selectedIds.length, result: sceneResult, target: targetId, targetName}}" />
     </view>
   </round-room>
   <template wx:if="{{historyOpen}}" is="round-history" data="{{entries}}" />
@@ -30,6 +31,7 @@
       <view class="room-more-actions">
         <button class="room-more-action" bindtap="exit">退出体验</button>
         <button wx:if="{{canEarlyAssassination}}" class="room-more-action" bindtap="earlyAssassination">提前刺杀</button>
+        <button wx:if="{{canMerlinSurrender}}" class="room-more-action surrender" bindtap="surrenderMerlin">提前交牌</button>
       </view>
     </view>
   </view>

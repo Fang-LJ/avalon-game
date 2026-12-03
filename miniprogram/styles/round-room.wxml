@@ -2,7 +2,7 @@
   <block wx:if="{{!result}}">
     <view class="round-action-row">
       <block wx:if="{{game.phase === 'TEAM_BUILDING' && isLeader}}">
-        <button wx:if="{{teamDraftSupported && !teamNominated}}" class="round-action nominate"
+        <button wx:if="{{teamDraftSupported && !teamNominated && !forced}}" class="round-action nominate"
           disabled="{{busy || teamSyncError || count !== game.requiredTeamSize}}" bindtap="nominateTeam">提名人选</button>
         <button class="round-action dispatch"
           disabled="{{busy || teamSyncError || count !== game.requiredTeamSize}}" bindtap="submitTeam">确认发车 · {{count}}/{{game.requiredTeamSize}}</button>
@@ -25,8 +25,8 @@
 </template>
 
 <template name="round-vote-result">
-  <round-result-dialog title="投票结果" status="{{vote.approved ? '提名通过' : '提名未通过'}}"
-    tone="{{vote.approved ? 'good' : 'evil'}}" ready="{{true}}" close-on-mask="{{!spectator}}" bind:close="closeVoteResult" bind:confirm="closeVoteResult">
+  <round-result-dialog title="投票结果" status="{{vote.forced ? '强制发车' : vote.approved ? '提名通过' : '提名未通过'}}"
+    tone="{{vote.approved ? 'good' : 'evil'}}" ready="{{true}}" show-confirm="{{spectator || !vote.forced}}" close-on-mask="{{!spectator && !vote.forced}}" bind:close="closeVoteResult" bind:confirm="closeVoteResult">
     <view class="vote-summary">
       <view class="vote-total positive">
         <view class="vote-number">{{vote.approveCount}}</view><view>同意</view>
@@ -98,19 +98,21 @@
       src="/assets/room-v2/settlement-{{finished.tone}}.svg" aria-hidden="{{true}}" />
     <view class="settlement-winner">{{finished.title}}</view>
     <view wx:if="{{finished.reasonText}}" class="settlement-reason">{{finished.reasonText}}</view>
-    <view wx:if="{{finished.targetText}}" class="settlement-reason">刺杀目标：{{finished.targetText}}</view>
-    <view wx:if="{{finished.rounds}}" class="settlement-missions">
-      <view class="settlement-mission-heading"><text>任务结果</text><text>{{finished.success}}成功 · {{finished.failure}}失败</text></view>
-      <view class="settlement-mission-track">
-        <view wx:for="{{finished.rounds}}" wx:key="number" class="settlement-mission" aria-label="第{{item.number}}轮，{{item.label}}">
-          <view class="settlement-mission-disc">
-            <image src="/assets/room-v2/mission-{{item.tone}}.svg" aria-hidden="{{true}}" />
-            <image wx:if="{{item.tone === 'success' || item.tone === 'failed'}}" class="settlement-mission-mark"
-              src="/assets/room-v2/mission-{{item.tone === 'success' ? 'check' : 'cross'}}.svg" aria-hidden="{{true}}" />
-            <text wx:else aria-hidden="{{true}}">—</text>
-          </view>
-          <text>第{{item.number}}轮</text>
+  </view>
+</template>
+
+<template name="settlement-missions">
+  <view wx:if="{{finished.rounds}}" class="settlement-missions">
+    <view class="settlement-missions-title">任务结果</view>
+    <view class="settlement-mission-track">
+      <view wx:for="{{finished.rounds}}" wx:key="number" class="settlement-mission" aria-label="第{{item.number}}轮，{{item.label}}">
+        <view class="settlement-mission-disc">
+          <image src="/assets/room-v2/mission-{{item.tone}}.svg" aria-hidden="{{true}}" />
+          <image wx:if="{{item.tone !== 'pending'}}" class="settlement-mission-mark"
+            src="/assets/room-v2/mission-{{item.tone === 'success' ? 'check' : 'cross'}}.svg" aria-hidden="{{true}}" />
+          <text wx:else aria-hidden="{{true}}">—</text>
         </view>
+        <text>第{{item.number}}轮</text>
       </view>
     </view>
   </view>
@@ -131,7 +133,7 @@
             <image wx:if="{{item.avatarUrl && !item.isBot}}" src="{{item.avatarUrl}}" mode="aspectFill" />
             <text wx:else>{{item.initial}}</text>
           </view>
-          <text class="identity-nickname">{{item.seatLabel}}：{{item.nickname}}</text>
+          <view class="identity-caption"><text class="identity-seat">{{item.seatLabel}}：</text><text class="identity-nickname">{{item.nickname}}</text></view>
         </view>
       </view>
     </view>

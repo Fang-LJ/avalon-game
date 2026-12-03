@@ -130,6 +130,7 @@
       </view>
     </view>
     <template is="settlement-summary" data="{{finished}}" />
+    <template is="settlement-missions" data="{{finished}}" />
     <template is="settlement-identities" data="{{finishedGroups}}" />
     <view class="finish-actions">
       <button class="btn settlement-primary" disabled="{{busy}}" bindtap="returnToLobby">返回大厅</button>
@@ -141,7 +142,7 @@
     bind:select="togglePlayer" bind:guess="openRoleGuess" bind:mission="openMissionDetail" bind:leave="leaveRoom">
     <view slot="notice" wx:if="{{error}}" class="round-notice" bindtap="refresh">{{error}}</view>
     <view wx:if="{{!spectator}}" slot="actions">
-      <template is="round-actions" data="{{game, isLeader, busy, teamDraftSupported, teamNominated, teamSyncError, count: selectedIds.length, result: sceneResult, target: assassinationTarget || ladyTarget, targetName}}" />
+      <template is="round-actions" data="{{game, isLeader, forced: roundScene.forced, busy, teamDraftSupported, teamNominated, teamSyncError, count: selectedIds.length, result: sceneResult, target: assassinationTarget || ladyTarget, targetName}}" />
     </view>
   </round-room>
   <game-notes wx:if="{{notesLease}}" lease-id="{{notesLease}}" player-count="{{room.maxPlayers}}" proposal="{{notesProposal}}" bind:close="closeNotes" />
@@ -154,6 +155,7 @@
       <view class="room-more-actions">
         <button wx:if="{{room.host}}" class="room-more-action" disabled="{{busy}}" data-action="end" bindtap="selectRoomMoreAction">结束对局</button>
         <button wx:if="{{canEarlyAssassination}}" class="room-more-action" disabled="{{busy}}" data-action="assassination" bindtap="selectRoomMoreAction">提前刺杀</button>
+        <button wx:if="{{canMerlinSurrender}}" class="room-more-action surrender" disabled="{{busy}}" data-action="surrender" bindtap="selectRoomMoreAction">提前交牌</button>
       </view>
     </view>
   </view>
