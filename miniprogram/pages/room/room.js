@@ -8,7 +8,7 @@ const { groups, readRoomRules, ruleLabels, ruleSummary } = require('../../utils/
 const round = require('../../utils/round-room');
 const deduction = require('../../utils/role-guesses');
 const teamDraft = require('../../utils/team-draft');
-const { roleCard, CARDS } = require('../../utils/cards');
+const { roleCard, settledRoleCard, CARDS } = require('../../utils/cards');
 const { normalizeResult, storageKey } = require('../../utils/mission-result');
 const PHASES = {
   ROLE_CONFIRM: '身份揭晓',
@@ -85,6 +85,7 @@ Page({
     finished: null,
     finishedIdentities: [],
     finishedGroups: [],
+    publicRoleCard: null,
     missionDetail: null,
     board: false,
     roleOverlay: false,
@@ -264,6 +265,7 @@ Page({
         finished: null,
         finishedIdentities: [],
         finishedGroups: [],
+        publicRoleCard: null,
         missionDetail: null,
         entries: [],
         ladyHistory: null,
@@ -331,7 +333,7 @@ Page({
       ...this.gameStateUpdate(game),
       timeline,
       ...this.spectatorResultUpdate(game, timeline),
-      roleCardFront: role ? roleCard(role.roleCode) : '',
+      roleCardFront: role ? roleCard(role.roleCode, room.mySeatNo, room.maxPlayers) : '',
       role: role ? {
         ...role,
         initial: role.roleCode.charAt(0),
@@ -1205,6 +1207,12 @@ Page({
     this.setData({ missionDetail: detail, roleOverlay: false });
   },
   closeMissionDetail() { this.setData({ missionDetail: null }); },
+  openSettledRoleCard(e) {
+    const { game, room, sceneResult } = this.data;
+    if (game?.phase !== 'FINISHED' || sceneResult) return;
+    this.setData({ publicRoleCard: settledRoleCard(game.identities, e.currentTarget.dataset.playerId, room.maxPlayers) });
+  },
+  closeSettledRoleCard() { this.setData({ publicRoleCard: null }); },
   closeRoleOverlay() {
     this.setData({ roleOverlay: false });
   },

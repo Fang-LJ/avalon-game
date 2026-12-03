@@ -82,3 +82,10 @@
     <view class="round-confirmation-copy">{{roomConfirmation.content}}</view>
   </round-result-dialog>
 </template>
+
+<template name="settled-role-card">
+  <round-result-dialog title="{{publicRoleCard.title}}" ready="{{true}}" confirm-text="关闭"
+    bind:confirm="closeSettledRoleCard" bind:close="closeSettledRoleCard">
+    <play-card front="{{publicRoleCard.front}}" back="{{publicRoleCard.back}}" flipped="{{true}}" size="medium" interactive="{{false}}" />
+  </round-result-dialog>
+</template>

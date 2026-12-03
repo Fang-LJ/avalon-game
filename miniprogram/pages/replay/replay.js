@@ -2,8 +2,9 @@ const api = require('../../services/avalon');
 const auth = require('../../services/auth');
 const ui = require('../../utils/presentation');
 const round = require('../../utils/round-room');
+const { settledRoleCard } = require('../../utils/cards');
 Page({
-  data: { gameId: null, replay: null, entries: [], error: '', loading: true },
+  data: { gameId: null, replay: null, entries: [], error: '', loading: true, publicRoleCard: null },
   onLoad(options) {
     this.darkVote = options.voteMode === 'DARK';
     this.setData({ gameId: Number(options.gameId) });
@@ -11,6 +12,12 @@ Page({
   onShow() {
     if (auth.requireSession()) this.load();
   },
+  openSettledRoleCard(e) {
+    const { replay } = this.data;
+    if (!replay) return;
+    this.setData({ publicRoleCard: settledRoleCard(replay.players, e.currentTarget.dataset.playerId, replay.playerCount) });
+  },
+  closeSettledRoleCard() { this.setData({ publicRoleCard: null }); },
   async load() {
     this.setData({ loading: true, error: '' });
     try {

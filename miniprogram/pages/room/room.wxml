@@ -107,6 +107,7 @@
     <scroll-view class="preparation-scroll" scroll-y="{{true}}" enhanced="{{true}}" bounces="{{false}}" show-scrollbar="{{false}}">
       <view class="identity-body">
     <card-deal-stage wx:if="{{role}}" gameId="{{game.gameId}}" role="{{role}}" busy="{{busy}}"
+      seatNo="{{room.mySeatNo}}" playerCount="{{room.maxPlayers}}"
       bind:reveal="identityRevealed" bind:confirm="confirmRole" />
     <view wx:if="{{roleProgress}}" class="role-progress">
       <text>未确认</text>
@@ -152,7 +153,8 @@
             <text class="identity-seat">{{item.seatNo}}号位 · </text>
             <text class="identity-nickname">{{item.nickname}}</text>
           </view>
-          <text class="identity-role vision-label {{group.alignment === 'GOOD' ? 'vision-label-good' : 'vision-label-evil'}}">{{item.roleName}}</text>
+          <text bindtap="openSettledRoleCard" data-player-id="{{item.playerId}}" aria-role="button"
+            class="identity-role vision-label {{group.alignment === 'GOOD' ? 'vision-label-good' : 'vision-label-evil'}}">{{item.roleName}}</text>
         </view>
       </view>
     </view>
@@ -227,6 +229,7 @@
       <view class="lady-result-hint">湖中仙女已转交给该玩家</view>
     </view>
   </round-result-dialog>
+  <template wx:if="{{game.phase === 'FINISHED' && publicRoleCard}}" is="settled-role-card" data="{{publicRoleCard}}" />
   <template wx:if="{{roomConfirmation}}" is="round-confirmation" data="{{roomConfirmation}}" />
 </view>
 <view wx:else class="page">

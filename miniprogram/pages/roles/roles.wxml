@@ -6,8 +6,9 @@
   </view>
   <view wx:if="{{selectedRole}}" class="role-preview" style="padding-top: {{overlayTop}}px;" bindtap="closeRole">
     <scroll-view scroll-y="{{true}}" class="preview-content" catchtap="ignoreTap">
-      <view class="preview-card"><play-card front="{{selectedRole.card}}" back="{{cardBack}}" flipped="{{true}}" size="large" interactive="{{false}}" /></view>
+      <view class="preview-card"><play-card front="{{previewFront}}" back="{{cardBack}}" flipped="{{true}}" size="large" interactive="{{false}}" /></view>
       <view class="role-name">{{selectedRole.name}}</view><view class="guest-copy">{{selectedRole.ability}}</view>
+      <button wx:if="{{selectedRole.code === 'LOYAL_SERVANT'}}" class="btn ghost preview-close" bindtap="switchLoyalArtwork">切换忠臣卡面</button>
       <button class="btn preview-close" bindtap="closeRole">关闭卡牌</button>
     </scroll-view>
   </view>

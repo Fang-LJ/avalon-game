@@ -5,7 +5,7 @@ const { backToLogin } = require('../../utils/guest-content');
 const ui = require('../../utils/presentation');
 const { ruleSummary, groups, defaults } = require('../../utils/room-rules');
 const round = require('../../utils/round-room');
-const { CARDS, roleCard } = require('../../utils/cards');
+const { CARDS, roleCard, settledRoleCard } = require('../../utils/cards');
 const roomConfirmation = require('../../utils/room-confirmation');
 const resultTransition = require('../../utils/round-result-transition');
 
@@ -17,7 +17,7 @@ Page({
     missionResultOpen: false, missionResult: null, voteResult: null, sceneResult: '', resultVisible: false, roundScene: null,
     historyOpen: false, moreMenuOpen: false, missionDetail: null,
     roleOverlay: false, targetId: null, targetName: '', finishedGroups: [], reasonText: '',
-    roleCardFront: '', roleCardBack: CARDS.back.ROLE },
+    mySeatNo: null, publicRoleCard: null, roleCardFront: '', roleCardBack: CARDS.back.ROLE },
   onLoad(options = {}) {
     this.demoRules = { ...defaults };
     for (const group of groups) {
@@ -45,7 +45,7 @@ Page({
     this.engine = null; this.stageKey = null; this.resultAck = 0; this.voteAck = 0; this.confirmingAction = false;
     const cleared = { room: null, game: null, role: null, displayPlayers: [], selectedIds: [],
       entries: [], missionResult: null, missionResultOpen: false, voteResult: null, sceneResult: '', resultVisible: false, roundScene: null,
-      roleOverlay: false, roleCardFront: '', targetId: null, targetName: '',
+      roleOverlay: false, mySeatNo: null, publicRoleCard: null, roleCardFront: '', targetId: null, targetName: '',
       finishedGroups: [], reasonText: '', error: '', canEarlyAssassination: false,
       historyOpen: false, moreMenuOpen: false, missionDetail: null };
     if (clearView) this.setData(cleared); else Object.assign(this.data, cleared);
@@ -62,6 +62,7 @@ Page({
     const dark = round.isDarkVote(room, game);
     const timeline = round.publicTimeline(rawTimeline, dark);
     this.publicTimeline = timeline;
+    const mySeatNo = room.players.find(player => player.playerId === room.myPlayerId)?.seatNo;
     const key = game ? `${game.gameId}:${game.phase}:${game.missionNo}:${game.proposalNo}` : 'waiting';
     const changed = key !== this.stageKey; this.stageKey = key;
     const result = game && game.latestMissionResult;
@@ -100,7 +101,9 @@ Page({
     this.paintRoundScene({ revision, room, roomRulesText: ruleSummary(room), game, role: projectedRole, displayPlayers, isLeader, selectedIds,
       canEarlyAssassination: !!game && game.assassin && ['TEAM_BUILDING', 'TEAM_VOTING', 'MISSION_EXECUTING'].includes(game.phase) && !sceneResult,
       entries: ui.liveLogs(timeline, room.players), missionResult: result, missionResultOpen, voteResult, sceneResult, roundScene,
-      roleCardFront: role ? roleCard(role.roleCode) : '',
+      mySeatNo,
+      publicRoleCard: game?.phase === 'FINISHED' ? this.data.publicRoleCard : null,
+      roleCardFront: role ? roleCard(role.roleCode, mySeatNo, room.maxPlayers) : '',
       finishedGroups: game && game.phase === 'FINISHED' ? ui.finishedGroups(game.identities, game.winner) : [],
       reasonText: game ? ui.FINISH[game.finishReason] || '' : '',
       ...(changed ? { targetId: null, targetName: '' } : {}),
@@ -174,6 +177,12 @@ Page({
     else wx.showToast({ title: '任务记录暂不可用', icon: 'none' });
   },
   closeMissionDetail() { this.setData({ missionDetail: null }); },
+  openSettledRoleCard(e) {
+    const { game, room, sceneResult } = this.data;
+    if (!this.active || game?.phase !== 'FINISHED' || sceneResult) return;
+    this.setData({ publicRoleCard: settledRoleCard(game.identities, e.currentTarget.dataset.playerId, room.maxPlayers) });
+  },
+  closeSettledRoleCard() { this.setData({ publicRoleCard: null }); },
   openRole() { if (this.engine && this.data.role && this.canOpenRoundOverlay()) this.setData({ roleOverlay: true }); },
   closeRole() { if (this.active && this.engine) this.setData({ roleOverlay: false }); },
   ignoreTap() {},

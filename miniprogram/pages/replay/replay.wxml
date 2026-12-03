@@ -1,3 +1,4 @@
+<import src="../../styles/round-room.wxml" />
 <view class="page replay-page">
   <page-head
     title="对局复盘"
@@ -15,7 +16,7 @@
       <view class="identity-wrap">
         <text
           wx:for="{{replay.players}}"
-          wx:key="playerId"
+          wx:key="playerId" bindtap="openSettledRoleCard" data-player-id="{{item.playerId}}" aria-role="button"
           class="small {{item.alignment === 'GOOD' ? 'role-good' : 'evil'}}"
         >
           {{item.seatNo}} {{item.nickname}} · {{item.roleName}}
@@ -35,6 +36,7 @@
         {{replay.reasonText}}
       </view>
     </view>
+    <template wx:if="{{publicRoleCard}}" is="settled-role-card" data="{{publicRoleCard}}" />
     <view class="footer-note">以上为本局完整记录</view>
   </block>
 </view>

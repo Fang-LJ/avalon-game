@@ -6,7 +6,8 @@ const vm = require('node:vm');
 const cards = require('../utils/cards');
 const ui = require('../utils/presentation');
 const root = path.join(__dirname, '..');
-const assetRoot = path.join(root, '../static-assets/avalon/cards/v2');
+const assets = path.join(root, '../static-assets/avalon/cards');
+const assetRoot = path.join(assets, cards.CARD_BASE.split('/').at(-1));
 const assetPath = url => path.join(assetRoot, url.slice(cards.CARD_BASE.length + 1));
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
@@ -51,11 +52,12 @@ function componentAt(file, data = {}, globals = {}) {
   };
 }
 
-function deal(role = {}) {
+function deal(role = {}, seating = {}) {
   const fixture = componentAt('components/card-deal-stage/card-deal-stage.js', {
     gameId: 7,
     role: { roleCode: 'MERLIN', confirmed: false, visiblePlayers: [], ...role },
     busy: false,
+    ...seating,
   });
   fixture.definition.lifetimes.attached.call(fixture.instance);
   return fixture;
@@ -71,6 +73,34 @@ for (const [code, name] of Object.entries({
   });
 }
 
+test('loyal servant artwork uses only public seat and player count everywhere', () => {
+  const male = cards.CARDS.loyal.MALE, female = cards.CARDS.loyal.FEMALE;
+  const code = 'LOYAL_SERVANT';
+  assert.equal(cards.roleCard(code, 2, 5), male);
+  assert.equal(cards.roleCard(code, 3, 10), male);
+  assert.equal(cards.roleCard(code, 4, 10), female);
+  assert.equal(cards.roleCard(code, 99, 10), cards.CARDS.roles.LOYAL_SERVANT);
+  assert.equal(cards.roleCard('MERLIN', 4, 10), cards.CARDS.roles.MERLIN);
+  const publicFinish = [
+    { playerId: 91, seatNo: 4, roleCode: code, gender: 'male' },
+    { playerId: 92, seatNo: 3, roleCode: 'MERLIN' },
+  ];
+  for (const order of [publicFinish, [...publicFinish].reverse(), [publicFinish[0]]]) {
+    assert.equal(cards.settledRoleCard(order, 91, 10).front, female);
+    assert.equal(cards.settledRoleCard(order, 999, 10), null);
+  }
+  assert.equal(cards.settledRoleCard([{ playerId: 91, seatNo: 4 }], 91, 10), null);
+
+  const first = deal({ roleCode: code }, { seatNo: 4, playerCount: 10 });
+  first.tick(1400);
+  assert.equal(first.instance.data.front, '');
+  first.instance.flip();
+  first.tick(620);
+  assert.equal(first.instance.data.front, female);
+  const repeat = deal({ roleCode: code, confirmed: true }, { seatNo: 4, playerCount: 10 });
+  assert.equal(repeat.instance.data.front, female);
+});
+
 test('unknown card codes including inherited object keys use safe fallbacks', () => {
   for (const unknown of ['OTHER', '', null, undefined, 'toString', '__proto__']) {
     assert.equal(cards.roleCard(unknown), cards.CARDS.back.ROLE);
@@ -79,10 +109,10 @@ test('unknown card codes including inherited object keys use safe fallbacks', ()
   }
 });
 
-test('all 19 remote mappings have nonempty versioned PNG sources outside the main package', () => {
+test('all 21 remote mappings have nonempty versioned PNG sources outside the main package', () => {
   const images = Object.values(cards.CARDS).flatMap(Object.values);
-  assert.equal(images.length, 19);
-  assert.equal(new Set(images).size, 19);
+  assert.equal(images.length, 21);
+  assert.equal(new Set(images).size, 21);
   for (const image of images) {
     assert.ok(image.startsWith(cards.CARD_BASE + '/'));
     const bytes = fs.readFileSync(assetPath(image));
@@ -93,7 +123,7 @@ test('all 19 remote mappings have nonempty versioned PNG sources outside the mai
   }
 });
 
-test('all action mappings select PNG; no unmapped or duplicate files remain in v2 cards/', () => {
+test('all action mappings select PNG; no unmapped or duplicate files remain in the current cards directory', () => {
   assert.equal(cards.actionCard('SUCCESS'), `${cards.CARD_BASE}/actions/mission-success.png`);
   assert.equal(cards.actionCard('FAIL'), `${cards.CARD_BASE}/actions/mission-fail.png`);
   assert.equal(cards.actionCard('APPROVE'), `${cards.CARD_BASE}/actions/approve.png`);
@@ -124,7 +154,7 @@ const CARD_DIMENSIONS = {
 };
 for (const [name, [width, height]] of Object.entries(CARD_DIMENSIONS)) {
   test(`${name} lossless RGB PNG preserves ${width}x${height} crop ratio at 2x`, () => {
-    const bytes = fs.readFileSync(path.join(assetRoot, `${name}.png`));
+    const bytes = fs.readFileSync(path.join(assets, 'v2', `${name}.png`));
     assert.equal(bytes.subarray(12,16).toString(), 'IHDR');
     assert.equal(bytes.readUInt32BE(16), width * 2);
     assert.equal(bytes.readUInt32BE(20), height * 2);
@@ -137,7 +167,8 @@ test('export script crops original PNG into 19 lossless 2x LANCZOS PNGs without 
   const script = fs.readFileSync(path.join(root, '../scripts/export-cards.py'), 'utf8');
   const exported = [...script.matchAll(/\("0[123]-[^"\s]+\.png", "((?:roles|actions|back|special)\/[^"\s]+\.png)"/g)]
     .map(match => cards.CARD_BASE + '/' + match[1]);
-  assert.deepEqual(exported.sort(), Object.values(cards.CARDS).flatMap(Object.values).sort());
+  const { roles, actions, back, special } = cards.CARDS;
+  assert.deepEqual(exported.sort(), [roles, actions, back, special].flatMap(Object.values).sort());
   assert.match(script, /"PNG", optimize=True, compress_level=9/);
   assert.match(script, /EXPORT_SCALE = 2/);
   assert.match(script, /original.crop\(box\)/);

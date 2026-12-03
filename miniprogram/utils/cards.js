@@ -1,4 +1,5 @@
 // Only /my-role chooses a role card during a live game.
+const { ROLE_NAMES, roleConfig } = require('./presentation');
 const CARD_BASE = require('./config').getConfig().cardBaseUrl;
 const CARDS = {
   roles: {
@@ -10,6 +11,10 @@ const CARDS = {
     MINION: `${CARD_BASE}/roles/minion.png`,
     MORDRED: `${CARD_BASE}/roles/mordred.png`,
     OBERON: `${CARD_BASE}/roles/oberon.png`,
+  },
+  loyal: {
+    MALE: `${CARD_BASE}/roles/loyal-servant-male.png`,
+    FEMALE: `${CARD_BASE}/roles/loyal-servant-female.png`,
   },
   actions: {
     SUCCESS: `${CARD_BASE}/actions/mission-success.png`,
@@ -36,10 +41,27 @@ function lookup(group, type, fallback) {
   return Object.prototype.hasOwnProperty.call(group, type) ? group[type] : fallback;
 }
 
+// Use only public seat/configuration data. Ranking the actual loyal servants would reveal clues about other seats.
+function roleCard(code, seatNo, playerCount) {
+  if (code !== 'LOYAL_SERVANT') return lookup(CARDS.roles, code, CARDS.back.ROLE);
+  const loyalCount = roleConfig(playerCount).LOYAL_SERVANT;
+  if (loyalCount === 1) return CARDS.loyal.MALE;
+  if (loyalCount > 1 && Number.isInteger(seatNo) && seatNo >= 1 && seatNo <= playerCount)
+    return seatNo % 2 === 0 ? CARDS.loyal.FEMALE : CARDS.loyal.MALE;
+  return CARDS.roles.LOYAL_SERVANT;
+}
+
+function settledRoleCard(players, playerId, playerCount) {
+  const player = players?.find(item => item.playerId === Number(playerId));
+  if (!player || !Object.prototype.hasOwnProperty.call(CARDS.roles, player.roleCode)) return null;
+  return { title: ROLE_NAMES[player.roleCode], front: roleCard(player.roleCode, player.seatNo, playerCount), back: CARDS.back.ROLE };
+}
+
 module.exports = {
   CARD_BASE,
   CARDS,
-  roleCard: (code) => lookup(CARDS.roles, code, CARDS.back.ROLE),
+  roleCard,
+  settledRoleCard,
   actionCard: (type) => lookup(CARDS.actions, type, CARDS.back.ACTION),
   specialCard: (type) => lookup(CARDS.special, type, CARDS.special.GENERIC_EMBLEM),
 };

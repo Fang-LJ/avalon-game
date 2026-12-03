@@ -1,10 +1,12 @@
 """Export the original PNG artwork as lossless, versioned static PNG cards.
 
 Run from the repository root: python3 scripts/export-cards.py
-The source sheets are local-only. A contact sheet is written there for review.
+The source sheets are local-only. For V3 and V4 pass --version, --source and --preview.
 """
+import argparse
 import hashlib
 import json
+import shutil
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -34,6 +36,24 @@ CARDS = [
     ("02-special.png", "special/good-victory.png", (939, 6, 1324, 532)),
     ("02-special.png", "special/evil-victory.png", (120, 528, 508, 1043)),
     ("02-special.png", "special/generic-emblem.png", (939, 528, 1324, 1043)),
+]
+
+
+V3_SOURCE_SIZE = (4344, 3258)
+V3_SOURCE_HASH = "c9ae7bdcd44eed9a92d301ca59a9bdfadbb38f829dba30b0d94f863c6bdec7a5"
+# Pillow boxes are left/top inclusive and right/bottom exclusive. Each box keeps
+# the complete anti-aliased gold outline, including the original rounded corners.
+V3_CARDS = [
+    ("roles/merlin.png", (156, 478, 959, 1719)),
+    ("roles/percival.png", (994, 479, 1761, 1719)),
+    ("roles/loyal-servant.png", (1790, 480, 2557, 1719)),
+    ("special/lady-of-the-lake.png", (2590, 478, 3354, 1719)),
+    ("roles/assassin.png", (3388, 478, 4187, 1720)),
+    ("roles/morgana.png", (156, 1773, 959, 3015)),
+    ("roles/mordred.png", (993, 1773, 1761, 3015)),
+    ("roles/oberon.png", (1790, 1773, 2556, 3015)),
+    ("roles/minion.png", (2588, 1772, 3354, 3015)),
+    ("back/role-back.png", (3396, 1773, 4188, 3022)),
 ]
 
 
@@ -116,5 +136,136 @@ def main():
     print(f"TOTAL: {report['total_bytes']} bytes")
 
 
+def export_v3(source, preview_path):
+    original_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+    output = OUTPUT.with_name("v3")
+    manifest_path = output.parents[1] / "card-export-v3.json"
+    v2 = json.loads(manifest_path.with_name("card-export-v2.json").read_text())
+    if output.exists():
+        expected = {output / item["asset"] for item in v2["assets"]}
+        unexpected = {file for file in output.rglob("*") if file.is_file()} - expected
+        if unexpected:
+            raise ValueError(f"Unexpected files in V3 output: {sorted(unexpected)}")
+    assets = []
+    with Image.open(source) as original:
+        if (original.format != "PNG" or original.mode != "RGB" or original.size != V3_SOURCE_SIZE
+                or original_hash != V3_SOURCE_HASH or original.getexif().get(274, 1) != 1):
+            raise ValueError("V3 requires the approved 4344×3258 RGB source PNG")
+        origin = {"source": source.name, "width": original.width, "height": original.height,
+                  "format": original.format, "mode": original.mode, "bytes": source.stat().st_size,
+                  "sha256": original_hash}
+        previews = []
+        for name, box in V3_CARDS:
+            card = original.crop(box)
+            destination = output / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            save_card(card, destination)
+            assets.append({"asset": name, "source": source.name, "crop": list(box),
+                           "source_crop_width": card.width, "source_crop_height": card.height,
+                           "export_width": card.width, "export_height": card.height,
+                           "format": "PNG", "mode": card.mode, "bytes": destination.stat().st_size,
+                           "sha256": hashlib.sha256(destination.read_bytes()).hexdigest()})
+            card.thumbnail((290, 440), Image.Resampling.LANCZOS)
+            previews.append(card)
+
+    replaced = {name for name, _ in V3_CARDS}
+    for item in v2["assets"]:
+        name = item["asset"]
+        if name in replaced:
+            continue
+        previous = OUTPUT / name
+        if hashlib.sha256(previous.read_bytes()).hexdigest() != item["sha256"]:
+            raise ValueError(f"V2 asset does not match its manifest: {name}")
+        destination = output / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(previous, destination)
+        assets.append({**item, "copied_from": f"cards/v2/{name}"})
+    if len(assets) != 19 or len({item["asset"] for item in assets}) != 19:
+        raise ValueError("Expected 19 unique V3 assets")
+
+    preview = Image.new("RGB", (1560, 920), "#e1d7c4")
+    for index, card in enumerate(previews):
+        x, y = index % 5 * 312 + (312 - card.width) // 2, index // 5 * 460 + 10
+        preview.paste(card, (x, y))
+    preview_path.parent.mkdir(parents=True, exist_ok=True)
+    save_card(preview, preview_path)
+    report = {"version": "v3", "scale": 1, "resampling": None,
+              "sources": [origin, *v2["sources"]], "assets": assets,
+              "total_bytes": sum(item["bytes"] for item in assets)}
+    manifest_path.write_text(json.dumps(report, indent=2) + "\n")
+    for item in assets[:len(V3_CARDS)]:
+        print(f'{item["asset"]}: {item["export_width"]}×{item["export_height"]}, {item["bytes"]} bytes')
+    print(f'19 assets, {report["total_bytes"]} bytes')
+
+
+def export_v4(source, preview_path):
+    output = OUTPUT.with_name("v4")
+    manifest_path = output.parents[1] / "card-export-v4.json"
+    v3 = json.loads(manifest_path.with_name("card-export-v3.json").read_text())
+    changed = [name for name, _ in V3_CARDS if name != "roles/loyal-servant.png"]
+    changed[2:2] = ["roles/loyal-servant-male.png", "roles/loyal-servant-female.png"]
+    fallback = "roles/loyal-servant.png"
+    male = "roles/loyal-servant-male.png"
+    inherited = [item for item in v3["assets"] if item["asset"] not in {*changed, fallback}]
+    copies = {}
+    assets = []
+    previews = []
+    for name in [*changed, fallback]:
+        original = source / (male if name == fallback else name)
+        with Image.open(original) as card:
+            card.load()
+            if card.format != "PNG" or card.mode != "RGB" or card.getexif().get(274, 1) != 1:
+                raise ValueError(f"Expected an upright RGB PNG: {original}")
+            assets.append({"asset": name, "source": original.relative_to(source).as_posix(),
+                           "export_width": card.width, "export_height": card.height,
+                           "format": "PNG", "mode": "RGB", "bytes": original.stat().st_size,
+                           "sha256": hashlib.sha256(original.read_bytes()).hexdigest()})
+            if name != fallback:
+                card.thumbnail((240, 384), Image.Resampling.LANCZOS)
+                previews.append(card.copy())
+        copies[name] = original
+    for item in inherited:
+        name = item["asset"]
+        previous = OUTPUT.with_name("v3") / name
+        if hashlib.sha256(previous.read_bytes()).hexdigest() != item["sha256"]:
+            raise ValueError(f"V3 asset does not match its manifest: {name}")
+        assets.append({**item, "copied_from": f"cards/v3/{name}"})
+        copies[name] = previous
+    if len(changed) != 11 or len(inherited) != 9 or len(copies) != 21:
+        raise ValueError("Expected 11 source files, one compatibility alias, and 9 inherited cards")
+    unexpected = {file for file in output.rglob("*") if file.is_file()} - {output / name for name in copies}
+    if unexpected:
+        raise ValueError(f"Unexpected files in V4 output: {sorted(unexpected)}")
+    for name, original in copies.items():
+        destination = output / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(original, destination)
+    if preview_path:
+        preview = Image.new("RGB", (1536, 808), "#e1d7c4")
+        for index, card in enumerate(previews):
+            x, y = index % 6 * 256 + (256 - card.width) // 2, index // 6 * 404 + 10
+            preview.paste(card, (x, y))
+        preview_path.parent.mkdir(parents=True, exist_ok=True)
+        save_card(preview, preview_path)
+    report = {"version": "v4", "source_directory": source.name, "base_version": "v3",
+              "assets": assets, "total_bytes": sum(item["bytes"] for item in assets)}
+    manifest_path.write_text(json.dumps(report, indent=2) + "\n")
+    print(f'11 original PNGs, 1 compatibility alias, 9 unchanged: {report["total_bytes"]} bytes')
+
+
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", choices=("v2", "v3", "v4"), default="v2")
+    parser.add_argument("--source", type=Path)
+    parser.add_argument("--preview", type=Path)
+    args = parser.parse_args()
+    if args.version == "v3":
+        if args.source is None or args.preview is None:
+            parser.error("V3 requires --source and --preview")
+        export_v3(args.source, args.preview)
+    elif args.version == "v4":
+        if args.source is None or not args.source.is_dir():
+            parser.error("V4 requires --source pointing to the final PNG directory")
+        export_v4(args.source, args.preview)
+    else:
+        main()

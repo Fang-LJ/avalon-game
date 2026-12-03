@@ -7,6 +7,8 @@ Component({
   properties: {
     gameId: Number,
     role: Object,
+    seatNo: Number,
+    playerCount: Number,
     busy: Boolean,
   },
   data: {
@@ -83,13 +85,13 @@ Component({
     },
     flip() {
       if (this.data.dealStage !== 'BACK' || !this.data.role || this.hidden) return;
-      this.setData({ front: roleCard(this.data.role.roleCode), dealStage: 'FLIPPING' });
+      this.setData({ front: roleCard(this.data.role.roleCode, this.data.seatNo, this.data.playerCount), dealStage: 'FLIPPING' });
       this.setData({ flipped: true });
       this.later('FLIPPING', this.reveal);
     },
     reveal() {
       this.setData({
-        front: roleCard(this.data.role.roleCode),
+        front: roleCard(this.data.role.roleCode, this.data.seatNo, this.data.playerCount),
         flipped: true,
         dealStage: 'REVEALED',
       });

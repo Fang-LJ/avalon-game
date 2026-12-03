@@ -2,21 +2,32 @@
 
 ## 当前资源
 
-统一 HTTPS base：`https://api.playmatespace.cloud/avalon-assets/cards/v2`。
-local/prod 均使用此 base；不改变 API、WebSocket 和 mock 登录配置。
+开发测试和正式客户端统一使用 `https://api.playmatespace.cloud/avalon-assets/cards/v4`。
+V4 的 21 张 RGB PNG 位于 `static-assets/avalon/cards/v4/` 和既有 MinIO 桶的 `cards/v4/`。
+11 张 1024×1638 的最终 PNG 逐字节复制，`loyal-servant.png` 继续对应男忠臣，
+另有 9 张继续使用 V3 原文件。卡牌资源存放于小程序主包之外。
 
-19 个对象位于现有 `playmate-minio` 的独立 bucket `avalon-assets`，key 为
-`cards/v2/{roles,actions,back,special}/*.png`。
-Git 原件位于 `static-assets/avalon/cards/v2/`，v1 JPG 在 Git 与服务器上均完整保留。
-主包 `miniprogram/assets/cards/` 保持不存在。
-经用户批准，匿名策略只增加 v2 前缀的 `s3:GetObject`；v1 继续可读，不开放列表或写入。
+```sh
+python3 scripts/export-cards.py --version=v4 \
+  --source /path/to/round_table_reference_redraw \
+  --preview /path/to/card-contact-sheet.png
+```
 
-导出：`python3 scripts/export-cards.py`，需要 Pillow 以及本地保留的三张原 PNG。
-直接读取 1448×1086 RGB PNG 母版，保持原裁切坐标与比例；原生宽 272–388px、高 501–526px。
-v2 使用 2× LANCZOS、RGB PNG、optimize 与 compress_level=9；无锐化、无有损压缩、无调色板降级。
-19 张共 18,148,413 字节，尺寸/来源/像素与哈希报告位于 `static-assets/avalon/card-export-v2.json`。
-2× 插值不增加真实细节，只预先完成高 DPI 放大；PNG 编码无损保存插值后像素。
-本地原生 PNG / 2× PNG A/B 及总览在忽略的 `design-source/cards/` 中。
+V4 文件尺寸、字节数、哈希及来源见 `static-assets/avalon/card-export-v4.json`。
+单忠臣局使用男版。其他局按本人公开座位号奇偶固定使用卡面，同一套映射用于发牌、对局、结算和复盘。
+实际忠臣名单及玩家性别不参与映射。
+
+### V3 导出记录
+
+V3 的 19 张资源及其裁切记录保留于 `static-assets/avalon/card-export-v3.json`。
+其中 10 张为原图等比裁切，9 张继承自 V2。
+
+### V2 导出记录
+
+V2 的 19 张图片继续在 Git 和 MinIO 上保留，V1 的 19 张 JPG 亦保留。
+运行 `python3 scripts/export-cards.py` 仍可复现 V2，需要 Pillow 及本地三张 1448×1086 母版。
+V2 用 2× LANCZOS、RGB PNG 无损保存插值后的像素，共 18,148,413 字节。
+V2 尺寸及哈希见 `static-assets/avalon/card-export-v2.json`。
 
 | 类别 | 原生裁切尺寸（px） |
 | --- | --- |
@@ -26,23 +37,21 @@ v2 使用 2× LANCZOS、RGB PNG、optimize 与 compress_level=9；无锐化、�
 | 成功 / 失败 / 同意 / 反对 | 377×524 / 378×524 / 377×524 / 377×513 |
 | 湖中仙女 / 刺杀 / 正义胜利 / 邪恶胜利 / 徽记 | 388×526 / 384×526 / 385×526 / 388×515 / 385×515 |
 
-按现有包体测试口径估算主包约 0.17 MiB，相比原来的 2,070,446 字节明显减少。
-微信开发者工具实际编译/上传包大小以其显示为准，本轮没有上传体验版或真机验证。
+身份和动作卡牌保持使用远程资源，主包不会包含 V4 PNG。
 
 ## 发布与验证
 
 ```sh
 SSH_HOST=ubuntu@115.159.47.212 \
 SSH_IDENTITY=/Users/fangliangjun/.ssh/playmate-prod-ubuntu \
-bash scripts/publish-card-assets.sh
+bash scripts/publish-card-assets.sh v4
 cd miniprogram
-npm run check:assets
+npm run check:assets -- --version=v4
 ```
 
-发布脚本使用容器现有环境中的凭据，只复用既有 bucket、增加 19 个 v2 对象及批准的 v2 只读前缀。
-不输出凭据、不改其他桶、不安装或重启 MinIO。已有相同对象跳过；v2 对象字节不同则中止，
-对 v1 的 19 张对象进行发布前后哈希比对；原策略与哈希留在服务器静态资源备份目录。
-以后更新图像应发布 v3 并修改 base，不能覆盖 immutable v1 / v2。
+发布脚本使用容器现有凭据，只写入明确选定的版本前缀。已存在的同哈希对象跳过，哈希不同则在写入前中止。
+发布 V4 时会对 V1、V2、V3 共 57 个对象进行发布前后哈希比对，并在静态资源备份目录记录原策略和哈希。
+桶策略只允许匿名读取四版卡牌。以后更新图像需创建新版本。
 `check:assets` 单独运行公网 HEAD/GET、Content-Type、缓存及 SHA-256 验证，并验证匿名列表 403。
 普通 `npm test` 离线运行，不依赖生产网络。
 

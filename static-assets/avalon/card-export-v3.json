@@ -1,0 +1,397 @@
+{
+  "version": "v3",
+  "scale": 1,
+  "resampling": null,
+  "sources": [
+    {
+      "source": "round_table_cards_original_percival_4k.png",
+      "width": 4344,
+      "height": 3258,
+      "format": "PNG",
+      "mode": "RGB",
+      "bytes": 5659129,
+      "sha256": "c9ae7bdcd44eed9a92d301ca59a9bdfadbb38f829dba30b0d94f863c6bdec7a5"
+    },
+    {
+      "source": "01-actions.png",
+      "width": 1448,
+      "height": 1086,
+      "mode": "RGB",
+      "format": "PNG",
+      "bytes": 2712484,
+      "sha256": "ef6d86df0cfa8701ff1b8bbe07f59c82f9b77c6474bd2113b2482b7a5822d61b"
+    },
+    {
+      "source": "02-special.png",
+      "width": 1448,
+      "height": 1086,
+      "mode": "RGB",
+      "format": "PNG",
+      "bytes": 2675739,
+      "sha256": "14504057b52ed3b7d478fbc2ab01d7132571db695d19c2f2ab073f30421cd4b4"
+    },
+    {
+      "source": "03-roles.png",
+      "width": 1448,
+      "height": 1086,
+      "mode": "RGB",
+      "format": "PNG",
+      "bytes": 2770026,
+      "sha256": "c10f64339e516fd17c32ec2a464efe102bb76de27468a6c98a4d478d9b213078"
+    }
+  ],
+  "assets": [
+    {
+      "asset": "roles/merlin.png",
+      "source": "round_table_cards_original_percival_4k.png",
+      "crop": [
+        156,
+        478,
+        959,
+        1719
+      ],
+      "source_crop_width": 803,
+      "source_crop_height": 1241,
+      "export_width": 803,
+      "export_height": 1241,
+      "format": "PNG",
+      "mode": "RGB",
+      "bytes": 480734,
+      "sha256": "5b937b102b6c2ab2a9117d2a083c835eb629f42da7292e63f7e93eb1e6189ce8"
+    },
+    {
+      "asset": "roles/percival.png",
+      "source": "round_table_cards_original_percival_4k.png",
+      "crop": [
+        994,
+        479,
+        1761,
+        1719
+      ],
+      "source_crop_width": 767,
+      "source_crop_height": 1240,
+      "export_width": 767,
+      "export_height": 1240,
+      "format": "PNG",
+      "mode": "RGB",
+      "bytes": 495843,
+      "sha256": "8a9c0cadbc0aaf1b04aa80c1515f05c8d1f4760563e41ccc4a09a5355f28adff"
+    },
+    {
+      "asset": "roles/loyal-servant.png",
+      "source": "round_table_cards_original_percival_4k.png",
+      "crop": [
+        1790,
+        480,
+        2557,
+        1719
+      ],
+      "source_crop_width": 767,
+      "source_crop_height": 1239,
+      "export_width": 767,
+      "export_height": 1239,
+      "format": "PNG",
+      "mode": "RGB",
+      "bytes": 530616,
+      "sha256": "88ce607d16c71fa1c1fc79617f8eb9dea21080c91ea60b28a978b7d4ca99457e"
+    },
+    {
+      "asset": "special/lady-of-the-lake.png",
+      "source": "round_table_cards_original_percival_4k.png",
+      "crop": [
+        2590,
+        478,
+        3354,
+        1719
+      ],
+      "source_crop_width": 764,
+      "source_crop_height": 1241,
+      "export_width": 764,
+      "export_height": 1241,
+      "format": "PNG",
+      "mode": "RGB",
+      "bytes": 517594,
+      "sha256": "09b375e4b1c4f632129cad690ca16b5c2b9b658cf3d067125df65f4917098dc6"
+    },
+    {
+      "asset": "roles/assassin.png",
+      "source": "round_table_cards_original_percival_4k.png",
+      "crop": [
+        3388,
+        478,
+        4187,
+        1720
+      ],
+      "source_crop_width": 799,
+      "source_crop_height": 1242,
+      "export_width": 799,
+      "export_height": 1242,
+      "format": "PNG",
+      "mode": "RGB",
+      "bytes": 486884,
+      "sha256": "e7cc89e01cc9ac89fa46545d7e70ab27ac489edbc4a2a7ba9a1351817c3b5583"
+    },
+    {
+      "asset": "roles/morgana.png",
+      "source": "round_table_cards_original_percival_4k.png",
+      "crop": [
+        156,
+        1773,
+        959,
+        3015
+      ],
+      "source_crop_width": 803,
+      "source_crop_height": 1242,
+      "export_width": 803,
+      "export_height": 1242,
+      "format": "PNG",
+      "mode": "RGB",
+      "bytes": 502450,
+      "sha256": "ab065e2a8df0ef5e579d6e1b231d683ac7668ae7cc77241de1c4d11f0fee53ff"
+    },
+    {
+      "asset": "roles/mordred.png",
+      "source": "round_table_cards_original_percival_4k.png",
+      "crop": [
+        993,
+        1773,
+        1761,
+        3015
+      ],
+      "source_crop_width": 768,
+      "source_crop_height": 1242,
+      "export_width": 768,
+      "export_height": 1242,
+      "format": "PNG",
+      "mode": "RGB",
+      "bytes": 513323,
+      "sha256": "1c53a40c656719c91c68f5d516763214d27672d8ad7844dcef0303d17ce8f3ba"
+    },
+    {
+      "asset": "roles/oberon.png",
+      "source": "round_table_cards_original_percival_4k.png",
+      "crop": [
+        1790,
+        1773,
+        2556,
+        3015
+      ],
+      "source_crop_width": 766,
+      "source_crop_height": 1242,
+      "export_width": 766,
+      "export_height": 1242,
+      "format": "PNG",
+      "mode": "RGB",
+      "bytes": 510135,
+      "sha256": "46e0dcc7f34751bb7649fd88fab8a6501d4f29bb7d31d93edd071064ec1797fd"
+    },
+    {
+      "asset": "roles/minion.png",
+      "source": "round_table_cards_original_percival_4k.png",
+      "crop": [
+        2588,
+        1772,
+        3354,
+        3015
+      ],
+      "source_crop_width": 766,
+      "source_crop_height": 1243,
+      "export_width": 766,
+      "export_height": 1243,
+      "format": "PNG",
+      "mode": "RGB",
+      "bytes": 472799,
+      "sha256": "97625a3c938935b19e8dd055ff3e048ef1bc4ea88e39620431cb942c3bf4c40e"
+    },
+    {
+      "asset": "back/role-back.png",
+      "source": "round_table_cards_original_percival_4k.png",
+      "crop": [
+        3396,
+        1773,
+        4188,
+        3022
+      ],
+      "source_crop_width": 792,
+      "source_crop_height": 1249,
+      "export_width": 792,
+      "export_height": 1249,
+      "format": "PNG",
+      "mode": "RGB",
+      "bytes": 475810,
+      "sha256": "308379598f48080c43bbaa9dc679f3eb8749a571335afc5005600296ebe35a6d"
+    },
+    {
+      "asset": "actions/mission-success.png",
+      "source": "01-actions.png",
+      "crop": [
+        128,
+        7,
+        505,
+        531
+      ],
+      "source_crop_width": 377,
+      "source_crop_height": 524,
+      "export_width": 754,
+      "export_height": 1048,
+      "bytes": 1136967,
+      "format": "PNG",
+      "mode": "RGB",
+      "sha256": "360d680467d5f99d7f2f5250f66c829fb12eeb27dff2d3913086615943082aed",
+      "copied_from": "cards/v2/actions/mission-success.png"
+    },
+    {
+      "asset": "actions/mission-fail.png",
+      "source": "01-actions.png",
+      "crop": [
+        535,
+        7,
+        913,
+        531
+      ],
+      "source_crop_width": 378,
+      "source_crop_height": 524,
+      "export_width": 756,
+      "export_height": 1048,
+      "bytes": 1029147,
+      "format": "PNG",
+      "mode": "RGB",
+      "sha256": "6996250f8f42d62d81e360b65af8b5bac1068ca30e3de27bc81cdd206bd7c6fe",
+      "copied_from": "cards/v2/actions/mission-fail.png"
+    },
+    {
+      "asset": "actions/approve.png",
+      "source": "01-actions.png",
+      "crop": [
+        943,
+        7,
+        1320,
+        531
+      ],
+      "source_crop_width": 377,
+      "source_crop_height": 524,
+      "export_width": 754,
+      "export_height": 1048,
+      "bytes": 1113450,
+      "format": "PNG",
+      "mode": "RGB",
+      "sha256": "fdcd3835ef2bfd4c89eae58ca56fe300e430f59643deb3538239c72a0a0083d4",
+      "copied_from": "cards/v2/actions/approve.png"
+    },
+    {
+      "asset": "actions/reject.png",
+      "source": "01-actions.png",
+      "crop": [
+        128,
+        528,
+        505,
+        1041
+      ],
+      "source_crop_width": 377,
+      "source_crop_height": 513,
+      "export_width": 754,
+      "export_height": 1026,
+      "bytes": 1011706,
+      "format": "PNG",
+      "mode": "RGB",
+      "sha256": "8c1f338c0603c180fa038a61dde9307d759ce35c8656a9dd2d17d4cf7b7f4d3d",
+      "copied_from": "cards/v2/actions/reject.png"
+    },
+    {
+      "asset": "back/action-back.png",
+      "source": "01-actions.png",
+      "crop": [
+        535,
+        533,
+        913,
+        1041
+      ],
+      "source_crop_width": 378,
+      "source_crop_height": 508,
+      "export_width": 756,
+      "export_height": 1016,
+      "bytes": 1101237,
+      "format": "PNG",
+      "mode": "RGB",
+      "sha256": "d6806c6f7f89b808c5a406349d64e9978b243586a60bd71d6a54a1f527e6c334",
+      "copied_from": "cards/v2/back/action-back.png"
+    },
+    {
+      "asset": "special/assassinate.png",
+      "source": "02-special.png",
+      "crop": [
+        531,
+        6,
+        915,
+        532
+      ],
+      "source_crop_width": 384,
+      "source_crop_height": 526,
+      "export_width": 768,
+      "export_height": 1052,
+      "bytes": 1018437,
+      "format": "PNG",
+      "mode": "RGB",
+      "sha256": "ef384b7983352e13b21dbfdbb28a19f8643c60a797519d6969995c90d4df8440",
+      "copied_from": "cards/v2/special/assassinate.png"
+    },
+    {
+      "asset": "special/good-victory.png",
+      "source": "02-special.png",
+      "crop": [
+        939,
+        6,
+        1324,
+        532
+      ],
+      "source_crop_width": 385,
+      "source_crop_height": 526,
+      "export_width": 770,
+      "export_height": 1052,
+      "bytes": 1157554,
+      "format": "PNG",
+      "mode": "RGB",
+      "sha256": "161b43553772f0f37dfc6c7271947e8b29af7f12c41c858fb1fe6f2214d632ef",
+      "copied_from": "cards/v2/special/good-victory.png"
+    },
+    {
+      "asset": "special/evil-victory.png",
+      "source": "02-special.png",
+      "crop": [
+        120,
+        528,
+        508,
+        1043
+      ],
+      "source_crop_width": 388,
+      "source_crop_height": 515,
+      "export_width": 776,
+      "export_height": 1030,
+      "bytes": 979644,
+      "format": "PNG",
+      "mode": "RGB",
+      "sha256": "72829ac002aabeb8ee9d9fe9b744b987d6a8a7b5047aadbe123b8518cc5ef952",
+      "copied_from": "cards/v2/special/evil-victory.png"
+    },
+    {
+      "asset": "special/generic-emblem.png",
+      "source": "02-special.png",
+      "crop": [
+        939,
+        528,
+        1324,
+        1043
+      ],
+      "source_crop_width": 385,
+      "source_crop_height": 515,
+      "export_width": 770,
+      "export_height": 1030,
+      "bytes": 1060153,
+      "format": "PNG",
+      "mode": "RGB",
+      "sha256": "5ab6b6c5d803d38a223959255e99f3fc224a06f844b42d742ddb7940eb6acef0",
+      "copied_from": "cards/v2/special/generic-emblem.png"
+    }
+  ],
+  "total_bytes": 14594483
+}

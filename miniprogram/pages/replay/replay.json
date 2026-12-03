@@ -1,5 +1,9 @@
 {
   "navigationStyle": "custom",
+  "usingComponents": {
+    "play-card": "/components/play-card/play-card",
+    "round-result-dialog": "/components/round-result-dialog/round-result-dialog"
+  },
   "navigationBarTextStyle": "black",
   "navigationBarBackgroundColor": "#F0EBE1",
   "backgroundColor": "#F0EBE1",
