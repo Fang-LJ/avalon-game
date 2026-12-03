@@ -20,6 +20,7 @@
     <image wx:if="{{player.avatarUrl && !player.isBot}}" src="{{player.avatarUrl}}" mode="aspectFill" />
     <text wx:else>{{player.initial}}</text>
     <text wx:if="{{player.host}}" class="lobby-host-badge">房主</text>
+    <view wx:if="{{player.actionDone}}" class="rail-done" aria-label="已完成"><image class="lobby-done-mark" src="/assets/room-v2/action-done.svg" aria-hidden="{{true}}" /></view>
   </view>
   <view class="lobby-seat-number">{{player.seatLabel}}</view>
   <view class="lobby-seat-name {{player.me ? 'lobby-seat-self' : ''}} {{player.empty ? 'lobby-seat-empty' : ''}}">{{player.empty ? '空座' : player.nickname}}</view>

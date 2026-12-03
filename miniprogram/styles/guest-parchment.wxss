@@ -1,0 +1,20 @@
+@import "./parchment-tokens.wxss";
+
+page { background: var(--round-bg); }
+.guest-parchment {
+  --text: var(--round-text);
+  --muted: var(--round-muted);
+  --gold: var(--round-gold);
+  --elevated: var(--round-card);
+  --border: var(--round-border);
+  --soft: var(--round-panel);
+  --accent: var(--round-text);
+  --round-art-shadow: none;
+  background: var(--round-bg);
+  color: var(--round-text);
+}
+.guest-parchment .guest-card { border-radius: var(--round-dialog-radius); }
+.guest-parchment .guest-good { color: var(--round-blue); }
+.guest-parchment .guest-evil { color: var(--round-evil); }
+.guest-parchment .btn:not(.ghost) { background: var(--round-text); color: var(--round-card); }
+.guest-parchment .btn.ghost { color: var(--round-gold); border-color: var(--round-border); background: var(--round-card); }

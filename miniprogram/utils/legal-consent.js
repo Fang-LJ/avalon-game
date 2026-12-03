@@ -1,6 +1,8 @@
 const agreement = require('./legal/user-agreement');
 const privacy = require('./legal/privacy-policy');
+const { getEnvironment } = require('./config');
 const KEY = 'AVALON_LEGAL_CONSENT';
+const receiptKey = () => getEnvironment() === 'local' ? 'AVALON_LOCAL_LEGAL_CONSENT' : KEY;
 let blocked = false;
 // A local change detector, not a signature or a server audit record.
 function fingerprint(text) {
@@ -14,7 +16,7 @@ function fingerprint(text) {
 const documentsSignature = fingerprint(JSON.stringify([agreement, privacy]));
 function receipt() {
   try {
-    const value = wx.getStorageSync(KEY);
+    const value = wx.getStorageSync(receiptKey());
     return value && typeof value === 'object' ? value : null;
   } catch (_) { return null; }
 }
@@ -30,17 +32,17 @@ function accept(token = '') {
   const value = { schema: 1, agreed: true, agreementVersion: agreement.version, privacyVersion: privacy.version,
     documentsSignature, confirmedAt: Date.now(), tokenSignature: token ? fingerprint(token) : '', userId: null };
   blocked = true;
-  wx.setStorageSync(KEY, value);
+  wx.setStorageSync(receiptKey(), value);
   blocked = false;
   if (!isCurrent(token)) throw new Error('无法保存协议同意记录，请重试');
   return value;
 }
-function clear() { blocked = true; wx.removeStorageSync(KEY); }
+function clear() { blocked = true; wx.removeStorageSync(receiptKey()); }
 function bindSession(token, userId) {
   if (!isCurrent()) throw new Error('请先阅读并同意协议');
   const value = { ...receipt(), tokenSignature: fingerprint(token), userId: userId == null ? null : userId };
   blocked = true;
-  wx.setStorageSync(KEY, value);
+  wx.setStorageSync(receiptKey(), value);
   blocked = false;
   if (!isCurrent(token)) throw new Error('无法保存协议同意记录，请重试');
 }

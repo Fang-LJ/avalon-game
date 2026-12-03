@@ -1,5 +1,9 @@
 {
   "navigationBarTitleText": "游戏规则",
+  "navigationBarTextStyle": "black",
+  "navigationBarBackgroundColor": "#F0EBE1",
+  "backgroundColor": "#F0EBE1",
+  "backgroundTextStyle": "dark",
   "usingComponents": {
     "guest-header": "/components/guest-header/guest-header"
   }

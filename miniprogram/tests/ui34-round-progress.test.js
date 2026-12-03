@@ -120,3 +120,71 @@ test('500ms hold starts at paint, ignores duplicate updates and resumes with rem
   t.mock.timers.tick(500);
   assert.equal(page.data.resultVisible, true);
 });
+
+test('spectator results time out only when visible and use the current result render', t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const closed = [];
+  const page = {
+    ...transition, active: true, data: { spectator: true, resultVisible: false },
+    setData(update, callback) {
+      Object.assign(this.data, update);
+      callback?.();
+    },
+    closeSpectatorResult(kind) { closed.push(kind); },
+  };
+
+  page.paintRoundScene({ sceneResult: 'vote' }, '7:4:3:vote');
+  t.mock.timers.tick(500);
+  t.mock.timers.tick(2499);
+  assert.deepEqual(closed, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(closed, ['vote']);
+
+  page.paintRoundScene({ sceneResult: 'mission' }, '7:4:3:mission');
+  t.mock.timers.tick(500);
+  t.mock.timers.tick(4000);
+  assert.deepEqual(closed, ['vote']);
+  page.scheduleSpectatorClose('mission');
+  t.mock.timers.tick(2499);
+  assert.deepEqual(closed, ['vote']);
+  t.mock.timers.tick(1);
+  assert.deepEqual(closed, ['vote', 'mission']);
+
+  page.paintRoundScene({ sceneResult: 'vote' }, '7:5:1:vote');
+  t.mock.timers.tick(500);
+  t.mock.timers.tick(2000);
+  page.pauseRoundResult();
+  page.paintRoundScene({ sceneResult: 'mission' }, '7:5:1:mission');
+  t.mock.timers.tick(500);
+  assert.deepEqual(closed, ['vote', 'mission']);
+
+  page.scheduleSpectatorClose('mission');
+  page.pauseRoundResult();
+  page.active = false;
+  t.mock.timers.tick(6000);
+  assert.deepEqual(closed, ['vote', 'mission']);
+});
+
+
+test('a displayed spectator result re-arms on foreground only for its own result key', t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const closed = [];
+  const page = {
+    ...transition, active: true, data: { spectator: true, resultVisible: false },
+    setData(update, callback) { Object.assign(this.data, update); callback?.(); },
+    closeSpectatorResult(kind) { closed.push(kind); },
+  };
+  page.paintRoundScene({ sceneResult: 'mission', missionResultKey: '7-4' }, '7:4:3:mission');
+  t.mock.timers.tick(500);
+  page.pauseRoundResult();
+  page.active = false;
+  t.mock.timers.tick(3000);
+  assert.deepEqual(closed, []);
+  page.spectatorMissionShownKey = '7-4';
+  page.active = true;
+  page.paintRoundScene({ sceneResult: 'mission' }, '7:4:3:mission');
+  t.mock.timers.tick(2499);
+  assert.deepEqual(closed, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(closed, ['mission']);
+});

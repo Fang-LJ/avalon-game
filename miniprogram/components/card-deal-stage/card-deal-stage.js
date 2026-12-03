@@ -10,6 +10,7 @@ Component({
     seatNo: Number,
     playerCount: Number,
     busy: Boolean,
+    revisit: Boolean,
   },
   data: {
     dealStage: 'SHUFFLE',
@@ -64,7 +65,7 @@ Component({
         this.revealReported = false;
         // No private front image is placed in the hidden card before a tap.
         this.setData({ dealStage: 'SHUFFLE', front: '', flipped: false });
-        if (role.confirmed) return this.reveal();
+        if (role.confirmed || this.data.revisit) return this.reveal();
         if (this.hidden) return this.setData({ dealStage: 'BACK' });
         this.later('SHUFFLE', function () {
           this.setData({ dealStage: 'DEALING' });
@@ -103,7 +104,7 @@ Component({
     confirm() {
       if (
         this.data.dealStage !== 'REVEALED' || this.data.busy ||
-        this.data.role.confirmed || this.confirmRequested
+        this.confirmRequested
       ) return;
       this.confirmRequested = true;
       this.triggerEvent('confirm', { gameId: this.identityGameId });

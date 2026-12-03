@@ -10,8 +10,9 @@ import org.springframework.web.bind.annotation.*;
 public class RoomController {
     private final RoomService service;
     public RoomController(RoomService service) { this.service = service; }
-    @PostMapping("/create") public ApiResponse<RoomService.RoomView> create(@Valid @RequestBody RoomService.CreateRequest request) {
-        return ApiResponse.success(service.create(LoginUserContext.require(), request.maxPlayers(), request.nickname(), request.rules()));
+    @PostMapping("/create") public ApiResponse<RoomService.RoomView> create(@Valid @RequestBody RoomService.CreateRequest request,
+            @RequestHeader(value = "X-Avalon-Room-UI", required = false) String roomUi) {
+        return ApiResponse.success(service.create(LoginUserContext.require(), request.maxPlayers(), request.nickname(), request.rules(), "3.7".equals(roomUi)));
     }
     @PutMapping("/{roomId}/rules") public ApiResponse<RoomService.RoomView> updateRules(
             @PathVariable long roomId, @RequestBody RoomService.RulesRequest request) {
@@ -38,20 +39,26 @@ public class RoomController {
             throw new com.avalon.game.common.BusinessException("INVITE_EXPIRED", "邀请已失效，请向好友获取新的邀请或输入房间号");
         return ApiResponse.success(preview);
     }
-    @PostMapping("/{roomId}/bots") public ApiResponse<RoomService.RoomView> addBot(@PathVariable long roomId) {
-        return ApiResponse.success(service.addBot(LoginUserContext.require(), roomId));
+    @PostMapping("/{roomId}/bots") public ApiResponse<RoomService.RoomView> addBot(@PathVariable long roomId,
+            @RequestHeader(value = RoomService.DEVELOPER_BOT_HEADER, required = false) String developerKey) {
+        return ApiResponse.success(service.addBot(LoginUserContext.require(), roomId, developerKey));
     }
-    @DeleteMapping("/{roomId}/bots/{playerId}") public ApiResponse<RoomService.RoomView> removeBot(@PathVariable long roomId, @PathVariable long playerId) {
-        return ApiResponse.success(service.removeBot(LoginUserContext.require(), roomId, playerId));
+    @DeleteMapping("/{roomId}/bots/{playerId}") public ApiResponse<RoomService.RoomView> removeBot(@PathVariable long roomId,
+            @PathVariable long playerId,
+            @RequestHeader(value = RoomService.DEVELOPER_BOT_HEADER, required = false) String developerKey) {
+        return ApiResponse.success(service.removeBot(LoginUserContext.require(), roomId, playerId, developerKey));
     }
     @DeleteMapping("/{roomId}/members/{playerId}") public ApiResponse<RoomService.RoomView> removeMember(
             @PathVariable long roomId, @PathVariable long playerId) {
         return ApiResponse.success(service.removeMember(LoginUserContext.require(), roomId, playerId));
     }
     @GetMapping("/{roomId}") public ApiResponse<RoomService.RoomView> get(@PathVariable long roomId,
-            @RequestHeader(value = "X-Avalon-Room-UI", required = false) String roomUi) {
-        var room = service.get(LoginUserContext.require(), roomId);
+            @RequestHeader(value = "X-Avalon-Room-UI", required = false) String roomUi,
+            @RequestHeader(value = RoomService.DEVELOPER_BOT_HEADER, required = false) String developerKey) {
+        long userId = LoginUserContext.require();
+        var room = "3.7".equals(roomUi) ? service.viewedRoom(userId, roomId) : service.get(userId, roomId);
         // Older screens can still show the seats and offer leave, without fetching a nonexistent private role.
-        return ApiResponse.success(roomUi == null ? room.forLegacyClient() : room);
+        if (roomUi == null) return ApiResponse.success(room.forLegacyClient());
+        return ApiResponse.success(developerKey == null ? room : service.forDeveloperBotClient(room, userId, developerKey));
     }
 }

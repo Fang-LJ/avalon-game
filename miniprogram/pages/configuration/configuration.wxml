@@ -1,4 +1,4 @@
-<view class="page guest-page">
+<view class="page guest-page guest-parchment">
   <guest-header title="人数配置" subtitle="选择人数，查看本局身份与任务安排" bind:back="back" />
   <view class="count-selector"><button wx:for="{{counts}}" wx:key="*this" class="count-option {{config.count === item ? 'active' : ''}}" data-count="{{item}}" bindtap="choose">{{item}} 人</button></view>
   <view class="guest-card">

@@ -1,15 +1,22 @@
 <import src="../../styles/round-room.wxml" />
-<view class="page guest-page demo-page {{roundScene ? 'round-page' : ''}}" wx:if="{{room}}">
+<view class="page guest-page demo-page {{roundScene ? 'round-page' : ''}} {{game.phase === 'FINISHED' && !roundScene ? 'settlement-page' : ''}}" wx:if="{{room}}">
   <guest-header wx:if="{{!roundScene}}" title="{{game.phase === 'FINISHED' ? '对局结束' : ''}}" bind:back="exit" />
   <view wx:if="{{error && !roundScene}}" class="error">{{error}}</view>
   <block wx:if="{{game.phase === 'ROLE_CONFIRM'}}">
     <card-deal-stage gameId="{{game.gameId}}" role="{{role}}" seatNo="{{mySeatNo}}" playerCount="{{room.maxPlayers}}" busy="{{false}}" bind:confirm="confirmRole" />
   </block>
   <block wx:elif="{{game.phase === 'FINISHED' && !roundScene}}">
-    <view class="guest-card result-summary"><view class="winner {{game.winner === 'EVIL' ? 'guest-evil' : 'guest-good'}}">{{game.winner ? (game.winner === 'GOOD' ? '正义阵营获胜' : '邪恶阵营获胜') : '体验已结束'}}</view><view class="guest-copy">{{reasonText}}</view><view class="guest-note">任务成功 {{game.goodScore}} 次 · 失败 {{game.evilScore}} 次</view></view>
-    <view wx:for="{{finishedGroups}}" wx:key="alignment" class="guest-card {{item.tone}}"><view class="guest-heading">{{item.title}}</view><view wx:for="{{item.players}}" wx:for-item="player" wx:key="playerId" class="demo-identity"><image src="{{player.avatarUrl}}" mode="aspectFill" /><text>{{player.seatNo}}号 {{player.nickname}}</text><text bindtap="openSettledRoleCard" data-player-id="{{player.playerId}}" aria-role="button" class="vision-label {{item.alignment === 'GOOD' ? 'vision-label-good' : 'vision-label-evil'}}">{{player.roleName}}</text></view></view>
+    <view class="settlement-summary">
+      <view class="settlement-winner {{!game.winner ? 'settlement-winner-ended' : ''}}">{{game.winner ? (game.winner === 'GOOD' ? '正义阵营获胜' : '邪恶阵营获胜') : '体验已结束'}}</view>
+      <view class="settlement-reason">{{reasonText}}</view>
+      <view class="settlement-reason">任务成功 {{game.goodScore}} 次 · 失败 {{game.evilScore}} 次</view>
+    </view>
+    <template is="settlement-identities" data="{{finishedGroups}}" />
     <game-log wx:if="{{entries.length}}" entries="{{entries}}" gameId="{{game.gameId}}" compact="{{false}}" replay="{{false}}" />
-    <button class="btn guest-back" bindtap="restart">再来一局</button><button class="btn ghost" bindtap="exit">返回主页</button>
+    <view class="finish-actions">
+      <button class="btn settlement-primary" bindtap="restart">再来一局</button>
+      <button class="btn ghost settlement-wide" bindtap="exit">返回主页</button>
+    </view>
   </block>
   <round-room wx:else scene="{{roundScene}}" toolbar-locked="{{!!sceneResult}}"
     bind:role="openRole" bind:history="openHistory" bind:more="openMore" bind:select="selectSeat" bind:mission="openMissionDetail">

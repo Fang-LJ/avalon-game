@@ -26,7 +26,7 @@
 
 <template name="round-vote-result">
   <round-result-dialog title="投票结果" status="{{vote.approved ? '提名通过' : '提名未通过'}}"
-    tone="{{vote.approved ? 'good' : 'evil'}}" ready="{{true}}" close-on-mask="{{!spectator}}" show-confirm="{{!spectator}}" bind:close="closeVoteResult" bind:confirm="closeVoteResult">
+    tone="{{vote.approved ? 'good' : 'evil'}}" ready="{{true}}" close-on-mask="{{!spectator}}" bind:close="closeVoteResult" bind:confirm="closeVoteResult">
     <view class="vote-summary">
       <view class="vote-total positive">
         <view class="vote-number">{{vote.approveCount}}</view><view>同意</view>
@@ -76,16 +76,41 @@
 </template>
 
 <template name="round-confirmation">
-  <round-result-dialog title="{{roomConfirmation.title}}" ready="{{true}}" show-cancel="{{true}}"
+  <round-result-dialog title="{{roomConfirmation.title}}" ready="{{!roomConfirmation.confirmDisabled}}" show-cancel="{{true}}"
     close-on-mask="{{false}}" confirm-text="{{roomConfirmation.confirmText}}" danger-filled="{{roomConfirmation.dangerFilled}}"
     bind:close="dismissRoomConfirmation" bind:confirm="acceptRoomConfirmation">
-    <view class="round-confirmation-copy">{{roomConfirmation.content}}</view>
+    <view wx:if="{{roomConfirmation.content}}" class="round-confirmation-copy">{{roomConfirmation.content}}</view>
   </round-result-dialog>
 </template>
+
 
 <template name="settled-role-card">
   <round-result-dialog title="{{publicRoleCard.title}}" ready="{{true}}" confirm-text="关闭"
     bind:confirm="closeSettledRoleCard" bind:close="closeSettledRoleCard">
     <play-card front="{{publicRoleCard.front}}" back="{{publicRoleCard.back}}" flipped="{{true}}" size="medium" interactive="{{false}}" />
   </round-result-dialog>
+</template>
+
+
+<template name="settlement-identities">
+  <view class="settlement-groups">
+    <view wx:for="{{finishedGroups}}" wx:for-item="group" wx:key="alignment" class="identity-list {{group.tone}}">
+      <view class="identity-group-heading">
+        <text>{{group.title}}<text wx:if="{{group.winner}}" class="identity-group-won"> · 胜利</text></text>
+        <text class="identity-group-count">{{group.players.length}}人</text>
+      </view>
+      <view class="settlement-grid settlement-cols-{{group.columns}}">
+        <view wx:for="{{group.players}}" wx:key="playerId" class="settlement-player">
+          <view class="identity-avatar">
+            <image wx:if="{{item.avatarUrl && !item.isBot}}" src="{{item.avatarUrl}}" mode="aspectFill" />
+            <text wx:else>{{item.initial}}</text>
+          </view>
+          <text class="identity-seat">{{item.seatLabel}}</text>
+          <text class="identity-nickname">{{item.nickname}}</text>
+          <text bindtap="openSettledRoleCard" data-player-id="{{item.playerId}}" aria-role="button"
+            class="identity-role {{group.alignment === 'GOOD' ? 'identity-role-good' : 'identity-role-evil'}}">{{item.roleName}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
 </template>

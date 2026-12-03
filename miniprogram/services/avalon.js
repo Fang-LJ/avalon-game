@@ -39,8 +39,8 @@ module.exports = {
     request({ url: `/api/avalon/room/${id}/bots/${playerId}`, method: 'DELETE' }),
   endGame: (id) =>
     request({ url: `/api/avalon/game/${id}/end`, method: 'POST' }),
-  start: (roomId, confirmHostTransfer = false) =>
-    request({ url: `/api/avalon/game/start?roomId=${roomId}&confirmHostTransfer=${confirmHostTransfer}`, method: 'POST' }),
+  dealRoles: (id) => request({ url: '/api/avalon/game/' + id + '/deal-roles', method: 'POST' }),
+  startConfirmed: (id) => request({ url: '/api/avalon/game/' + id + '/start-confirmed', method: 'POST' }),
   game: (id) => request({ url: `/api/avalon/game/${id}` }),
   myRole: (id) => request({ url: `/api/avalon/game/${id}/my-role` }),
   confirmRole: (id) =>
@@ -81,6 +81,7 @@ module.exports = {
       method: 'POST',
       data: { targetPlayerId },
     }),
+  returnToLobby: (id) => request({ url: '/api/avalon/game/' + id + '/return-to-lobby', method: 'POST' }),
   restart: (id) =>
     request({ url: `/api/avalon/game/${id}/restart`, method: 'POST' }),
 };

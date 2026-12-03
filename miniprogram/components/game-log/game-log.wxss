@@ -71,7 +71,7 @@
 .compact-mission-cards { display: flex; align-items: center; justify-content: center; flex: 1; min-width: 0; max-width: 380rpx; gap: 12rpx; }
 /* Native status cards share one shape; the public reveal type only selects their appearance. */
 .compact-mission-card { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 56rpx; height: 74rpx; box-sizing: border-box; border: 2rpx solid; border-radius: 9rpx; }
-.mission-status-SUCCESS { color: var(--round-good, #8DE0BB); background: var(--round-good-panel, rgba(86,182,139,.16)); border-color: var(--round-good, rgba(120,215,180,.72)); }
+.mission-status-SUCCESS { color: var(--round-good, #287652); background: var(--round-good-panel, #DFE9DF); border-color: var(--round-good, #287652); }
 .mission-status-FAIL { color: var(--round-evil, #F0A0AD); background: var(--round-evil-panel, rgba(216,110,132,.14)); border-color: var(--round-evil, rgba(229,134,153,.72)); }
 .mission-status-mark { position: relative; width: 30rpx; height: 30rpx; }
 .mark-SUCCESS::after { content: ''; position: absolute; left: 50%; top: 50%; width: 12rpx; height: 22rpx; box-sizing: border-box; border-right: 4rpx solid currentColor; border-bottom: 4rpx solid currentColor; transform: translate(-50%, -65%) rotate(45deg); }

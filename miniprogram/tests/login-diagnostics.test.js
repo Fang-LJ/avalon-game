@@ -188,3 +188,48 @@ test('HTTP business error records status and preserves application error', async
   assert.equal(f.logs[0][0], '[HTTP RESPONSE]');
   assert.equal(f.logs[0][1].statusCode, 400);
 });
+
+test('developer bot credential is sent only on authenticated room routes from the simulator', async () => {
+  const f = fixture('develop');
+  const key = 'a'.repeat(64);
+  let platform = 'devtools', mockLogin = false, token = 'session';
+  Object.assign(f.wx, {
+    getDeviceInfo: () => ({ platform }),
+    getStorageSync: () => key,
+  });
+  let sent;
+  f.wx.request = options => {
+    sent = options;
+    options.success({ statusCode: 200, data: {} });
+  };
+  const { request } = load('utils/request.js', { wx: f.wx }, {
+    './config': { getConfig: () => ({ apiBaseUrl: 'https://test.invalid/avalon', mockLogin }) },
+    './token': { getToken: () => token },
+    './diagnostics': f.diagnostics,
+  });
+  const header = 'X-Avalon-Developer-Bot-Key';
+  await request({ url: '/api/avalon/room/23' });
+  assert.equal(sent.header[header], key);
+  await request({ url: '/api/avalon/room/23/bots/7', method: 'DELETE' });
+  assert.equal(sent.header[header], key);
+  await request({ url: '/api/auth/wx-login', requireAuth: false });
+  assert.equal(sent.header[header], undefined);
+  await request({ url: '/api/avalon/me/profile' });
+  assert.equal(sent.header[header], undefined);
+  platform = 'ios';
+  await request({ url: '/api/avalon/room/23' });
+  assert.equal(sent.header[header], undefined);
+  platform = 'devtools';
+  mockLogin = true;
+  await request({ url: '/api/avalon/room/23' });
+  assert.equal(sent.header[header], undefined);
+  mockLogin = false;
+  f.wx.getAccountInfoSync = () => ({ miniProgram: { envVersion: 'release' } });
+  await request({ url: '/api/avalon/room/23' });
+  assert.equal(sent.header[header], undefined);
+  token = '';
+  f.wx.getAccountInfoSync = () => ({ miniProgram: { envVersion: 'develop' } });
+  await request({ url: '/api/avalon/room/23' });
+  assert.equal(sent.header[header], undefined);
+  assert.doesNotMatch(JSON.stringify(f.logs), new RegExp(key));
+});

@@ -42,16 +42,15 @@ class GameServiceLadyTest {
         verify(events).publish(50, "LADY_OF_LAKE_COMPLETED");
     }
 
-    @Test void thirdGoodScoreTransitionsToAssassinationOnlyAfterLadyAction() {
+    @Test void aTerminalScoreRejectsAStaleLadyPhaseWithoutRecordingAnInspection() {
         prepareLadyGame(3);
 
-        service.inspectWithLady(204, 50, 105);
+        assertEquals("INVALID_PHASE", assertThrows(BusinessException.class,
+                () -> service.inspectWithLady(204, 50, 105)).getCode());
 
-        var order = inOrder(repository);
-        order.verify(repository).insertLadyAction(50, 2, 104, 105, Alignment.EVIL);
-        order.verify(repository).updateLadyHolder(50, 105);
-        order.verify(repository).setPhase(50, Phase.ASSASSINATION);
-        verify(repository, never()).advanceRound(anyLong(), anyInt(), anyLong());
+        verify(repository, never()).insertLadyAction(anyLong(), anyInt(), anyLong(), anyLong(), any());
+        verify(repository, never()).updateLadyHolder(anyLong(), anyLong());
+        verifyNoInteractions(events);
     }
 
     @Test void nonHolderAndHistoricalHolderTargetsAreRejected() {

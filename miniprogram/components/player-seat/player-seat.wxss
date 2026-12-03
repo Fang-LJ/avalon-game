@@ -165,7 +165,7 @@
   border: 1px solid var(--round-strong-border); border-radius: 50%;
   background: var(--round-avatar-bg); color: var(--round-initial); font-size: 23px; font-weight: 600;
 }
-.lobby-avatar image { width: 100%; height: 100%; border-radius: 50%; }
+.lobby-avatar > image { width: 100%; height: 100%; border-radius: 50%; }
 .lobby-avatar-empty { border-style: dashed; background: var(--round-panel); color: var(--lobby-empty-plus); }
 .lobby-avatar-host { border: 1.8px solid var(--round-gold-border); }
 .lobby-host-badge {

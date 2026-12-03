@@ -23,7 +23,9 @@ public class GameHistoryService {
                 .orElseThrow(() -> new BusinessException("NOT_FOUND", "对局不存在"));
         List<GamePlayerRow> players = repository.gamePlayers(gameId);
         Long viewerId = players.stream().filter(p -> p.userId() == userId).map(GamePlayerRow::id).findFirst().orElse(null);
-        if (viewerId == null && repository.player(gameId, userId).isEmpty())
+        boolean archivedViewer = game.phase() == Phase.FINISHED && repository.formerMember(gameId, userId).isPresent()
+                && repository.latestGameForRootAndUser(repository.roomRootId(gameId), userId).filter(next -> next.id() > gameId).isPresent();
+        if (viewerId == null && repository.player(gameId, userId).isEmpty() && !archivedViewer)
             throw new BusinessException("FORBIDDEN", "只有本局成员可以查看记录");
         if ("CLOSED".equals(game.status()) && game.phase() != Phase.FINISHED)
             throw new BusinessException("NOT_FOUND", "对局已关闭");

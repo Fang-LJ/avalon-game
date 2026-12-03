@@ -252,6 +252,6 @@ class GameServiceStateMachineTest {
                         Role.LOYAL_SERVANT, Alignment.GOOD, true, true, null)).toList();
     }
     private RoomService.RoomView roomView(long id) {
-        return new RoomService.RoomView(id,"123456",5,"WAITING",null,true,201L,1,5,5,List.of(),true, "OPEN", 5, "SEQUENTIAL", id, 20, RoomService.MemberMode.PLAYER, 0, true);
+        return new RoomService.RoomView(id,"123456",5,"WAITING",null,true,201L,1,5,5,List.of(),true, "OPEN", 5, "SEQUENTIAL", id, 20, RoomService.MemberMode.PLAYER, 0, true, true);
     }
 }

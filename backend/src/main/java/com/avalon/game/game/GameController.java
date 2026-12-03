@@ -11,6 +11,15 @@ public class GameController {
     private final GameService service;
     public GameController(GameService service) { this.service = service; }
     @PostMapping("/start") public ApiResponse<GameService.GameState> start(@RequestParam long roomId, @RequestParam(defaultValue = "false") boolean confirmHostTransfer) { return ApiResponse.success(service.start(LoginUserContext.require(), roomId, confirmHostTransfer)); }
+    @PostMapping("/{gameId}/deal-roles") public ApiResponse<GameService.GameState> deal(@PathVariable long gameId) {
+        return ApiResponse.success(service.dealRoles(LoginUserContext.require(), gameId));
+    }
+    @PostMapping("/{gameId}/start-confirmed") public ApiResponse<GameService.GameState> startConfirmed(@PathVariable long gameId) {
+        return ApiResponse.success(service.startConfirmedGame(LoginUserContext.require(), gameId));
+    }
+    @PostMapping("/{gameId}/return-to-lobby") public ApiResponse<RoomService.RoomView> returnToLobby(@PathVariable long gameId) {
+        return ApiResponse.success(service.returnToLobby(LoginUserContext.require(), gameId));
+    }
     @GetMapping("/{gameId}") public ApiResponse<GameService.GameState> state(@PathVariable long gameId) { return ApiResponse.success(service.state(LoginUserContext.require(), gameId)); }
     @GetMapping("/{gameId}/my-role") public ApiResponse<GameService.MyRoleView> role(@PathVariable long gameId) { return ApiResponse.success(service.myRole(LoginUserContext.require(), gameId)); }
     @PostMapping("/{gameId}/role-confirm") public ApiResponse<GameService.GameState> confirm(@PathVariable long gameId) { return ApiResponse.success(service.confirmRole(LoginUserContext.require(), gameId)); }

@@ -31,6 +31,6 @@ class BotApiAuthorizationTest {
         when(games.end(101,7)).thenReturn(new GameService.EndResult(true));
         mvc.perform(post("/api/avalon/game/7/end?userId=999").header("Authorization","Bearer valid"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.closed").value(true));
-        verify(rooms).addBot(101,7); verify(rooms).removeBot(101,7,3); verify(games).end(101,7);
+        verify(rooms).addBot(101,7,null); verify(rooms).removeBot(101,7,3,null); verify(games).end(101,7);
     }
 }

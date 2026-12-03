@@ -1,4 +1,4 @@
-// 提交代码保持 prod；本地联调时可临时切换为 local，使用 10 个本地测试身份。
+// 默认使用真实微信登录，仅手动切换到 local 才启用本地测试。
 const ENV = 'prod';
 const CARD_BASE_URL = 'https://api.playmatespace.cloud/avalon-assets/cards/v4';
 const CONFIG = {

@@ -184,25 +184,22 @@ test('finished identity decorations preserve avatars and snapshots, use bot/init
   assert.equal(result[1].initial, '机'); assert.equal(result[2].initial, '🦉');
   assert.equal(rows[0].seatNo, 3);
 });
-test('settlement grid keeps avatar seat nickname and right-aligned role in one row', () => {
-  const markup = read('pages/room/room.wxml');
-  const identity = markup.split('class="identity-row">')[1].split('</view>\n    </view>')[0];
-  for (const text of ['identity-avatar','item.avatarUrl','aspectFill','item.initial','identity-seat','item.seatNo','identity-nickname','item.nickname','identity-role','item.roleName'])
-    assert.ok(identity.includes(text), text);
-  assert.match(identity, /group.alignment === 'GOOD' \? 'vision-label-good' : 'vision-label-evil'/);
-  assert.match(identity, /class="identity-role[^>]*">\{\{item.roleName\}\}<\/text>/);
-  const css = read('pages/room/room.wxss');
-  assert.match(css, /grid-template-columns: 68rpx minmax\(0, 1fr\) max-content/);
-  assert.match(css, /text-overflow: ellipsis/);
-  assert.match(css, /\.identity-role \{[^}]*white-space: nowrap[^}]*justify-self: end/);
-  assert.match(css, /\.settlement-groups \{ margin-top: 36rpx/);
-  assert.match(css, /\.identity-list \{\s*margin-top: 24rpx/);
-  assert.match(css, /\.finish-actions \{\s*margin-top: 56rpx/);
-  for (const count of [5,6,7,8,9,10]) for (const width of [375,390,430]) {
-    // Independent avatar, seat label and longest role remain visible; only nickname truncates.
-    const scale = width / 750;
-    const inner = width - (2 * 38 + 2 * 24) * scale - 2;
-    const fixedColumns = (68 + 2 * 16 + 4 * 23 + 6 * 23) * scale;
-    assert.ok(inner > fixedColumns, `${count} players at ${width}px`);
+test('settlement grid uses compact vertical seats and preserves full role names', () => {
+  const markup = read('styles/round-room.wxml').split('<template name="settlement-identities">')[1];
+  for (const field of ['item.avatarUrl', 'item.initial', 'item.seatLabel', 'item.nickname', 'item.roleName', 'group.columns', 'openSettledRoleCard'])
+    assert.ok(markup.includes(field), field);
+  const css = read('styles/settlement.wxss');
+  assert.match(css, /\.settlement-player \{[^}]*flex-direction: column/);
+  assert.match(css, /\.identity-role \{[^}]*white-space: nowrap/);
+  assert.match(css, /\.identity-nickname \{[^}]*text-overflow: ellipsis/);
+  assert.match(css, /\.settlement-primary[^}]*grid-column: 1 \/ -1/);
+  for (const count of [5, 6, 7, 8, 9, 10]) {
+    const { good } = ui.rules(count);
+    const rows = Array.from({ length: count }, (_, i) => ({ playerId: i + 1, seatNo: i + 1, nickname: '玩家', alignment: i < good ? 'GOOD' : 'EVIL' })).reverse();
+    const [goodGroup, evilGroup] = ui.finishedGroups(rows, 'GOOD');
+    assert.equal(goodGroup.columns, good <= 4 ? good : 3);
+    assert.equal(evilGroup.columns, count - good);
+    assert.equal(goodGroup.players[0].seatLabel, '01号');
+    assert.deepEqual(goodGroup.players.map(p => p.seatNo), Array.from({ length: good }, (_, i) => i + 1));
   }
 });

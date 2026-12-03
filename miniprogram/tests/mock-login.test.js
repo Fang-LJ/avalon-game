@@ -24,3 +24,30 @@ test('production client cannot submit mock login while local keeps ten test iden
   assert.match(source, /prod:.*mockLogin: false/);
   assert.doesNotMatch(source, /mock:\s*\{/);
 });
+
+test('a leftover developer-tools setting cannot switch production login to mock users', () => {
+  const storage = new Map([
+    ['AVALON_DEV_API_ENV', 'local'],
+    ['AVALON_GAME_TOKEN', 'prod-session'],
+    ['AVALON_LOCAL_GAME_TOKEN', 'local-session'],
+  ]);
+  let version = 'develop';
+  global.wx = {
+    getAccountInfoSync: () => ({ miniProgram: { envVersion: version } }),
+    getDeviceInfo: () => ({ platform: 'devtools' }),
+    getStorageSync: key => storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, value),
+  };
+  const { getEnvironment, getConfig } = require('../utils/config');
+  const token = require('../utils/token');
+  const consent = require('../utils/legal-consent');
+  consent.accept('prod-session');
+  for (version of ['develop', 'trial', 'release']) {
+    assert.equal(getEnvironment(), 'prod');
+    assert.equal(getConfig().mockLogin, false);
+    assert.equal(getConfig().apiBaseUrl, 'https://api.playmatespace.cloud/avalon');
+    assert.equal(token.getToken(), 'prod-session');
+    assert.ok(consent.isCurrent('prod-session'));
+  }
+  assert.equal(storage.get('AVALON_LOCAL_GAME_TOKEN'), 'local-session');
+});

@@ -10,7 +10,12 @@ Page({
     this.setData({ gameId: Number(options.gameId) });
   },
   onShow() {
-    if (auth.requireSession()) this.load();
+    if (!auth.requireSession()) return;
+    this.load();
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    const parent = pages[pages.length - 2];
+    if (parent?.route === 'pages/room/room' && parent.replayOpen && parent.data.game?.gameId === this.data.gameId)
+      parent.refreshFromEvent();
   },
   openSettledRoleCard(e) {
     const { replay } = this.data;

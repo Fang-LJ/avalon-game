@@ -1,10 +1,7 @@
 @import "../room/room.wxss";
 @import "../../utils/guest-pages.wxss";
+.demo-page.settlement-page { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
 .demo-page .private-overlay { padding-bottom: calc(24rpx + env(safe-area-inset-bottom)); }
-.demo-identity { display: grid; grid-template-columns: 54rpx minmax(0, 1fr) max-content; gap: 14rpx; align-items: center; padding: 18rpx 0; font-size: 24rpx; }
-.demo-identity image { width: 54rpx; height: 54rpx; border-radius: 50%; }
-.result-summary { text-align: center; }
-.result-summary .winner { font-size: 38rpx; }
 .demo-role-card { height: 100%; }
 .demo-role-art { display: flex; justify-content: center; padding: 20rpx 0; }
 .demo-page .guest-card { border-radius: var(--round-dialog-radius); }

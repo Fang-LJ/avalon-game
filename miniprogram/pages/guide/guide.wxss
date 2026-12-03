@@ -1,4 +1,5 @@
 @import "../../utils/guest-pages.wxss";
+@import "../../styles/guest-parchment.wxss";
 .stage { display: grid; grid-template-columns: 54rpx minmax(0, 1fr); gap: 18rpx; padding: 20rpx 0; }
 .stage + .stage { border-top: 1rpx solid var(--border); }
 .stage-number { color: var(--gold); font-size: 26rpx; font-weight: 800; }

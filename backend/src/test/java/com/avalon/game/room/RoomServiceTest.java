@@ -110,7 +110,7 @@ class RoomServiceTest {
     @Test void waitingPlayerCanStandWithoutLeavingRoom() {
         RoomService spy = spy(service);
         GamePlayerRow player=player(10,100,2);
-        when(repository.game(1,true)).thenReturn(Optional.of(game("WAITING",100)));
+        when(repository.game(1,true)).thenReturn(Optional.of(game("WAITING",101)));
         when(repository.player(1,100)).thenReturn(Optional.of(player));
         doReturn(view(1,2,1,false)).when(spy).get(100,1);
 
@@ -233,7 +233,7 @@ class RoomServiceTest {
     }
 
     private RoomService.RoomView view(long id,int members,int seated,boolean canStart) {
-        return new RoomService.RoomView(id,"123456",5,"WAITING",null,true,10,1,members,seated,List.of(),canStart, "OPEN", 5, "SEQUENTIAL", id, 20, RoomService.MemberMode.PLAYER, 0, true);
+        return new RoomService.RoomView(id,"123456",5,"WAITING",null,true,10,1,members,seated,List.of(),canStart, "OPEN", 5, "SEQUENTIAL", id, 20, RoomService.MemberMode.PLAYER, 0, true, true);
     }
     private void prepareFinishedGame(GamePlayerRow leaving, List<GamePlayerRow> remaining, long owner) {
         when(repository.game(1, true)).thenReturn(Optional.of(game("FINISHED", owner)));

@@ -9,12 +9,18 @@ import com.avalon.game.game.AvalonRepository.GameRow;
 import com.avalon.game.realtime.RoomEventPublisher;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.util.StringUtils;
 import org.springframework.dao.DuplicateKeyException;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -27,9 +33,54 @@ public class RoomService {
     private final RoomEventPublisher events;
     private final SecureRandom random = new SecureRandom();
 
+    private final boolean testFeatures;
+    private final Long developerBotUserId;
+    private final byte[] developerBotKeyHash;
+    static final String DEVELOPER_BOT_HEADER = "X-Avalon-Developer-Bot-Key";
+
     public RoomService(AvalonRepository repository, RoomEventPublisher events) {
+        this(repository, events, true, null, null);
+    }
+
+    @Autowired
+    public RoomService(AvalonRepository repository, RoomEventPublisher events, Environment environment) {
+        this(repository, events, environment.matchesProfiles("local & !prod"),
+                environment.getProperty("AVALON_DEVELOPER_BOTS_USER_ID", Long.class),
+                botKeyHash(environment.getProperty("AVALON_DEVELOPER_BOTS_KEY_SHA256")));
+    }
+
+    private RoomService(AvalonRepository repository, RoomEventPublisher events, boolean testFeatures,
+                        Long developerBotUserId, byte[] developerBotKeyHash) {
         this.repository = repository;
         this.events = events;
+        this.testFeatures = testFeatures;
+        this.developerBotUserId = developerBotUserId;
+        this.developerBotKeyHash = developerBotKeyHash;
+    }
+
+    private static byte[] botKeyHash(String value) {
+        return value != null && value.matches("[a-f0-9]{64}") ? HexFormat.of().parseHex(value) : null;
+    }
+
+    private boolean mayUseDeveloperBots(long userId, String key) {
+        if (developerBotUserId == null || developerBotUserId != userId || developerBotKeyHash == null
+                || key == null || !key.matches("[a-f0-9]{64}")) return false;
+        try {
+            byte[] presented = MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.US_ASCII));
+            return MessageDigest.isEqual(developerBotKeyHash, presented);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    public RoomView forDeveloperBotClient(RoomView room, long userId, String key) {
+        return !room.testFeatures() && room.host() && "WAITING".equals(room.status()) && mayUseDeveloperBots(userId, key)
+                ? room.withTestFeatures() : room;
+    }
+
+    private void requireTestFeatures(long userId, String key) {
+        if (!testFeatures && !mayUseDeveloperBots(userId, key))
+            throw new BusinessException("FORBIDDEN", "正式环境不开放此操作");
     }
 
     @Transactional
@@ -39,6 +90,11 @@ public class RoomService {
 
     @Transactional
     public RoomView create(long userId, int maxPlayers, String nickname, RoomRules rules) {
+        return create(userId, maxPlayers, nickname, rules, false);
+    }
+
+    @Transactional
+    public RoomView create(long userId, int maxPlayers, String nickname, RoomRules rules, boolean manualOpening) {
         com.avalon.game.game.GameRuleConfig.forPlayers(maxPlayers);
         repository.lockUser(userId);
         ensureNoActiveRoom(userId);
@@ -46,7 +102,8 @@ public class RoomService {
         for (int attempt = 0; attempt < 20; attempt++) {
             String code = String.format("%06d", random.nextInt(1_000_000));
             if (repository.activeRoomCodeExists(code)) continue;
-            long gameId = repository.insertWaitingGame(code, userId, maxPlayers, rules);
+            long gameId = manualOpening ? repository.insertWaitingGame(code, userId, maxPlayers, rules, null, true)
+                    : repository.insertWaitingGame(code, userId, maxPlayers, rules);
             repository.insertGamePlayer(gameId, userId, name, 1);
             return get(userId, gameId);
         }
@@ -125,6 +182,9 @@ public class RoomService {
         } catch (DuplicateKeyException exception) {
             throw seatTaken();
         }
+        if (game.ownerUserId() != userId && repository.player(roomId, game.ownerUserId())
+                .filter(owner -> owner.seatNo() == null).isPresent() && !repository.botUserIds(roomId).contains(userId))
+            repository.updateGameOwner(roomId, userId);
         events.publish(roomId, player.seatNo() == null ? "PLAYER_SEATED" : "PLAYER_MOVED");
         return get(userId, roomId);
     }
@@ -135,6 +195,11 @@ public class RoomService {
         requireWaiting(game);
         GamePlayerRow player = requirePlayer(roomId, userId);
         if (player.seatNo() != null) {
+            if (game.ownerUserId() == userId) {
+                List<GamePlayerRow> candidates = otherHumans(game.id(), userId, true);
+                if (candidates.isEmpty()) throw new BusinessException("HOST_MUST_STAY", "房主不能起立");
+                repository.updateGameOwner(roomId, nextOwner(candidates).userId());
+            }
             repository.updateSeat(player.id(), null);
             events.publish(roomId, "PLAYER_STOOD");
         }
@@ -143,6 +208,12 @@ public class RoomService {
 
     @Transactional
     public RoomView addBot(long userId, long roomId) {
+        return addBot(userId, roomId, null);
+    }
+
+    @Transactional
+    public RoomView addBot(long userId, long roomId, String developerKey) {
+        requireTestFeatures(userId, developerKey);
         GameRow game = requireRoom(roomId, true);
         requireHost(userId, game);
         requireWaiting(game);
@@ -164,6 +235,12 @@ public class RoomService {
 
     @Transactional
     public RoomView removeBot(long userId, long roomId, long playerId) {
+        return removeBot(userId, roomId, playerId, null);
+    }
+
+    @Transactional
+    public RoomView removeBot(long userId, long roomId, long playerId, String developerKey) {
+        requireTestFeatures(userId, developerKey);
         GameRow game = requireRoom(roomId, true);
         requireHost(userId, game);
         requireWaiting(game);
@@ -195,11 +272,17 @@ public class RoomService {
         if (game.ownerUserId() != userId) throw new BusinessException("FORBIDDEN", "只有房主可以操作");
     }
 
-    @Transactional
-    public void leave(long userId, long roomId) {
-        GameRow game = requireRoom(roomId, true);
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void leave(long userId, long requestedRoomId) {
+        GameRow game = requireRoom(requestedRoomId, true);
+        if (game.phase() == Phase.FINISHED && repository.player(game.id(), userId).isEmpty())
+            game = currentSuccessor(game.id(), userId).map(next -> requireRoom(next.id(), true)).orElse(game);
+        long roomId = game.id();
         if ("CLOSED".equals(game.status())) return;
         GamePlayerRow player = requirePlayer(roomId, userId);
+        if (game.ownerUserId() == userId && ("WAITING".equals(game.status()) || game.phase() == Phase.ROLE_CONFIRM)
+                && otherHumans(roomId, userId, false).isEmpty())
+            throw new BusinessException("HOST_MUST_STAY", "房主可以关闭房间");
         switch (game.status()) {
             case "PLAYING" -> {
                 if (player.seatNo() == null && player.role() == null) {
@@ -228,7 +311,10 @@ public class RoomService {
         Long replacementId = null;
         if (!humans.isEmpty()) {
             long owner = game.ownerUserId() == leavingUserId ? nextOwner(humans).userId() : game.ownerUserId();
-            replacementId = repository.insertWaitingGame(game.code(), owner, game.playerCount(), game.rules(), repository.roomRootId(game.id()));
+            long root = repository.roomRootId(game.id());
+            replacementId = game.manualOpening()
+                    ? repository.insertWaitingGame(game.code(), owner, game.playerCount(), game.rules(), root, true)
+                    : repository.insertWaitingGame(game.code(), owner, game.playerCount(), game.rules(), root);
             for (GamePlayerRow member : remaining)
                 repository.insertGamePlayer(replacementId, member.userId(), member.nickname(), member.seatNo());
         }
@@ -253,6 +339,21 @@ public class RoomService {
                 candidates.stream().noneMatch(player -> player.userId() == game.ownerUserId())) {
             repository.updateGameOwner(game.id(), nextOwner(candidates).userId());
         }
+    }
+
+    private List<GamePlayerRow> otherHumans(long roomId, long userId, boolean seated) {
+        Set<Long> bots = repository.botUserIds(roomId);
+        return repository.players(roomId).stream()
+                .filter(p -> p.userId() != userId && !bots.contains(p.userId()) && (!seated || p.seatNo() != null))
+                .toList();
+    }
+
+    public java.util.Optional<GameRow> currentSuccessor(long roomId, long userId) {
+        return repository.latestGameForRootAndUser(repository.roomRootId(roomId), userId).filter(game -> game.id() > roomId);
+    }
+
+    public java.util.Optional<GamePlayerRow> settlementMembership(long roomId, long userId) {
+        return currentSuccessor(roomId, userId).flatMap(next -> repository.formerMember(roomId, userId));
     }
 
     private List<GamePlayerRow> eligibleOwners(GameRow game) {
@@ -291,13 +392,22 @@ public class RoomService {
     @Transactional(readOnly = true)
     public RoomView get(long userId, long roomId) {
         GameRow game = requireRoom(roomId, false);
-        if ("FINISHED".equals(game.status()) || "CLOSED".equals(game.status())) {
-            GameRow latest = repository.latestGameForRootAndUser(repository.roomRootId(game.id()), userId).orElse(game);
-            if (latest.id() > game.id()) game = latest;
-        }
+        if ("FINISHED".equals(game.status()) || "CLOSED".equals(game.status()))
+            game = currentSuccessor(game.id(), userId).orElse(game);
         if ("CLOSED".equals(game.status())) throw new BusinessException("NOT_FOUND", "房间已关闭");
-        GameRow selectedGame = game;
-        GamePlayerRow me = requirePlayer(selectedGame.id(), userId);
+        return view(userId, game, requirePlayer(game.id(), userId));
+    }
+
+    @Transactional(readOnly = true)
+    public RoomView viewedRoom(long userId, long roomId) {
+        GameRow game = requireRoom(roomId, false);
+        if (game.phase() != Phase.FINISHED) return get(userId, roomId);
+        GamePlayerRow viewer = repository.player(roomId, userId).or(() -> settlementMembership(roomId, userId))
+                .orElseThrow(() -> new BusinessException("FORBIDDEN", "你不在此房间"));
+        return view(userId, game, viewer);
+    }
+
+    private RoomView view(long userId, GameRow selectedGame, GamePlayerRow me) {
         List<PlayerView> players = repository.roomPlayers(selectedGame.id()).stream()
                 .map(p -> new PlayerView(p.gamePlayerId(), p.userId() == userId, p.nickname(), p.avatarUrl(), p.seatNo(),
                         p.seatNo() != null,
@@ -311,14 +421,15 @@ public class RoomService {
         boolean waiting = currentGameId == null;
         boolean host = selectedGame.ownerUserId() == userId;
         MemberMode memberMode = me.seatNo() != null ? MemberMode.PLAYER : waiting ? MemberMode.UNSEATED : MemberMode.SPECTATOR;
+        boolean canLeaveLobby = !host || players.stream().anyMatch(p -> !p.me() && !p.isBot());
         if (!waiting) players = players.stream().filter(PlayerView::seated).toList();
-        boolean canStart = allSeatsCovered && host && waiting
+        boolean canStart = allSeatsCovered && host && me.seatNo() != null && waiting
                 && players.stream().anyMatch(p -> p.seated() && !p.isBot());
         return new RoomView(selectedGame.id(), selectedGame.code(), selectedGame.playerCount(), selectedGame.status(), currentGameId,
                 host, me.id(), me.seatNo(), members, seatedPlayers, players, canStart,
                 selectedGame.rules().voteMode(), selectedGame.rules().maxRejections(), selectedGame.rules().leaderMode(),
                 repository.roomRootId(selectedGame.id()), MAX_ROOM_MEMBERS, memberMode, waiting ? 0 : selectedGame.playerCount(),
-                true); // Legacy mini-programs use testFeatures to show robot controls.
+                testFeatures, canLeaveLobby);
     }
 
     public GameRow requireRoom(long id, boolean lock) {
@@ -379,13 +490,19 @@ public class RoomService {
                            long myPlayerId, Integer mySeatNo, int currentPlayers, int seatedPlayers,
                            List<PlayerView> players, boolean canStart, String voteMode, int maxRejections, String leaderMode,
                            long roomRootId, int maxRoomMembers, MemberMode memberMode, int participantCount,
-                           boolean testFeatures) {
+                           boolean testFeatures, boolean canLeaveLobby) {
         public boolean isTestGame() { return players.stream().anyMatch(PlayerView::isBot); }
+        private RoomView withTestFeatures() {
+            return new RoomView(roomId, roomCode, maxPlayers, status, currentGameId, host, myPlayerId, mySeatNo,
+                    currentPlayers, seatedPlayers, players, canStart, voteMode, maxRejections, leaderMode,
+                    roomRootId, maxRoomMembers, memberMode, participantCount, true, canLeaveLobby);
+        }
+
         public RoomView forLegacyClient() {
             boolean watching = memberMode == MemberMode.SPECTATOR;
             return new RoomView(roomId, roomCode, maxPlayers, watching ? "WAITING" : status,
                     watching ? null : currentGameId, host, myPlayerId, mySeatNo, seatedPlayers, seatedPlayers, players,
-                    canStart, voteMode, maxRejections, leaderMode, roomRootId, maxRoomMembers, memberMode, participantCount, testFeatures);
+                    canStart, voteMode, maxRejections, leaderMode, roomRootId, maxRoomMembers, memberMode, participantCount, testFeatures, canLeaveLobby);
         }
     }
 }

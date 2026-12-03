@@ -33,8 +33,8 @@
       </view>
     </view>
     <view wx:else class="vision-title">你没有额外角色视野</view>
-    <button class="confirm-button" disabled="{{busy || role.confirmed}}" loading="{{busy}}" bindtap="confirm">
-      {{role.confirmed ? '已确认，等待其他玩家' : '我已确认身份'}}
+    <button class="confirm-button" disabled="{{busy}}" loading="{{busy}}" bindtap="confirm">
+      确认身份
     </button>
   </view>
 </view>

@@ -1,4 +1,4 @@
-<view class="page guest-page">
+<view class="page guest-page guest-parchment">
   <guest-header title="游戏规则" subtitle="在隐藏身份中，寻找值得信任的同伴" bind:back="back" />
   <view class="guest-card">
     <view class="guest-heading">两种阵营 · 一场博弈</view>

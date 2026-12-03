@@ -3,6 +3,8 @@ package com.avalon.game.game;
 import com.avalon.game.common.BusinessException;
 import com.avalon.game.game.GameTypes.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -69,11 +71,12 @@ class GameRulesEngineTest {
         for (int mission : List.of(2, 3, 4)) assertEquals(Phase.LADY_OF_LAKE, GameRulesEngine.transitionAfterMission(ten, mission, 2, 0).phase());
         assertEquals(Phase.TEAM_BUILDING, GameRulesEngine.transitionAfterMission(ten, 5, 2, 2).phase());
     }
-    @Test void thirdGoodQuestCompletesLadyBeforeAssassinationButThirdEvilBypassesIt() {
+    @ParameterizedTest @ValueSource(ints = {3, 4, 5})
+    void thirdGoodQuestImmediatelyOpensAssassination(int missionNo) {
         GameRuleConfig ten = GameRuleConfig.forPlayers(10);
-        assertEquals(Phase.LADY_OF_LAKE, GameRulesEngine.transitionAfterMission(ten, 3, 3, 0).phase());
-        assertEquals(Phase.ASSASSINATION, GameRulesEngine.phaseAfterLady(3));
-        assertEquals(Phase.FINISHED, GameRulesEngine.transitionAfterMission(ten, 3, 1, 3).phase());
+        var transition = GameRulesEngine.transitionAfterMission(ten, missionNo, 3, missionNo - 3);
+        assertEquals(Phase.ASSASSINATION, transition.phase());
+        assertFalse(transition.advanceRound());
     }
     @Test void initialLadyHolderIsImmediatelyRightOfFirstLeader() {
         assertEquals(4, GameRulesEngine.initialLadyHolderSeat(5, 10)); assertEquals(10, GameRulesEngine.initialLadyHolderSeat(1, 10));

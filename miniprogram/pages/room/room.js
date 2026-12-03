@@ -81,7 +81,13 @@ Page({
     timeline: { missions: [], proposals: [] },
     entries: [],
     ladyHistory: null,
-    roleProgress: null,
+    lobbyPhase: true,
+    rolesDealt: false,
+    canStartConfirmed: false,
+    startSubmitting: false,
+    canLeaveLobby: true,
+    viewingIdentity: false,
+    revisitIdentity: false,
     finished: null,
     finishedIdentities: [],
     finishedGroups: [],
@@ -120,6 +126,8 @@ Page({
   onShow() {
     if (!auth.requireSession()) return;
     this.active = true;
+    this.replayOpen = false;
+    if (this.poller) return this.refreshFromEvent();
     const visibility = {};
     this.visibility = visibility;
     this.refreshAfterMutation().then(() => {
@@ -129,22 +137,24 @@ Page({
     this.poller = setInterval(() => this.refresh(), 5000);
   },
   onHide() {
-    this.stop();
+    if (this.replayOpen) return;
+    this.stop({ preserveSpectatorResult: true });
     this.dismissRoomConfirmation();
   },
   onUnload() {
     this.stop();
     this.dismissRoomConfirmation();
   },
-  stop() {
+  stop({ preserveSpectatorResult = false } = {}) {
     this.active = false;
     this.stateEpoch = (this.stateEpoch || 0) + 1;
     this.pauseRoundResult();
-    this.resetSpectatorResults();
+    if (!preserveSpectatorResult || !this.data.sceneResult) this.resetSpectatorResults();
     this.closeTeamSync();
     this.setData({ roleGuessSheet: null, moreMenuOpen: false, historyOpen: false, ruleEditor: null, ruleSaveError: '' });
     if (this.stopSocket) this.stopSocket();
     clearInterval(this.poller);
+    this.poller = null;
   },
   handleRoomEvent(event) {
     if (!this.active) return;
@@ -153,14 +163,17 @@ Page({
       return;
     }
     if (event.type === 'CONNECTED' && event.roomId === this.data.roomId && this.data.spectator) {
-      if (this.spectatorSocketConnected) this.resetSpectatorResults();
+      if (this.spectatorSocketConnected && !this.data.sceneResult) this.resetSpectatorResults();
       this.spectatorSocketConnected = true;
     }
     if (event.type === 'TEAM_DRAFT_UPDATED' && event.roomId === this.data.roomId && this.applyTeamDraft(event.teamDraft)) return;
-    const replacesRoom = event.type === 'OPENING_CANCELLED'
-      ? event.previousRoomId === this.data.roomId && event.roomId > this.data.roomId
-      : event.type === 'REMATCH_CREATED' && event.roomId > this.data.roomId &&
-        (!event.previousRoomId || event.previousRoomId === this.data.roomId);
+    if (this.data.room?.status === 'FINISHED') {
+      if (event.roomId === this.data.roomId || ['ROLE_DEALT', 'GAME_STARTED', 'ROOM_CLOSED', 'CONNECTED'].includes(event.type))
+        this.refreshFromEvent();
+      return;
+    }
+    const replacesRoom = event.type === 'OPENING_CANCELLED' &&
+      event.previousRoomId === this.data.roomId && event.roomId > this.data.roomId;
     if (replacesRoom) {
       this.stateEpoch = (this.stateEpoch || 0) + 1;
       this.resetRoundResult();
@@ -216,15 +229,31 @@ Page({
     const epoch = this.stateEpoch || 0;
     const currentRead = () => this.active && requestedRoomId === this.data.roomId && epoch === (this.stateEpoch || 0);
     let room;
+    if (this.data.room?.status === 'FINISHED') {
+      const effective = await api.currentRoom();
+      if (!currentRead()) return;
+      if (!effective || effective.roomRootId !== this.data.room.roomRootId) {
+        this.exitClosedRoom();
+        return;
+      }
+      if (effective.roomId !== requestedRoomId && effective.status === 'PLAYING') {
+        if (this.replayOpen) {
+          this.stop();
+          wx.reLaunch({ url: '/pages/room/room?roomId=' + effective.roomId });
+          return;
+        }
+        room = effective;
+      }
+    }
     try {
-      room = await api.room(requestedRoomId, false);
+      room ||= await api.room(requestedRoomId, false);
     } catch (error) {
       if (!currentRead()) return;
       if (error.code !== 'NOT_FOUND' && error.code !== 'FORBIDDEN') throw error;
       // Look up membership if the old room closed or its members were moved to a replacement.
       room = await api.currentRoom();
       if (!currentRead()) return;
-      if (!room) {
+      if (!room || (this.data.room && room.roomRootId !== this.data.room.roomRootId)) {
         this.exitClosedRoom(error.code === 'FORBIDDEN' ? '你已离开房间' : '房间已关闭');
         return;
       }
@@ -269,7 +298,10 @@ Page({
         missionDetail: null,
         entries: [],
         ladyHistory: null,
-        roleProgress: null,
+        viewingIdentity: false,
+        revisitIdentity: false,
+        rolesDealt: false,
+        canStartConfirmed: false,
         timeline: { missions: [], proposals: [] },
         draftKey: '',
         roleOverlay: false,
@@ -284,6 +316,7 @@ Page({
     const canManageBots = this.mayManageBots(room);
     this.setData({
       spectator,
+      canLeaveLobby: room.canLeaveLobby ?? (!room.host || room.players.some(player => !player.me && !player.isBot)),
       canManageBots,
       showAddBot: canManageBots && room.seatedPlayers < room.maxPlayers && room.currentPlayers < room.maxRoomMembers,
       moreMenuOpen: !spectator && this.data.moreMenuOpen && room.roomId === this.data.roomId && room.status === this.data.room?.status,
@@ -296,30 +329,30 @@ Page({
       error: '',
     });
     if (!room.currentGameId) {
-      this.setData({ phaseTitle: '等待大厅' });
+      this.setData({ phaseTitle: '等待大厅', lobbyPhase: true, rolesDealt: false, viewingIdentity: false, canStartConfirmed: false });
       this.decoratePlayers();
       return;
     }
     const gameId = room.currentGameId;
-    const snapshot = await Promise.all([
-      api.game(gameId).then(game => {
-        // Observe the public phase immediately, without waiting for timeline/my-role.
-        if (!spectator && currentRead() && ['ASSASSINATION', 'FINISHED'].includes(game.phase)) {
-          if (this.data.game?.phase !== game.phase) this.closeRoomMore();
-          this.clearPrivateGuesses(game.gameId, room.myPlayerId);
-          this.decoratePlayers();
-        }
-        return game;
-      }),
+    const game = await api.game(gameId);
+    const snapshotOpen = () => this.active && room.roomId === this.data.roomId && epoch === (this.stateEpoch || 0);
+    if (!snapshotOpen() || this.olderGameState(this.data.game, game)) return;
+    if (!spectator && ['ASSASSINATION', 'FINISHED'].includes(game.phase) && this.data.game?.phase !== game.phase) {
+      this.closeRoomMore();
+      this.clearPrivateGuesses(game.gameId, room.myPlayerId);
+      this.decoratePlayers();
+    }
+    const rolesDealt = game.phase === 'ROLE_CONFIRM';
+    const opensIdentity = rolesDealt && !spectator && (this.data.viewingIdentity || this.autoViewIdentity === gameId);
+    const [rawTimeline, fetchedRole] = await Promise.all([
       api.timeline(gameId),
-      spectator ? null : api.myRole(gameId),
-    ]).catch(error => {
-      if (!this.active || room.roomId !== this.data.roomId || epoch !== (this.stateEpoch || 0)) return null;
-      throw error;
-    });
-    if (!snapshot || !this.active || room.roomId !== this.data.roomId || epoch !== (this.stateEpoch || 0)) return;
-    const [game, rawTimeline, role] = snapshot;
-    if (this.olderGameState(this.data.game, game)) return;
+      spectator || game.phase === 'FINISHED' || (rolesDealt && !opensIdentity) ? null : api.myRole(gameId),
+    ]);
+    if (!snapshotOpen()) return;
+    const viewingIdentity = rolesDealt && !spectator && (this.data.viewingIdentity || this.autoViewIdentity === gameId);
+    const role = rolesDealt && !viewingIdentity ? null : fetchedRole;
+    if (viewingIdentity && !opensIdentity) this.refreshFromEvent();
+    if (this.autoViewIdentity === gameId) this.autoViewIdentity = null;
     const timeline = round.publicTimeline(rawTimeline, round.isDarkVote(room, game));
     const ladyHistory = round.ladyHistory(game, timeline, room.myPlayerId);
     if (ladyHistory?.unsynced) {
@@ -344,28 +377,16 @@ Page({
       } : null,
       entries: ui.liveLogs(timeline, room.players),
       ladyHistory,
-      roleProgress: round.roleConfirmationProgress(game, room.players),
+      rolesDealt,
+      viewingIdentity,
+      lobbyPhase: rolesDealt && !viewingIdentity,
+      phaseTitle: rolesDealt && !viewingIdentity ? '等待大厅' : PHASES[game.phase],
+      canStartConfirmed: rolesDealt && game.manualOpening && room.host && room.mySeatNo != null &&
+        game.confirmedCount === game.playerCount,
     });
     this.decoratePlayers();
-    if (game.phase === 'FINISHED' && !this.data.finished) {
-      if (spectator || room.testGame) {
-        this.setData({ finished: { reasonText: ui.FINISH[game.finishReason] || game.finishReason, targetName: game.finalTargetName || '' } });
-        return;
-      }
-      const replay = await api.replay(gameId);
-      if (this.active && epoch === (this.stateEpoch || 0) && this.data.game && this.data.game.gameId === gameId)
-        this.setData({
-          finished: {
-            ...replay,
-            reasonText: ui.FINISH[replay.finishReason] || replay.finishReason,
-            targetName: (
-              replay.players.find(
-                (p) => p.playerId === replay.assassinationTargetPlayerId,
-              ) || {}
-            ).nickname,
-          },
-        });
-    }
+    if (game.phase === 'FINISHED' && !this.data.finished)
+      this.setData({ finished: { reasonText: ui.FINISH[game.finishReason] || game.finishReason, targetName: game.finalTargetName || '' } });
   },
   gameStateUpdate(game) {
     game = round.mergeActionProgress(this.data.game, game);
@@ -530,8 +551,14 @@ Page({
       missionResultOpen: !!mission, missionResultKey: mission ? game.gameId + '-' + mission.missionNo : '',
       historyOpen: false, missionDetail: null, roleGuessSheet: null };
   },
-  closeSpectatorResult() {
-    if (!this.data.spectator || !this.data.resultVisible) return;
+  spectatorMissionReady(e) {
+    if (!this.data.spectator || e.detail.resultKey !== this.data.missionResultKey || this.data.sceneResult !== 'mission') return;
+    this.spectatorMissionShownKey = e.detail.resultKey;
+    this.scheduleSpectatorClose('mission');
+  },
+  closeSpectatorResult(kind) {
+    if (!this.data.spectator || !this.data.resultVisible || kind !== this.data.sceneResult) return;
+    this.pauseRoundResult();
     if (this.data.sceneResult === 'vote') {
       const [voteResult, ...queuedVoteResults] = this.data.queuedVoteResults;
       this.setData({ voteResult: voteResult || null, queuedVoteResults });
@@ -567,6 +594,11 @@ Page({
     };
   },
   confirmMissionResult(e) {
+    if (this.data.spectator) {
+      if (e?.detail?.resultKey === this.data.missionResultKey && this.spectatorMissionShownKey === this.data.missionResultKey)
+        this.closeSpectatorResult('mission');
+      return;
+    }
     const { game, missionResult, missionResultOpen, missionResultKey } = this.data;
     if (!game || !this.data.resultVisible || this.data.sceneResult !== 'mission' || !missionResultOpen || !missionResult ||
         missionResultKey !== `${game.gameId}-${missionResult.missionNo}` ||
@@ -588,11 +620,14 @@ Page({
     this.syncRoleGuesses();
     const { room, game, role, selectedIds } = this.data;
     if (!room) return;
-    if (!game) {
-      const lobbyRows = ui.lobbySeatRows(room.players, room.maxPlayers);
+    if (!game || game.phase === 'ROLE_CONFIRM') {
+      const confirmed = new Set(game?.confirmedPlayerIds || []);
+      const lobbyRows = ui.lobbySeatRows(room.players, room.maxPlayers)
+        .map(row => row.map(player => ({ ...player, actionDone: confirmed.has(player.playerId) })));
       const lobbySeated = room.seatedPlayers ?? room.players.filter(p => p.seatNo != null).length;
       this.setData({
         lobbyRows,
+        displayPlayers: [],
         lobbySeated,
         lobbyRoleText: ui.rules(room.maxPlayers).evilRoles.replace(/ · /g, ' / '),
         board: false,
@@ -644,6 +679,7 @@ Page({
     return round.shouldShowVote(game, current, result);
   },
   closeVoteResult() {
+    if (this.data.spectator) return this.closeSpectatorResult('vote');
     const { game, voteResult, sceneResult } = this.data;
     if (!game || !voteResult || sceneResult !== 'vote' || !this.data.resultVisible) return;
     this.voteAcks ||= new Map();
@@ -660,7 +696,7 @@ Page({
     if (!game || !room || !rule) return;
     const missionFirst = missionResultOpen && (!voteResult || missionResult.missionNo < voteResult.missionNo);
     const sceneResult = missionFirst ? 'mission' : voteResult ? 'vote' : '';
-    const board = !!sceneResult || round.ACTIVE_PHASES.includes(game.phase) || this.data.spectator && game.phase === 'ROLE_CONFIRM';
+    const board = !!sceneResult || round.ACTIVE_PHASES.includes(game.phase);
     const vote = sceneResult === 'vote' ? voteResult : null;
     const mission = sceneResult === 'mission' ? missionResult : null;
     const completion = round.completionContext({ game, room, rule, timeline, vote, mission, previous: this.lastActionBoard });
@@ -679,7 +715,7 @@ Page({
       detail: game.ladyHolder ? (targetName ? `已选择：${targetName}` : '选择从未持有过湖中仙女的玩家') : '等待持有者检查阵营' };
     const roundScene = board ? round.scene({ game, room, rule, players,
       isLeader, missions: timeline.missions, dark: round.isDarkVote(room, game), special, vote, mission,
-      proposal: completion?.proposal, snapshot: completion?.snapshot, roleProgress: this.data.roleProgress }) : null;
+      proposal: completion?.proposal, snapshot: completion?.snapshot }) : null;
     if (!sceneResult) this.lastActionBoard = round.rememberActionBoard(game, roundScene, this.lastActionBoard);
     this.paintRoundScene({ board, sceneResult, roundScene }, completion?.key);
   },
@@ -776,6 +812,10 @@ Page({
     return this.active !== false && room?.status === 'WAITING' && !game && !busy && !lobbyMutation &&
       !ruleEditor && !ruleSaving && !roomConfirmation;
   },
+  mayStand(room) {
+    return room.mySeatNo != null && (!room.host || room.players.some(player =>
+      player.playerId !== room.myPlayerId && !player.isBot && player.seatNo != null));
+  },
   handleLobbySeat(e) {
     if (!this.lobbyAvailable()) return;
     const { room } = this.data, detail = e.detail || {};
@@ -786,10 +826,12 @@ Page({
     const player = room.players.find(p => p.playerId === Number(detail.playerId) && p.seatNo != null);
     if (!player) return;
     if (player.playerId === room.myPlayerId) {
-      wx.showActionSheet({
-        itemList: ['起立'],
-        success: result => {
-          if (result.tapIndex === 0 && this.data.roomId === room.roomId) this.standUp();
+      this.showRoomConfirmation({
+        title: player.seatNo + '号 · ' + player.nickname,
+        confirmText: '起立',
+        confirmDisabled: !this.mayStand(room),
+        success: ({ confirm }) => {
+          if (confirm && this.data.roomId === room.roomId) this.standUp();
         },
       });
     } else if (room.host && !player.isBot) {
@@ -874,18 +916,21 @@ Page({
   },
   confirmLobbyLeave() {
     const { room } = this.data;
-    if (!this.lobbyAvailable()) return;
+    if (!this.data.canLeaveLobby || this.data.busy || this.data.lobbyMutation) return;
+    if (this.data.game?.phase === 'ROLE_CONFIRM' && !this.data.spectator) return this.confirmLeaveRoom();
+    if (!this.lobbyAvailable() && this.data.game?.phase !== 'ROLE_CONFIRM') return;
     this.showRoomConfirmation({
       title: '退出房间？', content: '退出后将释放你的座位。', confirmText: '确认退出',
       success: ({ confirm }) => {
-        if (confirm && this.data.roomId === room.roomId && this.data.room?.status === 'WAITING') this.leaveRoom();
+        if (confirm && this.data.roomId === room.roomId &&
+            (this.data.room?.status === 'WAITING' || this.data.game?.phase === 'ROLE_CONFIRM')) this.leaveRoom();
       },
     });
   },
   standUp() {
-    if (!this.lobbyAvailable() || this.data.room.mySeatNo == null) return;
+    if (!this.lobbyAvailable() || !this.mayStand(this.data.room)) return;
     return this.runLobbyMutation('seat', room => {
-      if (room.mySeatNo != null) return api.stand(room.roomId);
+      if (this.mayStand(room)) return api.stand(room.roomId);
     });
   },
   togglePlayer(e) {
@@ -939,19 +984,35 @@ Page({
       this.setData({ busy: false });
     }
   },
-  startGame() {
-    if (!this.lobbyAvailable() || !this.data.room.canStart) return;
-    const { room } = this.data;
-    const start = confirmTransfer => {
-      if (this.data.roomId !== room.roomId) return;
-      return this.runLobbyMutation('start', current => {
-        if (current.host && current.canStart) return api.start(room.roomId, confirmTransfer);
+  dealRoles() {
+    if (!this.lobbyAvailable() || !this.data.room.canStart || this.data.room.mySeatNo == null) return;
+    return this.runLobbyMutation('deal', room => {
+      if (!room.host || !room.canStart) return;
+      this.autoViewIdentity = room.roomId;
+      return api.dealRoles(room.roomId).catch(error => {
+        if (this.autoViewIdentity === room.roomId) this.autoViewIdentity = null;
+        throw error;
       });
-    };
-    if (room.mySeatNo != null) return start(false);
-    this.showRoomConfirmation({
-      title: '移交房主并开局？', content: '房主权限将随机移交给一名已入座的真人玩家。', confirmText: '确认开局',
-      success: ({ confirm }) => { if (confirm) start(true); },
+    });
+  },
+  openIdentity() {
+    if (this.data.game?.phase !== 'ROLE_CONFIRM' || this.data.spectator || this.data.busy) return;
+    this.setData({ viewingIdentity: true, lobbyPhase: false, phaseTitle: '身份揭晓',
+      revisitIdentity: this.data.identityRevealedGameId === this.data.game.gameId });
+    return this.refreshFromEvent();
+  },
+  returnFromIdentity() {
+    if (!this.data.viewingIdentity || this.data.game?.phase !== 'ROLE_CONFIRM') return;
+    this.setData({ viewingIdentity: false, role: null, lobbyPhase: true, phaseTitle: '等待大厅' });
+  },
+  startGame() {
+    if (!this.data.canStartConfirmed || !this.data.room?.host || this.data.game?.phase !== 'ROLE_CONFIRM') return;
+    const gameId = this.data.game.gameId;
+    return this.run(async () => {
+      if (this.data.game?.gameId !== gameId || !this.data.canStartConfirmed) return;
+      this.setData({ startSubmitting: true });
+      try { await api.startConfirmed(gameId); }
+      finally { this.setData({ startSubmitting: false }); }
     });
   },
   requestEarlyAssassination() {
@@ -1043,21 +1104,16 @@ Page({
     ) this.setData({ identityRevealedGameId: this.data.game.gameId });
   },
   confirmRole(e) {
-    const { game, role, identityRevealedGameId, busy } = this.data;
-    if (
-      !game || game.phase !== 'ROLE_CONFIRM' || !role || role.confirmed || busy ||
-      identityRevealedGameId !== game.gameId ||
-      !e || Number(e.detail.gameId) !== game.gameId
-    ) return;
+    const { game, role, identityRevealedGameId, busy, viewingIdentity } = this.data;
+    if (!viewingIdentity || !game || game.phase !== 'ROLE_CONFIRM' || !role || busy ||
+        (!role.confirmed && identityRevealedGameId !== game.gameId) ||
+        Number(e?.detail?.gameId) !== game.gameId) return;
+    if (role.confirmed) return this.returnFromIdentity();
     const gameId = game.gameId;
-    return this.run(() => {
-      // run() waits for a pending refresh; a rematch may have changed the game.
-      if (
-        !this.data.game || this.data.game.gameId !== gameId ||
-        this.data.game.phase !== 'ROLE_CONFIRM' || !this.data.role ||
-        this.data.role.confirmed
-      ) return;
-      return api.confirmRole(gameId);
+    return this.run(async () => {
+      if (this.data.game?.gameId !== gameId || this.data.game.phase !== 'ROLE_CONFIRM') return;
+      await api.confirmRole(gameId);
+      if (this.data.game?.gameId === gameId) this.returnFromIdentity();
     });
   },
   teamActionAllowed() {
@@ -1237,13 +1293,15 @@ Page({
       },
     });
   },
-  restart() {
-    return this.run(() => api.restart(this.data.game.gameId));
+  returnToLobby() {
+    if (this.data.game?.phase !== 'FINISHED') return;
+    return this.run(() => api.returnToLobby(this.data.game.gameId));
   },
   replay() {
     const { game, room } = this.data;
     const dark = round.isDarkVote(room, game);
-    wx.navigateTo({ url: `/pages/replay/replay?gameId=${game.gameId}${dark ? '&voteMode=DARK' : ''}` });
+    this.replayOpen = true;
+    wx.navigateTo({ fail: () => { this.replayOpen = false; }, url: `/pages/replay/replay?gameId=${game.gameId}${dark ? '&voteMode=DARK' : ''}` });
   },
   copyCode() {
     const { room, roomId } = this.data;
@@ -1260,7 +1318,7 @@ Page({
     });
   },
   confirmLeaveRoom() {
-    if (this.data.game?.phase !== 'ROLE_CONFIRM' || this.data.busy || this.data.roomConfirmation || this.roomConfirmationOpen || !this.data.room) return;
+    if (this.data.game?.phase !== 'ROLE_CONFIRM' || !this.data.canLeaveLobby || this.data.busy || this.data.roomConfirmation || this.roomConfirmationOpen || !this.data.room) return;
     const roomId = this.data.roomId;
     const gameId = this.data.game && this.data.game.gameId;
     this.roomConfirmationOpen = true;

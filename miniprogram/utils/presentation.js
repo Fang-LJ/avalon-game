@@ -301,19 +301,24 @@ function finishedIdentities(identities = []) {
   return identities.slice().sort((a, b) => a.seatNo - b.seatNo).map(player => ({
     ...player,
     initial: player.isBot ? '机' : initial(player.nickname),
+    seatLabel: String(player.seatNo).padStart(2, '0') + '号',
     roleClass: player.roleCode === 'MERLIN' ? 'role-merlin' : player.roleCode === 'PERCIVAL' ? 'role-percival' : '',
   }));
 }
 function finishedGroups(identities = [], winner) {
   const players = finishedIdentities(identities);
   const order = winner === 'EVIL' ? ['EVIL', 'GOOD'] : ['GOOD', 'EVIL'];
-  return order.map(alignment => ({
-    alignment,
-    title: alignment === 'GOOD' ? '正义阵营' : '邪恶阵营',
-    tone: alignment === 'GOOD' ? 'settlement-good' : 'settlement-evil',
-    winner: winner === alignment,
-    players: players.filter(player => player.alignment === alignment),
-  }));
+  return order.map(alignment => {
+    const group = players.filter(player => player.alignment === alignment);
+    return {
+      alignment,
+      title: alignment === 'GOOD' ? '正义阵营' : '邪恶阵营',
+      tone: alignment === 'GOOD' ? 'settlement-good' : 'settlement-evil',
+      winner: winner === alignment,
+      columns: group.length <= 4 ? group.length : 3,
+      players: group,
+    };
+  });
 }
 function missionDetail(timeline, players, missionNo) {
   if (!timeline || !Number.isInteger(missionNo) || missionNo < 1 || missionNo > 5) return null;

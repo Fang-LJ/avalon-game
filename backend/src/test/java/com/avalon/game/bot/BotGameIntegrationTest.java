@@ -163,7 +163,7 @@ class BotGameIntegrationTest {
     @Test void hostCanAddAndRemoveBotsAndSeatsFillTheSmallestGap() throws Exception {
         long id = rooms.create(host, 5, null).roomId();
         var first = rooms.addBot(host, id).players().stream().filter(RoomService.PlayerView::isBot).findFirst().orElseThrow();
-        rooms.stand(host, id);
+        rooms.seat(host, id, 5);
         var view = rooms.addBot(host, id);
         assertEquals(1, view.players().stream().filter(p -> p.isBot() && p.playerId() != first.playerId()).findFirst().orElseThrow().seatNo());
         long botUser = repository.gamePlayer(id, first.playerId()).orElseThrow().userId();
@@ -214,6 +214,32 @@ class BotGameIntegrationTest {
         assertEquals(0,jdbc.queryForObject("select count(*) from t_avalon_vote",Integer.class));
         assertEquals(0,jdbc.queryForObject("select count(*) from t_avalon_mission_action",Integer.class));
     }
+    @Test void botConfirmationRequiresManualStartAndThePreviousSettlementSurvivesTwoGames() {
+        long first = lobby(5);
+        games.dealRoles(host, first);
+        for (int i = 0; i < 4; i++) bots.act(first);
+        assertEquals(4, games.state(host, first).confirmedCount());
+        games.confirmRole(host, first);
+        assertEquals("ROLE_CONFIRM", games.state(host, first).phase());
+        bots.act(first);
+        assertEquals("ROLE_CONFIRM", games.state(host, first).phase());
+        games.startConfirmedGame(host, first);
+        playToFinish(first);
+        var botUsers = repository.botUserIds(first);
+        var next = games.returnToLobby(host, first);
+        long second = next.roomId();
+        assertEquals("FINISHED", games.state(host, first).phase());
+        assertEquals(botUsers, repository.botUserIds(second));
+        games.dealRoles(host, second);
+        for (int i = 0; i < 4; i++) bots.act(second);
+        games.confirmRole(host, second);
+        assertEquals("ROLE_CONFIRM", games.state(host, second).phase());
+        games.startConfirmedGame(host, second);
+        playToFinish(second);
+        assertEquals("FINISHED", games.state(host, second).phase());
+        assertEquals(0, context.getBean(MeService.class).stats(host).totalGames());
+    }
+
     void playToFinish(long id) {
         BotStrategy humanStrategy = new BotStrategy(new Random(301));
         for (int tick = 0; tick < 1000; tick++) {
@@ -249,9 +275,12 @@ class BotGameIntegrationTest {
         }
         fail("Game stalled");
     }
-    @Test void lastHumanLeavingWaitingBotRoomClosesAndPurgesOnlyThatRoom() {
+    @Test void soleRealHostMustCloseWaitingBotRoomAndCleanupPreservesRealAccounts() {
         long id = lobby(5);
-        rooms.leave(host,id);
+        assertFalse(rooms.get(host, id).canLeaveLobby());
+        assertEquals("HOST_MUST_STAY", assertThrows(BusinessException.class, () -> rooms.leave(host,id)).getCode());
+        assertEquals("HOST_MUST_STAY", assertThrows(BusinessException.class, () -> rooms.stand(host,id)).getCode());
+        games.end(host,id);
         assertTrue(repository.game(id,false).isEmpty());
         assertEquals(0,jdbc.queryForObject("select count(*) from t_avalon_user where provider='BOT'",Integer.class));
         assertTrue(repository.user(host).isPresent()); assertTrue(repository.user(outsider).isPresent());
@@ -289,6 +318,9 @@ class BotGameIntegrationTest {
         repository.finish(humanGame,Winner.GOOD,"ASSASSINATION_MISSED",null);
         bots.cleanUp(id); assertTrue(repository.game(id,false).isPresent());
         jdbc.update("update t_avalon_game set finished_at=? where id=?",java.time.LocalDateTime.now().minusMinutes(10),id);
+        bots.cleanUp(id);
+        assertTrue(repository.game(id,false).isPresent());
+        repository.archiveGamePlayers(id);
         bots.cleanUp(id);
         assertTrue(repository.game(id,false).isEmpty());
         assertTrue(repository.game(humanGame,false).isPresent());
@@ -342,7 +374,7 @@ class BotGameIntegrationTest {
         assertTrue(repository.activeGameForUser(host).isEmpty());
         assertEquals(0,context.getBean(MeService.class).games(host,1,10,null).total());
     }
-    @Test void allSuccessTenPlayerGamePassesBotLadyAndAssassinPhases() {
+    @Test void allSuccessTenPlayerGameUsesOneLadyInspectionBeforeAssassination() {
         BotStrategy strategy=context.getBean(BotStrategy.class);
         org.mockito.Mockito.doReturn(VoteChoice.APPROVE).when(strategy).vote();
         org.mockito.Mockito.doReturn(MissionChoice.SUCCESS).when(strategy).mission(org.mockito.ArgumentMatchers.any());
@@ -353,7 +385,7 @@ class BotGameIntegrationTest {
         repository.startGame(id,players.get(1).id(),players.get(2).id(),List.of());
         playToFinish(id);
         assertEquals(3,repository.game(id,false).orElseThrow().goodScore());
-        assertEquals(2,repository.ladyActionCount(id));
+        assertEquals(1,repository.ladyActionCount(id));
         assertTrue(repository.ladyActions(id).stream().allMatch(a -> a.holderGamePlayerId()!=a.targetGamePlayerId()));
         assertNotNull(repository.game(id,false).orElseThrow().assassinationTargetGamePlayerId());
         org.mockito.Mockito.verify(strategy,org.mockito.Mockito.atLeastOnce()).target(org.mockito.ArgumentMatchers.anyList());

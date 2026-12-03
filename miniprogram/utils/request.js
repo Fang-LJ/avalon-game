@@ -2,6 +2,15 @@ const { getConfig } = require('./config');
 const tokenStore = require('./token');
 const diagnostics = require('./diagnostics');
 
+function developerBotKey(path) {
+  if (!/^\/api\/avalon\/room\/\d+(?:\/bots(?:\/\d+)?)?$/.test(path)) return '';
+  try {
+    if (wx.getAccountInfoSync().miniProgram.envVersion !== 'develop' || wx.getDeviceInfo().platform !== 'devtools') return '';
+    const key = wx.getStorageSync('AVALON_DEVELOPER_BOT_KEY');
+    return typeof key === 'string' && /^[a-f0-9]{64}$/.test(key) ? key : '';
+  } catch (_) { return ''; }
+}
+
 function request({
   url,
   method = 'GET',
@@ -11,10 +20,13 @@ function request({
   sessionGuard,
 }) {
   const header = { 'content-type': 'application/json' };
-  if (url.startsWith('/api/avalon/room/')) header['X-Avalon-Room-UI'] = '3.6';
+  if (url.startsWith('/api/avalon/room/')) header['X-Avalon-Room-UI'] = '3.7';
   const sessionToken = requireAuth ? tokenStore.getToken() : '';
   if (sessionToken) header.Authorization = `Bearer ${sessionToken}`;
-  const requestUrl = `${getConfig().apiBaseUrl}${url}`;
+  const config = getConfig();
+  const botKey = sessionToken && !config.mockLogin && developerBotKey(url);
+  if (botKey) header['X-Avalon-Developer-Bot-Key'] = botKey;
+  const requestUrl = `${config.apiBaseUrl}${url}`;
   return new Promise((resolve, reject) =>
     wx.request({
       url: requestUrl,

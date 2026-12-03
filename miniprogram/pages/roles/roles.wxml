@@ -1,4 +1,4 @@
-<view class="page guest-page">
+<view class="page guest-page guest-parchment roles-page">
   <guest-header title="角色介绍" subtitle="了解八种身份，读懂每个人的视野" bind:back="back" />
   <view wx:for="{{roles}}" wx:key="code" class="guest-card role-row" data-code="{{item.code}}" bindtap="openRole" aria-role="button" aria-label="查看{{item.name}}卡牌">
     <image class="role-thumbnail" src="{{item.card}}" mode="aspectFit" lazy-load="{{true}}" />

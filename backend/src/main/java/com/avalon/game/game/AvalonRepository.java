@@ -20,6 +20,8 @@ import java.util.Set;
 
 @Repository
 public class AvalonRepository {
+    // The Avalon rules are unchanged. This version distinguishes the room's opening protocol.
+    private static final String MANUAL_OPENING = "AVALON_V1_MANUAL_OPENING";
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final TypeReference<List<Long>> LONG_LIST = new TypeReference<>() {};
     private final JdbcTemplate jdbc;
@@ -108,8 +110,18 @@ public class AvalonRepository {
         return insertWaitingGame(code, ownerUserId, playerCount, rules, null);
     }
     public long insertWaitingGame(String code, long ownerUserId, int playerCount, RoomRules rules, Long roomRootId) {
-        return insert("insert into t_avalon_game(room_code,owner_user_id,player_count,rule_version,status,phase,vote_mode,max_rejections,leader_mode,room_root_id,created_at,updated_at) values (?,?,?,'AVALON_V1','WAITING',null,?,?,?,?,now(),now())",
-                code, ownerUserId, playerCount, rules.voteMode(), rules.maxRejections(), rules.leaderMode(), roomRootId);
+        return insertWaitingGame(code, ownerUserId, playerCount, rules, roomRootId, false);
+    }
+    public long insertWaitingGame(String code, long ownerUserId, int playerCount, RoomRules rules, Long roomRootId, boolean manualOpening) {
+        return insert("insert into t_avalon_game(room_code,owner_user_id,player_count,rule_version,status,phase,vote_mode,max_rejections,leader_mode,room_root_id,created_at,updated_at) values (?,?,?,?,'WAITING',null,?,?,?,?,now(),now())",
+                code, ownerUserId, playerCount, manualOpening ? MANUAL_OPENING : "AVALON_V1",
+                rules.voteMode(), rules.maxRejections(), rules.leaderMode(), roomRootId);
+    }
+    public void markManualOpening(long gameId) {
+        jdbc.update("update t_avalon_game set rule_version=? where id=?", MANUAL_OPENING, gameId);
+    }
+    public void beginFirstRound(long gameId) {
+        jdbc.update("update t_avalon_game set phase='TEAM_BUILDING',started_at=now(),updated_at=now() where id=?", gameId);
     }
     public long roomRootId(long roomId) {
         return jdbc.queryForObject("select coalesce(room_root_id,id) from t_avalon_game where id=?", Long.class, roomId);
@@ -183,7 +195,10 @@ public class AvalonRepository {
         LocalDateTime cutoff = jdbc.queryForObject("select now()", LocalDateTime.class).minusMinutes(2);
         return jdbc.queryForList("select distinct g.id from t_avalon_game g"
                 + " join t_avalon_game_player gp on gp.game_id=g.id join t_avalon_user u on u.id=gp.user_id"
-                + " where u.provider='BOT' and (g.status='CLOSED' or (g.status='FINISHED' and g.finished_at<=?))",
+                + " where u.provider='BOT' and (g.status='CLOSED' or (g.status='FINISHED' and g.finished_at<=?"
+                + " and not exists(select 1 from t_avalon_game_player a where a.game_id=g.id and a.left_at is null)"
+                + " and not exists(select 1 from t_avalon_game n where n.room_root_id=coalesce(g.room_root_id,g.id)"
+                + " and n.id>g.id and n.status='WAITING')))",
                 Long.class, cutoff);
     }
     /** Caller must hold the game row lock. Never delete a human-only or running game. */
@@ -220,6 +235,10 @@ public class AvalonRepository {
     public Optional<GamePlayerRow> gamePlayer(long gameId, long gamePlayerId) {
         return jdbc.query("select * from t_avalon_game_player where game_id=? and id=? and left_at is null", GAME_PLAYER, gameId, gamePlayerId).stream().findFirst();
     }
+    public Optional<GamePlayerRow> formerMember(long gameId, long userId) {
+        return jdbc.query("select * from t_avalon_game_player where game_id=? and user_id=?", GAME_PLAYER, gameId, userId)
+                .stream().findFirst();
+    }
     public Optional<GamePlayerRow> player(long gameId, long userId) {
         return jdbc.query("select * from t_avalon_game_player where game_id=? and user_id=? and left_at is null", GAME_PLAYER, gameId, userId).stream().findFirst();
     }
@@ -254,8 +273,8 @@ public class AvalonRepository {
                 role.name(), role.alignment().name(), gameId, gamePlayerId);
     }
     public void startGame(long gameId, long leaderGamePlayerId, Long ladyHolderGamePlayerId, List<Long> leaderOrder) {
-        jdbc.update("update t_avalon_game set status='PLAYING',leader_order_json=?,team_draft_json=null,phase='ROLE_CONFIRM',mission_no=1,proposal_no=1,leader_game_player_id=?,lady_holder_game_player_id=?,consecutive_rejections=0,good_score=0,evil_score=0,winner_alignment=null,finish_reason=null,assassination_target_game_player_id=null,started_at=now(),finished_at=null,updated_at=now() where id=?",
-                leaderOrder.isEmpty() ? null : teamJson(leaderOrder), leaderGamePlayerId, ladyHolderGamePlayerId, gameId);
+        jdbc.update("update t_avalon_game set status='PLAYING',leader_order_json=?,team_draft_json=null,phase='ROLE_CONFIRM',mission_no=1,proposal_no=1,leader_game_player_id=?,lady_holder_game_player_id=?,consecutive_rejections=0,good_score=0,evil_score=0,winner_alignment=null,finish_reason=null,assassination_target_game_player_id=null,started_at=case when rule_version=? then null else now() end,finished_at=null,updated_at=now() where id=?",
+                leaderOrder.isEmpty() ? null : teamJson(leaderOrder), leaderGamePlayerId, ladyHolderGamePlayerId, MANUAL_OPENING, gameId);
     }
     public void confirmRole(long gameId, long gamePlayerId) { jdbc.update("update t_avalon_game_player set role_confirmed=true,updated_at=now() where game_id=? and id=? and role_confirmed=false", gameId, gamePlayerId); }
     public List<Long> confirmedPlayerIds(long gameId) {
@@ -391,7 +410,9 @@ public class AvalonRepository {
                           Phase phase, int missionNo, int proposalNo, Long leaderGamePlayerId, int rejections,
                           int goodScore, int evilScore, Long ladyHolderGamePlayerId, Winner winner, String finishReason,
                           Long assassinationTargetGamePlayerId, LocalDateTime createdAt, LocalDateTime startedAt,
-                          LocalDateTime finishedAt, RoomRules rules, List<Long> leaderOrder) {}
+                          LocalDateTime finishedAt, RoomRules rules, List<Long> leaderOrder) {
+        public boolean manualOpening() { return MANUAL_OPENING.equals(ruleVersion); }
+    }
     public record GamePlayerRow(long id, long gameId, long userId, Integer seatNo, String nickname, Role role,
                                 Alignment alignment, boolean confirmed, boolean online, LocalDateTime leftAt) {}
     public record GamePlayerIdentityRow(long id, Integer seatNo, String nickname, String avatarUrl,

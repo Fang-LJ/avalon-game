@@ -18,7 +18,7 @@ test('preparation scrolling is contained, non-bouncing and independent of refres
  assert.match(read('pages/room/room.js'),/setInterval\(\(\) => this.refresh\(\), 5000\)/);
  assert.match(read('utils/socket.js'),/retryTimer = setTimeout\(open, 2000\)/);
  assert.match(read('components/play-card/play-card.wxss'), /\.size-large \{ width: 400rpx; height: 715rpx; \}/);
- assert.match(w, /<view class="identity-body">[\s\S]*card-deal-stage[\s\S]*role-progress[\s\S]*<\/view>\s*<\/scroll-view>/);
+ assert.match(w, /<view class="identity-body">[\s\S]*card-deal-stage[\s\S]*<\/view>\s*<\/scroll-view>/);
 });
 
 function fixture(name, api, wx = {}) {
@@ -41,7 +41,8 @@ test('lobby separates seats from members and uses actual rule fields', () => {
   page.setData({ room });
   page.decoratePlayers();
   assert.equal(page.data.lobbySeated, 6);
-  assert.equal(page.data.lobbyStatus, '等待 3 人加入 · 点击空座换座');
+  assert.equal(page.data.lobbyRows.flat().length, 10);
+  assert.doesNotMatch(w, /role-progress|等待房主开始游戏/);
   assert.equal(ui.lobbyStatus({ ...room, currentPlayers: 10 }, 9), '仍有玩家未入座 · 点击空座入座');
   assert.equal(ui.lobbyStatus({ ...room, currentPlayers: 10 }, 10), '所有玩家已入座');
   assert.equal(ruleSummary(room), '暗票 · 3轮强制 · 随机队长');
