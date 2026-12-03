@@ -326,6 +326,49 @@ class BotGameIntegrationTest {
         assertTrue(repository.game(humanGame,false).isPresent());
         assertTrue(repository.user(outsider).isPresent());
     }
+    @Test void delayedCleanupPreservesBotSettlementUntilNextDealOrRoomClosure() {
+        long first = lobby(5);
+        games.dealRoles(host, first);
+        games.confirmRole(host, first);
+        for (int i = 0; i < 4; i++) bots.act(first);
+        games.startConfirmedGame(host, first);
+        playToFinish(first);
+        var viewer = repository.insertUser("WECHAT", "bot-viewer", "观战者");
+        rooms.join(viewer, rooms.get(host, first).roomCode(), null);
+        var history = context.getBean(GameHistoryService.class);
+        var firstBots = repository.botUserIds(first);
+        var firstRoom = rooms.get(host, first);
+        long second = games.returnToLobby(host, first).roomId();
+        jdbc.update("update t_avalon_game set finished_at=? where id=?", java.time.LocalDateTime.now().minusMinutes(10), first);
+
+        bots.cleanUp(first);
+        assertEquals("FINISHED", games.state(viewer, first).phase());
+        assertFalse(history.timeline(viewer, first).proposals().isEmpty());
+        assertThrows(BusinessException.class, () -> history.replay(host, first));
+
+        games.dealRoles(host, second);
+        bots.cleanUp(first);
+        bots.cleanUp(first);
+        assertTrue(repository.game(first, false).isEmpty());
+        assertEquals(firstBots, repository.botUserIds(second));
+        assertEquals(firstRoom.roomRootId(), rooms.current(viewer).roomRootId());
+        assertEquals(second, rooms.preview(viewer, firstRoom.roomCode()).roomId());
+        assertEquals(0, jdbc.queryForObject("select count(*) from t_avalon_proposal where game_id=?", Integer.class, first));
+        assertEquals(0, jdbc.queryForObject("select count(*) from t_avalon_mission where game_id=?", Integer.class, first));
+
+        games.confirmRole(host, second);
+        for (int i = 0; i < 4; i++) bots.act(second);
+        games.startConfirmedGame(host, second);
+        playToFinish(second);
+        long third = games.returnToLobby(host, second).roomId();
+        games.end(host, third);
+        jdbc.update("update t_avalon_game set finished_at=? where id=?", java.time.LocalDateTime.now().minusMinutes(10), second);
+        bots.cleanUp(second);
+        assertTrue(repository.game(second, false).isEmpty());
+        assertTrue(repository.game(third, false).isEmpty());
+        assertEquals(0, jdbc.queryForObject("select count(*) from t_avalon_user where provider='BOT'", Integer.class));
+    }
+
     @Test void cleanupGuardNeverDeletesRunningOrHumanOnlyGames() {
         long id=lobby(5); games.start(host,id);
         repository.deleteBotTestGame(id);

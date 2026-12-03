@@ -839,20 +839,44 @@ class RoomRulesIntegrationTest {
         assertEquals("FINISHED", games.state(viewer, id).phase());
         assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () -> games.state(leaving, id)).getCode());
         long seatedExit = players.getLast().userId();
-        rooms.leave(seatedExit, id);
-        assertNull(rooms.current(seatedExit));
-        var reopened = rooms.current(host);
-        assertEquals("WAITING", reopened.status());
-        assertNotEquals(next.roomId(), reopened.roomId());
-        assertNull(rooms.current(viewer).mySeatNo());
-        var replacement = newMember("replacement-after-cancellation");
-        rooms.join(replacement, reopened.roomCode(), null);
-        rooms.seat(replacement, reopened.roomId(), players.getLast().seatNo());
-        games.dealRoles(host, reopened.roomId());
-        for (var member : repo.gamePlayers(reopened.roomId())) games.confirmRole(member.userId(), reopened.roomId());
-        assertEquals("TEAM_BUILDING", games.startConfirmedGame(host, reopened.roomId()).phase());
-        assertEquals("TEAM_BUILDING", games.state(viewer, reopened.roomId()).phase());
+        assertEquals("ROOM_CHANGED", assertThrows(BusinessException.class, () -> rooms.leave(seatedExit, id)).getCode());
+        assertEquals("ROOM_CHANGED", assertThrows(BusinessException.class, () -> rooms.leave(viewer, id)).getCode());
+        assertEquals(players.getLast().seatNo(), rooms.current(seatedExit).mySeatNo());
+        assertEquals(next.roomId(), rooms.current(host).roomId());
+        assertEquals(dealt.confirmedCount(), games.state(host, next.roomId()).confirmedCount());
+        for (var member : repo.gamePlayers(next.roomId())) games.confirmRole(member.userId(), next.roomId());
+        assertEquals("TEAM_BUILDING", games.startConfirmedGame(host, next.roomId()).phase());
+        assertEquals("ROOM_CHANGED", assertThrows(BusinessException.class, () -> rooms.leave(seatedExit, id)).getCode());
+        assertEquals("TEAM_BUILDING", games.state(viewer, next.roomId()).phase());
         assertNotNull(history.replay(host, id));
+        assertEquals(merlin.seatNo(), games.state(host, id).finalTargetSeatNo());
+    }
+
+    @Test void anOldSettlementLeaveAndNextDealSerializeWithoutCancellingAnOpening() throws Exception {
+        start(5, new RoomRules("OPEN", 3, "RANDOM"));
+        var assassin = players.stream().filter(p -> p.role() == Role.ASSASSIN).findFirst().orElseThrow();
+        var merlin = players.stream().filter(p -> p.role() == Role.MERLIN).findFirst().orElseThrow();
+        games.startAssassination(assassin.userId(), id);
+        games.assassinate(assassin.userId(), id, merlin.id());
+        long next = games.returnToLobby(host, id).roomId();
+        long member = players.getLast().userId();
+        var outcomes = race(() -> games.dealRoles(host, next), () -> {
+            rooms.leave(member, id);
+            return "LEFT";
+        });
+        assertEquals(next, rooms.current(host).roomId());
+        if (outcomes[0] instanceof GameService.GameState dealt) {
+            assertEquals("ROLE_CONFIRM", dealt.phase());
+            assertEquals("ROOM_CHANGED", outcomes[1]);
+            assertEquals(5, repo.gamePlayers(next).size());
+            assertEquals(next, rooms.current(member).roomId());
+        } else {
+            assertEquals("SEATS_INCOMPLETE", outcomes[0]);
+            assertEquals("LEFT", outcomes[1]);
+            assertEquals("WAITING", rooms.current(host).status());
+            assertNull(rooms.current(member));
+        }
+        assertEquals(id, history.replay(member, id).gameId());
     }
 
     private long newMember(String name) {

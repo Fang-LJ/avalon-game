@@ -6,16 +6,12 @@
     <card-deal-stage gameId="{{game.gameId}}" role="{{role}}" seatNo="{{mySeatNo}}" playerCount="{{room.maxPlayers}}" busy="{{false}}" bind:confirm="confirmRole" />
   </block>
   <block wx:elif="{{game.phase === 'FINISHED' && !roundScene}}">
-    <view class="settlement-summary">
-      <view class="settlement-winner {{!game.winner ? 'settlement-winner-ended' : ''}}">{{game.winner ? (game.winner === 'GOOD' ? '正义阵营获胜' : '邪恶阵营获胜') : '体验已结束'}}</view>
-      <view class="settlement-reason">{{reasonText}}</view>
-      <view class="settlement-reason">任务成功 {{game.goodScore}} 次 · 失败 {{game.evilScore}} 次</view>
-    </view>
+    <template is="settlement-summary" data="{{finished}}" />
     <template is="settlement-identities" data="{{finishedGroups}}" />
     <game-log wx:if="{{entries.length}}" entries="{{entries}}" gameId="{{game.gameId}}" compact="{{false}}" replay="{{false}}" />
     <view class="finish-actions">
       <button class="btn settlement-primary" bindtap="restart">再来一局</button>
-      <button class="btn ghost settlement-wide" bindtap="exit">返回主页</button>
+      <button class="btn ghost" bindtap="exit">返回主页</button>
     </view>
   </block>
   <round-room wx:else scene="{{roundScene}}" toolbar-locked="{{!!sceneResult}}"

@@ -275,8 +275,15 @@ public class RoomService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void leave(long userId, long requestedRoomId) {
         GameRow game = requireRoom(requestedRoomId, true);
-        if (game.phase() == Phase.FINISHED && repository.player(game.id(), userId).isEmpty())
-            game = currentSuccessor(game.id(), userId).map(next -> requireRoom(next.id(), true)).orElse(game);
+        if (game.phase() == Phase.FINISHED && repository.player(game.id(), userId).isEmpty()) {
+            requireFormerMember(game.id(), userId);
+            long successorId = currentSuccessor(game.id(), userId).map(GameRow::id)
+                    .orElseThrow(RoomService::staleSettlement);
+            game = repository.game(successorId, true).orElseThrow(RoomService::staleSettlement);
+            // A deal or room closing can win the successor row lock after the first read.
+            if (!"WAITING".equals(game.status()) || !repository.firstSuccessorId(repository.roomRootId(requestedRoomId),
+                    requestedRoomId).filter(id -> id == successorId).isPresent()) throw staleSettlement();
+        }
         long roomId = game.id();
         if ("CLOSED".equals(game.status())) return;
         GamePlayerRow player = requirePlayer(roomId, userId);
@@ -301,6 +308,15 @@ public class RoomService {
         }
         transferOrClose(game, player.userId());
         events.publishMemberLeft(roomId, userId);
+    }
+
+    private void requireFormerMember(long gameId, long userId) {
+        if (repository.formerMember(gameId, userId).isEmpty())
+            throw new BusinessException("FORBIDDEN", "你不在此房间");
+    }
+
+    private static BusinessException staleSettlement() {
+        return new BusinessException("ROOM_CHANGED", "房间状态已更新，请在当前房间操作");
     }
 
     private void cancelOpening(GameRow game, long leavingUserId) {

@@ -92,23 +92,46 @@
 </template>
 
 
+<template name="settlement-summary">
+  <view wx:if="{{finished}}" class="settlement-summary summary-{{finished.tone}}">
+    <image wx:if="{{finished.tone !== 'ended'}}" class="settlement-emblem"
+      src="/assets/room-v2/settlement-{{finished.tone}}.svg" aria-hidden="{{true}}" />
+    <view class="settlement-winner">{{finished.title}}</view>
+    <view wx:if="{{finished.reasonText}}" class="settlement-reason">{{finished.reasonText}}</view>
+    <view wx:if="{{finished.targetText}}" class="settlement-reason">刺杀目标：{{finished.targetText}}</view>
+    <view wx:if="{{finished.rounds}}" class="settlement-missions">
+      <view class="settlement-mission-heading"><text>任务结果</text><text>{{finished.success}}成功 · {{finished.failure}}失败</text></view>
+      <view class="settlement-mission-track">
+        <view wx:for="{{finished.rounds}}" wx:key="number" class="settlement-mission" aria-label="第{{item.number}}轮，{{item.label}}">
+          <view class="settlement-mission-disc">
+            <image src="/assets/room-v2/mission-{{item.tone}}.svg" aria-hidden="{{true}}" />
+            <image wx:if="{{item.tone === 'success' || item.tone === 'failed'}}" class="settlement-mission-mark"
+              src="/assets/room-v2/mission-{{item.tone === 'success' ? 'check' : 'cross'}}.svg" aria-hidden="{{true}}" />
+            <text wx:else aria-hidden="{{true}}">—</text>
+          </view>
+          <text>第{{item.number}}轮</text>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
 <template name="settlement-identities">
   <view class="settlement-groups">
     <view wx:for="{{finishedGroups}}" wx:for-item="group" wx:key="alignment" class="identity-list {{group.tone}}">
       <view class="identity-group-heading">
-        <text>{{group.title}}<text wx:if="{{group.winner}}" class="identity-group-won"> · 胜利</text></text>
+        <text class="identity-group-title">{{group.title}}</text>
         <text class="identity-group-count">{{group.players.length}}人</text>
       </view>
       <view class="settlement-grid settlement-cols-{{group.columns}}">
         <view wx:for="{{group.players}}" wx:key="playerId" class="settlement-player">
+          <text bindtap="openSettledRoleCard" data-player-id="{{item.playerId}}" aria-role="button"
+            class="identity-role identity-role-{{group.alignment === 'GOOD' ? 'good' : 'evil'}} {{item.roleClass}}">{{item.roleName}}</text>
           <view class="identity-avatar">
             <image wx:if="{{item.avatarUrl && !item.isBot}}" src="{{item.avatarUrl}}" mode="aspectFill" />
             <text wx:else>{{item.initial}}</text>
           </view>
-          <text class="identity-seat">{{item.seatLabel}}</text>
-          <text class="identity-nickname">{{item.nickname}}</text>
-          <text bindtap="openSettledRoleCard" data-player-id="{{item.playerId}}" aria-role="button"
-            class="identity-role {{group.alignment === 'GOOD' ? 'identity-role-good' : 'identity-role-evil'}}">{{item.roleName}}</text>
+          <text class="identity-nickname">{{item.seatLabel}}：{{item.nickname}}</text>
         </view>
       </view>
     </view>

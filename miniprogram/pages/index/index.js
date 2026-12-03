@@ -1,3 +1,4 @@
+const notes = require('../../utils/game-notes');
 const auth = require('../../services/auth');
 const api = require('../../services/avalon');
 const ui = require('../../utils/presentation');
@@ -83,6 +84,7 @@ Page({
       const room = await api.currentRoom();
       if (!this.visible || request !== this.roomRequest) return;
       const currentRoom = room && ['WAITING', 'PLAYING', 'FINISHED'].includes(room.status) ? room : null;
+      notes.reconcileRoom(currentRoom);
       this.setData({ currentRoom, roomChecked: true });
       const resumeRoom = currentRoom?.status === 'PLAYING' ||
         (currentRoom?.status === 'FINISHED' && this.recoverSettlement);

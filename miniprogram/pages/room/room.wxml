@@ -129,28 +129,22 @@
         <button class="spectator-settlement-history" bindtap="openHistory">历史</button>
       </view>
     </view>
-    <view class="settlement-summary">
-      <view class="settlement-winner {{!game.winner ? 'settlement-winner-ended' : ''}}">
-        {{!game.winner ? '房主已结束本局' : (game.winner === 'GOOD' ? '正义' : '邪恶') + '阵营获胜'}}
-      </view>
-      <view class="settlement-reason">{{finished.reasonText || '正在加载结算…'}}</view>
-      <view wx:if="{{finished.targetName}}" class="settlement-reason">刺杀目标：{{finished.targetName}}</view>
-    </view>
+    <template is="settlement-summary" data="{{finished}}" />
     <template is="settlement-identities" data="{{finishedGroups}}" />
     <view class="finish-actions">
       <button class="btn settlement-primary" disabled="{{busy}}" bindtap="returnToLobby">返回大厅</button>
-      <button wx:if="{{!spectator && !room.testGame}}" class="btn ghost" bindtap="replay">查看复盘</button>
-      <button class="btn ghost {{spectator || room.testGame ? 'settlement-wide' : ''}}" disabled="{{busy}}" bindtap="leaveRoom">离开房间</button>
+      <button class="btn ghost" disabled="{{busy}}" bindtap="leaveRoom">离开房间</button>
     </view>
   </block>
-  <round-room wx:else scene="{{roundScene}}" toolbar-locked="{{!!sceneResult}}" guess-enabled="{{canGuessRoles && !busy && !sceneResult}}"
-    bind:role="openRoleOverlay" bind:history="openHistory" bind:more="openRoomMore"
+  <round-room wx:else scene="{{roundScene}}" toolbar-locked="{{!!sceneResult}}" notes-enabled="{{board && room.status === 'PLAYING' && notesEndedGameId !== game.gameId && game.phase !== 'FINISHED' && game.phase !== 'ROLE_CONFIRM'}}" guess-enabled="{{canGuessRoles && !busy && !sceneResult}}"
+    bind:role="openRoleOverlay" bind:notes="openNotes" bind:history="openHistory" bind:more="openRoomMore"
     bind:select="togglePlayer" bind:guess="openRoleGuess" bind:mission="openMissionDetail" bind:leave="leaveRoom">
     <view slot="notice" wx:if="{{error}}" class="round-notice" bindtap="refresh">{{error}}</view>
     <view wx:if="{{!spectator}}" slot="actions">
       <template is="round-actions" data="{{game, isLeader, busy, teamDraftSupported, teamNominated, teamSyncError, count: selectedIds.length, result: sceneResult, target: assassinationTarget || ladyTarget, targetName}}" />
     </view>
   </round-room>
+  <game-notes wx:if="{{notesLease}}" lease-id="{{notesLease}}" player-count="{{room.maxPlayers}}" proposal="{{notesProposal}}" bind:close="closeNotes" />
   <template wx:if="{{historyOpen}}" is="round-history" data="{{entries, ladyHistory}}" />
   <view wx:if="{{moreMenuOpen}}" class="room-more-overlay" catchtap="closeRoomMore" catchtouchmove="ignoreTap">
     <view class="room-more-dialog" catchtap="ignoreTap" aria-role="dialog" aria-label="房间操作">

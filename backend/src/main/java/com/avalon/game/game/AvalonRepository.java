@@ -163,6 +163,10 @@ public class AvalonRepository {
         return jdbc.query("select g.* from t_avalon_game g join t_avalon_game_player gp on gp.game_id=g.id where (g.id=? or g.room_root_id=?) and gp.user_id=? and gp.left_at is null and g.status in ('WAITING','PLAYING','FINISHED') order by g.id desc limit 1",
                 GAME, roomId, roomId, userId).stream().findFirst();
     }
+    public Optional<Long> firstSuccessorId(long rootId, long gameId) {
+        return jdbc.queryForList("select id from t_avalon_game where room_root_id=? and id>? order by id limit 1",
+                Long.class, rootId, gameId).stream().findFirst();
+    }
     public List<GamePlayerRow> players(long gameId) {
         return jdbc.query("select * from t_avalon_game_player where game_id=? and left_at is null order by seat_no is null,seat_no,id", GAME_PLAYER, gameId);
     }

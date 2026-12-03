@@ -504,9 +504,8 @@ public class GameService {
                 : null;
         List<Long> confirmed = c.game.phase() == Phase.ROLE_CONFIRM ? repository.confirmedPlayerIds(gameId) : List.of();
         int confirmedCount = c.game.phase() == Phase.ROLE_CONFIRM ? confirmed.size() : repository.confirmedCount(gameId);
-        String finalTargetName = c.game.phase() == Phase.FINISHED && c.game.assassinationTargetGamePlayerId() != null
-                ? repository.gamePlayerById(c.game.assassinationTargetGamePlayerId()).map(GamePlayerRow::nickname).orElse(null)
-                : null;
+        GamePlayerRow finalTarget = c.game.phase() == Phase.FINISHED && c.game.assassinationTargetGamePlayerId() != null
+                ? repository.gamePlayerById(c.game.assassinationTargetGamePlayerId()).orElse(null) : null;
         return new GameState(gameId, gameId, c.game.phase().name(), c.game.missionNo(), c.game.proposalNo(), c.game.rejections(),
                 c.game.goodScore(), c.game.evilScore(), leader.id(), requireSeat(leader), leader.nickname(),
                 c.game.missionNo() <= 5 ? config.teamSize(c.game.missionNo()) : 0, c.game.rules().maxRejections(),
@@ -517,7 +516,8 @@ public class GameService {
                 participant && c.player.role() == Role.ASSASSIN, result, config.ladyOfLake(), c.game.ladyHolderGamePlayerId(),
                 ladyHolder == null ? null : requireSeat(ladyHolder), ladyHolder == null ? null : ladyHolder.nickname(),
                 isLadyHolder, ladyUsedCount, ladyEligibleTargetIds,
-                c.game.winner() == null ? null : c.game.winner().name(), identities, c.game.finishReason(), finalTargetName,
+                c.game.winner() == null ? null : c.game.winner().name(), identities, c.game.finishReason(), finalTarget == null ? null : finalTarget.nickname(),
+                finalTarget == null ? null : finalTarget.seatNo(),
                 revealedEvilIdentities, c.game.phase() == Phase.ASSASSINATION && c.game.goodScore() < 3,
                 target, draft.revision(), c.game.phase() == Phase.TEAM_BUILDING ? currentTeamDraft(c.game) : null,
                 c.game.manualOpening());
@@ -593,7 +593,7 @@ public class GameService {
                             MissionResult latestMissionResult, boolean ladyEnabled, Long ladyHolderPlayerId,
                             Integer ladyHolderSeatNo, String ladyHolderNickname, boolean ladyHolder,
                             int ladyUsedCount, List<Long> ladyEligibleTargetIds, String winner, List<PublicIdentity> identities,
-                            String finishReason, String finalTargetName, List<RevealedIdentity> revealedEvilIdentities, boolean assassinationEarly,
+                            String finishReason, String finalTargetName, Integer finalTargetSeatNo, List<RevealedIdentity> revealedEvilIdentities, boolean assassinationEarly,
                             AssassinationTarget assassinationTarget, long assassinationTargetRevision, TeamDraft teamDraft, boolean manualOpening) {}
     public record TeamDraftRequest(List<Long> playerIds, int missionNo, int proposalNo, long leaderPlayerId, long expectedRevision) {}
     public record TeamRequest(List<Long> playerIds, Integer missionNo, Integer proposalNo, Long leaderPlayerId, Long expectedDraftRevision) {

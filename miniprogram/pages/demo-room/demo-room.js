@@ -16,7 +16,7 @@ Page({
     rule: ui.rules(5), overlayTop: 68, canEarlyAssassination: false, error: '', isLeader: false,
     missionResultOpen: false, missionResult: null, voteResult: null, sceneResult: '', resultVisible: false, roundScene: null,
     historyOpen: false, moreMenuOpen: false, missionDetail: null,
-    roleOverlay: false, targetId: null, targetName: '', finishedGroups: [], reasonText: '',
+    roleOverlay: false, targetId: null, targetName: '', finishedGroups: [], finished: null,
     mySeatNo: null, publicRoleCard: null, roleCardFront: '', roleCardBack: CARDS.back.ROLE },
   onLoad(options = {}) {
     this.demoRules = { ...defaults };
@@ -46,7 +46,7 @@ Page({
     const cleared = { room: null, game: null, role: null, displayPlayers: [], selectedIds: [],
       entries: [], missionResult: null, missionResultOpen: false, voteResult: null, sceneResult: '', resultVisible: false, roundScene: null,
       roleOverlay: false, mySeatNo: null, publicRoleCard: null, roleCardFront: '', targetId: null, targetName: '',
-      finishedGroups: [], reasonText: '', error: '', canEarlyAssassination: false,
+      finishedGroups: [], finished: null, error: '', canEarlyAssassination: false,
       historyOpen: false, moreMenuOpen: false, missionDetail: null };
     if (clearView) this.setData(cleared); else Object.assign(this.data, cleared);
   },
@@ -105,7 +105,7 @@ Page({
       publicRoleCard: game?.phase === 'FINISHED' ? this.data.publicRoleCard : null,
       roleCardFront: role ? roleCard(role.roleCode, mySeatNo, room.maxPlayers) : '',
       finishedGroups: game && game.phase === 'FINISHED' ? ui.finishedGroups(game.identities, game.winner) : [],
-      reasonText: game ? ui.FINISH[game.finishReason] || '' : '',
+      finished: game?.phase === 'FINISHED' ? ui.settlement(game, timeline, '体验已结束') : null,
       ...(changed ? { targetId: null, targetName: '' } : {}),
       ...(sceneResult || game && ['ROLE_CONFIRM', 'FINISHED'].includes(game.phase)
         ? { roleOverlay: false, historyOpen: false, moreMenuOpen: false, missionDetail: null } : {}),

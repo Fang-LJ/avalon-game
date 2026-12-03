@@ -1,0 +1,41 @@
+<view class="notes-mask" style="top:{{safeTop}}px;bottom:{{keyboard}}px" catchtap="noop">
+  <view class="notes-dialog {{keyboard ? 'notes-typing' : ''}}" aria-role="dialog" aria-label="对局笔记">
+    <view class="notes-head">
+      <image class="notes-icon" src="/assets/room-v2/game-notes.svg" aria-hidden="{{true}}" />
+      <text>对局笔记</text>
+      <button class="notes-close" aria-label="关闭对局笔记" bindtap="close">×</button>
+    </view>
+    <scroll-view class="notes-shortcuts {{playerCount <= 5 ? 'notes-shortcuts-short' : ''}}" scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+      <view class="notes-section">
+        <view class="notes-label">玩家号码</view>
+        <view class="notes-keys">
+          <button wx:for="{{seats}}" wx:key="*this" class="notes-key" data-text="{{item + '号'}}" bindtap="shortcut">{{item}}号</button>
+        </view>
+      </view>
+      <view wx:for="{{groups}}" wx:for-item="group" wx:key="title" class="notes-section">
+        <view class="notes-label">{{group.title}}</view>
+        <view class="notes-keys">
+          <button wx:for="{{group.keys}}" wx:key="label" class="notes-key {{item.tone}}" data-text="{{item.label}}" bindtap="shortcut">{{item.label}}</button>
+        </view>
+      </view>
+      <view class="notes-key-pair">
+        <button class="notes-key structure" data-block="full" disabled="{{!proposal}}" bindtap="shortcut">任务＋提名</button>
+        <button class="notes-key structure" data-block="team" disabled="{{!proposal}}" bindtap="shortcut">仅当前提名</button>
+      </view>
+    </scroll-view>
+    <textarea class="notes-editor" value="{{value}}" cursor="{{cursor}}" maxlength="{{limit}}"
+      placeholder="自由编辑笔记" aria-label="自由编辑笔记" adjust-position="{{false}}" hold-keyboard="{{true}}" fixed="{{true}}"
+      bindtap="touchEditor" bindinput="input" bindblur="blur" bindkeyboardheightchange="keyboardChanged" />
+    <view class="notes-actions {{keyboard ? 'notes-keyboard' : ''}}">
+      <block wx:if="{{confirmClear}}">
+        <text>清空笔记？</text>
+        <button class="notes-button" bindtap="cancelClear">取消</button>
+        <button class="notes-button danger" bindtap="clearNote">确认清空</button>
+      </block>
+      <block wx:else>
+        <button class="notes-button" disabled="{{!value}}" bindtap="askClear">清空</button>
+        <button class="notes-button primary" bindtap="close">完成</button>
+      </block>
+    </view>
+  </view>
+</view>

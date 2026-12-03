@@ -2,7 +2,7 @@ const { readNavigationMetrics } = require('../../utils/guest-navigation');
 
 Component({
   options: { multipleSlots: true },
-  properties: { scene: Object, guessEnabled: Boolean, toolbarLocked: Boolean },
+  properties: { scene: Object, guessEnabled: Boolean, toolbarLocked: Boolean, notesEnabled: Boolean },
   data: { left: [], right: [], navTop: 56, navWidth: 268 },
   observers: {
     'scene.players'(players) {
@@ -20,6 +20,7 @@ Component({
     },
     leave() { if (this.data.scene?.spectator) this.triggerEvent('leave'); },
     openRole() { if (!this.data.toolbarLocked) this.triggerEvent('role'); },
+    openNotes() { if (!this.data.toolbarLocked && this.data.notesEnabled) this.triggerEvent('notes'); },
     openHistory() { if (!this.data.toolbarLocked) this.triggerEvent('history'); },
     openMore() { if (!this.data.toolbarLocked) this.triggerEvent('more'); },
     select(e) { this.triggerEvent('select', e.detail); },

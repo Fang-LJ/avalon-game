@@ -192,14 +192,37 @@ test('settlement grid uses compact vertical seats and preserves full role names'
   assert.match(css, /\.settlement-player \{[^}]*flex-direction: column/);
   assert.match(css, /\.identity-role \{[^}]*white-space: nowrap/);
   assert.match(css, /\.identity-nickname \{[^}]*text-overflow: ellipsis/);
-  assert.match(css, /\.settlement-primary[^}]*grid-column: 1 \/ -1/);
+  assert.match(css, /\.finish-actions \{[^}]*grid-template-columns/);
+  assert.ok(markup.indexOf('openSettledRoleCard') < markup.indexOf('identity-avatar'));
+  assert.match(markup, /item.seatLabel}}：{{item.nickname/);
+  assert.doesNotMatch(markup, /· 胜利/);
+  assert.doesNotMatch(read('pages/room/room.wxml'), /查看复盘/);
+  assert.match(read('pages/history/history.wxml'), /查看复盘/);
   for (const count of [5, 6, 7, 8, 9, 10]) {
     const { good } = ui.rules(count);
     const rows = Array.from({ length: count }, (_, i) => ({ playerId: i + 1, seatNo: i + 1, nickname: '玩家', alignment: i < good ? 'GOOD' : 'EVIL' })).reverse();
     const [goodGroup, evilGroup] = ui.finishedGroups(rows, 'GOOD');
     assert.equal(goodGroup.columns, good <= 4 ? good : 3);
     assert.equal(evilGroup.columns, count - good);
-    assert.equal(goodGroup.players[0].seatLabel, '01号');
+    assert.equal(goodGroup.players[0].seatLabel, '1号');
     assert.deepEqual(goodGroup.players.map(p => p.seatNo), Array.from({ length: good }, (_, i) => i + 1));
   }
+});
+
+test('settlement trusts completed mission status and handles early wins and unplayed rounds', () => {
+  const hero = { winner: 'GOOD', finishReason: 'EARLY_ASSASSINATION_MISSED', finalTargetName: '同名', finalTargetSeatNo: 7 };
+  assert.equal(ui.settlement(hero).rounds, undefined);
+  const good = ui.settlement(hero, { missions: [] });
+  assert.equal(good.tone, 'good');
+  assert.equal(good.targetText, '7号 · 同名');
+  assert.deepEqual(good.rounds.map(round => round.tone), Array(5).fill('pending'));
+  const evil = ui.settlement({ winner: 'EVIL', finishReason: 'REJECTIONS' }, { missions: [
+    { missionNo: 1, status: 'FAILED' }, { missionNo: 2, status: 'SUCCESS' },
+    { missionNo: 4, status: 'SUCCESS', failCount: 1 }, { missionNo: 5, status: 'EXECUTING' },
+  ] });
+  assert.equal(evil.tone, 'evil');
+  assert.deepEqual(evil.rounds.map(round => round.tone), ['failed', 'success', 'pending', 'success', 'pending']);
+  assert.equal(evil.success, 2);
+  assert.equal(evil.failure, 1);
+  assert.equal(ui.settlement({}).tone, 'ended');
 });

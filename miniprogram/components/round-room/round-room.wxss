@@ -5,12 +5,12 @@
 .round-subtitle { margin-top: 2px; color: var(--round-muted); font-size: 12px; font-weight: 400; line-height: 18px; }
 .round-toolbar, .round-links { display: flex; align-items: center; }
 .round-toolbar { justify-content: space-between; gap: 7px; margin-top: 10px; }
-.round-links { gap: 7px; }
+.round-links { gap: 5px; }
 .round-mode, .round-link { display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 30px; border-radius: 6px; white-space: nowrap; font-size: 12px; font-weight: 500; line-height: 1; }
-.round-mode { min-width: 77px; gap: 5px; border: 1px solid var(--round-mode-border); color: var(--round-gold); background: var(--round-panel); }
+.round-mode { min-width: 61px; gap: 5px; border: 1px solid var(--round-mode-border); color: var(--round-gold); background: var(--round-panel); }
 .round-lock { width: 15px; height: 15px; }
-.round-link { width: 47px; margin: 0; padding: 0; border: 1px solid var(--round-border); background: var(--round-card); color: var(--round-text); }
-.round-link.role-link { width: 85px; }
+.round-link { width: 43px; margin: 0; padding: 0; border: 1px solid var(--round-border); background: var(--round-card); color: var(--round-text); }
+.round-link.role-link { width: 69px; }
 .round-link::after, .track-node::after { border: 0; }
 .round-scroll { flex: 1; height: 0; min-height: 0; }
 .round-board { display: grid; grid-template-columns: minmax(56px, 76px) minmax(0, 205px) minmax(56px, 76px); gap: clamp(3px, 2.3vw, 9px); justify-content: space-between; width: 100%; padding: 0 9px; box-sizing: border-box; max-width: 560px; height: 100%; min-height: 390px; max-height: 514px; margin: auto; position: relative; }

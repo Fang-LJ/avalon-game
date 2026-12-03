@@ -301,7 +301,7 @@ function finishedIdentities(identities = []) {
   return identities.slice().sort((a, b) => a.seatNo - b.seatNo).map(player => ({
     ...player,
     initial: player.isBot ? '机' : initial(player.nickname),
-    seatLabel: String(player.seatNo).padStart(2, '0') + '号',
+    seatLabel: player.seatNo + '号',
     roleClass: player.roleCode === 'MERLIN' ? 'role-merlin' : player.roleCode === 'PERCIVAL' ? 'role-percival' : '',
   }));
 }
@@ -314,11 +314,34 @@ function finishedGroups(identities = [], winner) {
       alignment,
       title: alignment === 'GOOD' ? '正义阵营' : '邪恶阵营',
       tone: alignment === 'GOOD' ? 'settlement-good' : 'settlement-evil',
-      winner: winner === alignment,
       columns: group.length <= 4 ? group.length : 3,
       players: group,
     };
   });
+}
+function settlement(game, timeline, endedText = '房主已结束本局') {
+  const tone = { GOOD: 'good', EVIL: 'evil' }[game.winner] || 'ended';
+  const target = game.identities?.find(player => player.playerId === game.assassinationTargetPlayerId);
+  const name = game.finalTargetName || target?.nickname;
+  const seat = game.finalTargetSeatNo || target?.seatNo;
+  const summary = {
+    tone,
+    title: { good: '正义阵营获胜', evil: '邪恶阵营获胜' }[tone] || endedText,
+    reasonText: FINISH[game.finishReason] || game.finishReason || '',
+    targetText: name ? (seat ? seat + '号 · ' : '') + name : '',
+  };
+  if (!Array.isArray(timeline?.missions)) return summary;
+  const results = new Map(timeline.missions.map(entry => {
+    const mission = entry.mission || entry;
+    return [mission.missionNo, mission.status];
+  }));
+  const rounds = Array.from({ length: 5 }, (_, index) => {
+    const status = results.get(index + 1);
+    const tone = status === 'SUCCESS' ? 'success' : status === 'FAILED' ? 'failed' : 'pending';
+    return { number: index + 1, tone, label: { success: '成功', failed: '失败', pending: '未执行' }[tone] };
+  });
+  return { ...summary, rounds, success: rounds.filter(round => round.tone === 'success').length,
+    failure: rounds.filter(round => round.tone === 'failed').length };
 }
 function missionDetail(timeline, players, missionNo) {
   if (!timeline || !Number.isInteger(missionNo) || missionNo < 1 || missionNo > 5) return null;
@@ -378,6 +401,7 @@ module.exports = {
   liveLogs,
   finishedIdentities,
   finishedGroups,
+  settlement,
   missionDetail,
   showRules,
 };

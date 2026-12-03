@@ -13,6 +13,7 @@
       <view class="round-links">
         <view wx:if="{{scene.spectator}}" class="round-spectator-status"><image src="/assets/room-v2/spectator-eye.svg" aria-hidden="{{true}}" /><text>观战中</text></view>
         <button wx:if="{{!scene.spectator}}" class="round-link role-link" aria-disabled="{{toolbarLocked}}" bindtap="openRole">我的身份</button>
+        <button wx:if="{{notesEnabled}}" class="round-link" aria-disabled="{{toolbarLocked}}" bindtap="openNotes">笔记</button>
         <button class="round-link" aria-disabled="{{toolbarLocked}}" bindtap="openHistory">历史</button>
         <button wx:if="{{!scene.spectator}}" class="round-link" aria-disabled="{{toolbarLocked}}" bindtap="openMore">更多</button>
       </view>
