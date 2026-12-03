@@ -88,10 +88,11 @@ test('crown and identity grow independently, action tick stays 30rpx, compact ba
   for(const n of [5,6,7,8,9,10])assert.equal(new Set(Array.from({length:n},(_,i)=>ui.seatPosition(i+1,n,true))).size,n);
 });
 test('local and prod cards use one HTTPS versioned base without changing login modes', () => {
-  for (const env of ['local','prod']) {
-    const module={exports:{}};vm.runInNewContext(read('utils/config.js').replace("const ENV = 'prod'",`const ENV = '${env}'`),{module});
+  for (const envVersion of ['develop', 'trial', 'release']) for (const env of ['local','prod']) {
+    const wx = { getAccountInfoSync: () => ({ miniProgram: { envVersion } }) };
+    const module={exports:{}};vm.runInNewContext(read('utils/config.js').replace("const ENV = 'prod'",`const ENV = '${env}'`),{module, wx});
     assert.equal(module.exports.getConfig().cardBaseUrl,CARD_BASE);
-    assert.equal(module.exports.getConfig().mockLogin,env==='local');
+    assert.equal(module.exports.getConfig().mockLogin,env==='local' && envVersion==='develop');
   }
   assert.equal(CARD_BASE,'https://api.playmatespace.cloud/avalon-assets/cards/v2');
   assert.ok(Object.values(CARDS).flatMap(Object.values).every(url=>url.startsWith(CARD_BASE+'/')&&!url.includes('?')));

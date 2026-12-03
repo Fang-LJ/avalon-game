@@ -131,10 +131,6 @@ public class AvalonRepository {
         return jdbc.query(sql + " and (id=? or room_root_id=?) order by id desc limit 1",
                 GAME, code, rootId, rootId).stream().findFirst();
     }
-    public boolean hasRoomMembers(long gameId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "select count(*)>0 from t_avalon_game_player where game_id=? and left_at is null", Boolean.class, gameId));
-    }
     public long insertGamePlayer(long gameId, long userId, String nickname, Integer seatNo) {
         return insert("insert into t_avalon_game_player(game_id,user_id,seat_no,nickname_snapshot,joined_at,updated_at) values (?,?,?,?,now(),now())",
                 gameId, userId, seatNo, nickname);

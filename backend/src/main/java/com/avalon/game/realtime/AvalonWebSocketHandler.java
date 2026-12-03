@@ -75,9 +75,14 @@ public class AvalonWebSocketHandler extends TextWebSocketHandler {
         }
         if (event.memberLeftUserId() != null && repository.player(event.roomId(), event.memberLeftUserId()).isEmpty()) {
             clients.values().stream().filter(c -> c.roomId == event.roomId() && c.userId == event.memberLeftUserId())
-                    .forEach(this::disconnect);
+                    .forEach(client -> {
+                        if ("MEMBER_REMOVED".equals(event.type())) {
+                            try { send(client.session, event.roomId(), "MEMBER_REMOVED"); } catch (Exception ignored) { }
+                        }
+                        disconnect(client);
+                    });
         }
-        broadcast(event.roomId(), event.type());
+        broadcast(event.roomId(), "MEMBER_REMOVED".equals(event.type()) ? "PLAYER_LEFT" : event.type());
         if ("GAME_RESTARTED".equals(event.type()) || "ROOM_CLOSED".equals(event.type())) {
             clients.values().stream().filter(c -> c.roomId == event.roomId() && c.session.isOpen()).forEach(c -> {
                 try { c.session.close(CloseStatus.NORMAL); } catch (Exception ignored) { }

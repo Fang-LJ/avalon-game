@@ -21,6 +21,8 @@ module.exports = {
   updateRoomRules: (id, data) => request({ url: `/api/avalon/room/${id}/rules`, method: 'PUT', data, showError: false }),
   joinRoom: (data) =>
     request({ url: '/api/avalon/room/join', method: 'POST', data, showError: false }),
+  removeMember: (id, playerId) =>
+    request({ url: '/api/avalon/room/' + id + '/members/' + playerId, method: 'DELETE' }),
   leaveRoom: (id) =>
     request({ url: `/api/avalon/room/${id}/leave`, method: 'POST' }),
   seat: (id, seatNo) =>

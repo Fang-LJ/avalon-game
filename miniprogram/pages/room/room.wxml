@@ -43,31 +43,26 @@
         </view>
 
         <view class="lobby-room-actions">
-          <button wx:if="{{room.host}}" class="lobby-room-button lobby-edit" disabled="{{busy || botAdding || botRemoving || ruleSaving}}" bindtap="openLobbyRules">
+          <button wx:if="{{room.host}}" class="lobby-room-button lobby-edit" aria-disabled="{{!!lobbyMutation || busy || ruleSaving}}" bindtap="openLobbyRules">
             <image src="/assets/lobby/settings.svg" aria-hidden="{{true}}" /><text>修改配置</text>
           </button>
-          <button class="lobby-room-button lobby-invite" disabled="{{busy || room.currentPlayers >= (room.maxRoomMembers || 20)}}"
-            open-type="{{!busy && room.currentPlayers < (room.maxRoomMembers || 20) ? 'share' : ''}}">
+          <button class="lobby-room-button lobby-invite" disabled="{{room.currentPlayers >= (room.maxRoomMembers || 20)}}"
+            open-type="{{!busy && !lobbyMutation && room.currentPlayers < (room.maxRoomMembers || 20) ? 'share' : ''}}">
             <image src="/assets/lobby/invite.svg" aria-hidden="{{true}}" /><text>邀请好友</text>
           </button>
-          <button class="lobby-room-button lobby-home" disabled="{{busy || botAdding || botRemoving}}" bindtap="returnLobbyHome">
+          <button class="lobby-room-button lobby-home" aria-disabled="{{!!lobbyMutation || busy}}" bindtap="returnLobbyHome">
             <image src="/assets/lobby/home.svg" aria-hidden="{{true}}" /><text>返回首页</text>
           </button>
-          <button class="lobby-room-button lobby-exit" disabled="{{busy || botAdding || botRemoving}}" bindtap="confirmLobbyLeave">
+          <button class="lobby-room-button lobby-exit" aria-disabled="{{!!lobbyMutation || busy}}" bindtap="confirmLobbyLeave">
             <image src="/assets/lobby/exit.svg" aria-hidden="{{true}}" /><text>退出房间</text>
           </button>
-          <button wx:if="{{room.host}}" class="lobby-room-button lobby-close" disabled="{{busy || botAdding || botRemoving}}" bindtap="endGame">
+          <button wx:if="{{room.host}}" class="lobby-room-button lobby-close" aria-disabled="{{!!lobbyMutation || busy}}" bindtap="endGame">
             <image src="/assets/lobby/close.svg" aria-hidden="{{true}}" /><text>关闭房间</text>
           </button>
         </view>
-        <view wx:if="{{room.testFeatures}}" class="lobby-room-actions">
-          <button wx:if="{{room.host}}" class="lobby-room-button lobby-robot"
-            disabled="{{busy || botAdding || botRemoving || lobbySeated >= room.maxPlayers || room.currentPlayers >= (room.maxRoomMembers || 20)}}"
-            loading="{{botAdding}}" bindtap="addBot">
-            <image src="/assets/lobby/robot.svg" aria-hidden="{{true}}" /><text>机器人</text>
-          </button>
-          <button class="lobby-room-button lobby-stand" disabled="{{busy || botAdding || botRemoving || room.mySeatNo == null}}" bindtap="standUp">
-            <image src="/assets/lobby/stand.svg" aria-hidden="{{true}}" /><text>起立</text>
+        <view wx:if="{{showAddBot}}" class="lobby-room-actions">
+          <button class="lobby-room-button lobby-robot" aria-disabled="{{!!lobbyMutation || busy}}" bindtap="addBot">
+            <image src="/assets/lobby/robot.svg" aria-hidden="{{true}}" /><text>添加机器人</text>
           </button>
         </view>
 
@@ -82,8 +77,8 @@
       </view>
     </scroll-view>
     <view class="lobby-footer">
-      <button wx:if="{{room.host}}" class="lobby-start {{(botAdding || botRemoving) && room.canStart && !busy ? 'bot-add-locked' : ''}}"
-        disabled="{{!room.canStart || busy || botAdding || botRemoving || ruleSaving || lobbySeated < room.maxPlayers}}" loading="{{busy}}" bindtap="startGame">
+      <button wx:if="{{room.host}}" class="lobby-start"
+        disabled="{{!room.canStart || lobbySeated < room.maxPlayers}}" aria-disabled="{{!!lobbyMutation || busy || ruleSaving || !room.canStart}}" loading="{{lobbyMutation === 'start'}}" bindtap="startGame">
         {{room.canStart ? '开始游戏' : '开始游戏 · ' + lobbySeated + '/' + room.maxPlayers}}
       </button>
       <view wx:else class="lobby-status">{{room.mySeatNo != null ? '等待房主开始游戏' : lobbySeated < room.maxPlayers ? '点击空座加入游戏' : '等待开局后观战'}}</view>

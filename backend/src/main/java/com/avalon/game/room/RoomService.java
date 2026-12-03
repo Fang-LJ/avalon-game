@@ -9,8 +9,6 @@ import com.avalon.game.game.AvalonRepository.GameRow;
 import com.avalon.game.realtime.RoomEventPublisher;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Service;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.util.StringUtils;
@@ -29,22 +27,9 @@ public class RoomService {
     private final RoomEventPublisher events;
     private final SecureRandom random = new SecureRandom();
 
-    private final boolean testFeatures;
-
     public RoomService(AvalonRepository repository, RoomEventPublisher events) {
-        this(repository, events, true);
-    }
-
-    @Autowired
-    public RoomService(AvalonRepository repository, RoomEventPublisher events,
-                       @Value("${avalon.test-features:false}") boolean testFeatures) {
         this.repository = repository;
         this.events = events;
-        this.testFeatures = testFeatures;
-    }
-
-    private void requireTestFeatures() {
-        if (!testFeatures) throw new BusinessException("FORBIDDEN", "正式环境不开放此操作");
     }
 
     @Transactional
@@ -105,7 +90,7 @@ public class RoomService {
             throw fromInvite ? expiredInvite() : new BusinessException("NOT_FOUND", "房间已关闭");
         if (repository.player(game.id(), userId).isPresent()) return get(userId, game.id());
         ensureNoActiveRoom(userId);
-        if ("FINISHED".equals(game.status()) && !repository.hasRoomMembers(game.id()))
+        if ("FINISHED".equals(game.status()) && eligibleOwners(game).isEmpty())
             throw fromInvite ? expiredInvite() : new BusinessException("NOT_FOUND", "房间已关闭");
         requireCapacity(repository.players(game.id()));
         String name = normalizedNickname(null, repository.nickname(userId));
@@ -146,7 +131,6 @@ public class RoomService {
 
     @Transactional
     public RoomView stand(long userId, long roomId) {
-        requireTestFeatures();
         GameRow game = requireRoom(roomId, true);
         requireWaiting(game);
         GamePlayerRow player = requirePlayer(roomId, userId);
@@ -159,7 +143,6 @@ public class RoomService {
 
     @Transactional
     public RoomView addBot(long userId, long roomId) {
-        requireTestFeatures();
         GameRow game = requireRoom(roomId, true);
         requireHost(userId, game);
         requireWaiting(game);
@@ -181,7 +164,6 @@ public class RoomService {
 
     @Transactional
     public RoomView removeBot(long userId, long roomId, long playerId) {
-        requireTestFeatures();
         GameRow game = requireRoom(roomId, true);
         requireHost(userId, game);
         requireWaiting(game);
@@ -191,6 +173,20 @@ public class RoomService {
         repository.deleteGamePlayer(bot.id());
         repository.deleteUnreferencedBotUser(bot.userId());
         events.publish(roomId, "BOT_REMOVED");
+        return get(userId, roomId);
+    }
+
+    @Transactional
+    public RoomView removeMember(long userId, long roomId, long playerId) {
+        GameRow game = requireRoom(roomId, true);
+        requireHost(userId, game);
+        requireWaiting(game);
+        GamePlayerRow target = repository.gamePlayer(roomId, playerId)
+                .filter(player -> player.userId() != userId && player.seatNo() != null &&
+                        !repository.botUserIds(roomId).contains(player.userId()))
+                .orElseThrow(() -> new BusinessException("PARAM_ERROR", "只能移除本房间的其他成员"));
+        repository.deleteGamePlayer(target.id());
+        events.publishMemberRemoved(roomId, target.userId());
         return get(userId, roomId);
     }
 
@@ -249,18 +245,23 @@ public class RoomService {
     }
 
     private void transferOrClose(GameRow game, long leavingUserId) {
-        List<GamePlayerRow> remaining = repository.players(game.id());
-        Set<Long> bots = repository.botUserIds(game.id());
-        List<GamePlayerRow> humans = remaining.stream().filter(p -> !bots.contains(p.userId())).toList();
-        if (humans.isEmpty()) {
+        List<GamePlayerRow> candidates = eligibleOwners(game);
+        if (candidates.isEmpty()) {
             closeActiveRoom(game.id());
             events.publish(game.id(), "ROOM_CLOSED");
+        } else if (game.ownerUserId() == leavingUserId ||
+                candidates.stream().noneMatch(player -> player.userId() == game.ownerUserId())) {
+            repository.updateGameOwner(game.id(), nextOwner(candidates).userId());
         }
-        else if (game.ownerUserId() == leavingUserId) {
-            List<GamePlayerRow> candidates = "FINISHED".equals(game.status())
-                    ? humans.stream().filter(p -> p.seatNo() != null).toList() : humans;
-            if (!candidates.isEmpty()) repository.updateGameOwner(game.id(), nextOwner(candidates).userId());
-        }
+    }
+
+    private List<GamePlayerRow> eligibleOwners(GameRow game) {
+        Set<Long> bots = repository.botUserIds(game.id());
+        boolean settled = "FINISHED".equals(game.status());
+        return repository.players(game.id()).stream()
+                .filter(player -> !bots.contains(player.userId()))
+                .filter(player -> !settled || player.seatNo() != null && player.role() != null)
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -317,7 +318,7 @@ public class RoomService {
                 host, me.id(), me.seatNo(), members, seatedPlayers, players, canStart,
                 selectedGame.rules().voteMode(), selectedGame.rules().maxRejections(), selectedGame.rules().leaderMode(),
                 repository.roomRootId(selectedGame.id()), MAX_ROOM_MEMBERS, memberMode, waiting ? 0 : selectedGame.playerCount(),
-                testFeatures);
+                true); // Legacy mini-programs use testFeatures to show robot controls.
     }
 
     public GameRow requireRoom(long id, boolean lock) {

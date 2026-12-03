@@ -25,6 +25,9 @@ public class RoomEventPublisher {
     public void publishMemberLeft(long roomId, long userId) {
         publish(new RoomEvent(roomId, "PLAYER_LEFT", null, null, userId));
     }
+    public void publishMemberRemoved(long roomId, long userId) {
+        publish(new RoomEvent(roomId, "MEMBER_REMOVED", null, null, userId));
+    }
     private void publish(RoomEvent event) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

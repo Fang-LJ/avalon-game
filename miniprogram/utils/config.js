@@ -5,4 +5,12 @@ const CONFIG = {
   local: { apiBaseUrl: 'http://127.0.0.1:8081', wsBaseUrl: 'ws://127.0.0.1:8081', mockLogin: true, cardBaseUrl: CARD_BASE_URL },
   prod: { apiBaseUrl: 'https://api.playmatespace.cloud/avalon', wsBaseUrl: 'wss://api.playmatespace.cloud/avalon', mockLogin: false, cardBaseUrl: CARD_BASE_URL }
 };
-module.exports = { getConfig: () => CONFIG[ENV], getEnvironment: () => ENV };
+function getClientVersion() {
+  try {
+    return wx.getAccountInfoSync().miniProgram.envVersion;
+  } catch (_) { return 'release'; }
+}
+function getEnvironment() {
+  return getClientVersion() === 'develop' && ENV === 'local' ? 'local' : 'prod';
+}
+module.exports = { getConfig: () => CONFIG[getEnvironment()], getEnvironment };

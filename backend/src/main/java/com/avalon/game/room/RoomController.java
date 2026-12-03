@@ -33,13 +33,20 @@ public class RoomController {
     }
     @GetMapping("/current") public ApiResponse<RoomService.RoomView> current() { return ApiResponse.success(service.current(LoginUserContext.require())); }
     @GetMapping("/invite-preview") public ApiResponse<RoomService.InvitePreview> preview(@RequestParam String roomCode) {
-        return ApiResponse.success(service.preview(LoginUserContext.require(), roomCode));
+        var preview = service.preview(LoginUserContext.require(), roomCode);
+        if (!preview.member() && "WAITING".equals(preview.status()))
+            throw new com.avalon.game.common.BusinessException("INVITE_EXPIRED", "邀请已失效，请向好友获取新的邀请或输入房间号");
+        return ApiResponse.success(preview);
     }
     @PostMapping("/{roomId}/bots") public ApiResponse<RoomService.RoomView> addBot(@PathVariable long roomId) {
         return ApiResponse.success(service.addBot(LoginUserContext.require(), roomId));
     }
     @DeleteMapping("/{roomId}/bots/{playerId}") public ApiResponse<RoomService.RoomView> removeBot(@PathVariable long roomId, @PathVariable long playerId) {
         return ApiResponse.success(service.removeBot(LoginUserContext.require(), roomId, playerId));
+    }
+    @DeleteMapping("/{roomId}/members/{playerId}") public ApiResponse<RoomService.RoomView> removeMember(
+            @PathVariable long roomId, @PathVariable long playerId) {
+        return ApiResponse.success(service.removeMember(LoginUserContext.require(), roomId, playerId));
     }
     @GetMapping("/{roomId}") public ApiResponse<RoomService.RoomView> get(@PathVariable long roomId,
             @RequestHeader(value = "X-Avalon-Room-UI", required = false) String roomUi) {

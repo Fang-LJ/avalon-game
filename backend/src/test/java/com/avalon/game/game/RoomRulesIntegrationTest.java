@@ -511,6 +511,116 @@ class RoomRulesIntegrationTest {
         assertNotEquals(host, repo.game(waiting.roomId(), false).orElseThrow().ownerUserId());
     }
 
+    @Test void hostCanRemoveOnlyOtherSeatedMembersAndRemovedSocketIsDetached() throws Exception {
+        var room = rooms.create(host, 5, null);
+        id = room.roomId();
+        long guest = newMember("removed"), outsider = newMember("outside"), standing = newMember("standing");
+        var joined = rooms.join(guest, room.roomCode(), null);
+        rooms.seat(guest, id, 5);
+        var unseated = rooms.join(standing, room.roomCode(), null);
+        var otherRoom = rooms.create(outsider, 5, null);
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () -> rooms.removeMember(guest, id, room.myPlayerId())).getCode());
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () -> rooms.removeMember(outsider, id, joined.myPlayerId())).getCode());
+        for (long invalid : List.of(room.myPlayerId(), otherRoom.myPlayerId(), unseated.myPlayerId()))
+            assertEquals("PARAM_ERROR", assertThrows(BusinessException.class, () -> rooms.removeMember(host, id, invalid)).getCode());
+
+        var jwt = mock(JwtService.class);
+        var json = new ObjectMapper();
+        var socket = new AvalonWebSocketHandler(jwt, repo, json);
+        observeRoomEvents(socket);
+        var guestSocket = connect(socket, jwt, guest);
+        var hostSocket = connect(socket, jwt, host);
+        clearInvocations(guestSocket, hostSocket);
+        when(jwt.parse("owner")).thenReturn(host);
+        var mvc = MockMvcBuilders.standaloneSetup(new RoomController(rooms))
+                .setControllerAdvice(new GlobalExceptionHandler()).addInterceptors(new AuthInterceptor(jwt)).build();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                    "/api/avalon/room/" + id + "/members/" + joined.myPlayerId()).header("Authorization", "Bearer owner"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.currentPlayers").value(2));
+        assertNull(rooms.current(guest));
+        assertFalse(repo.player(id, guest).isPresent());
+        var event = ArgumentCaptor.forClass(TextMessage.class);
+        verify(guestSocket).sendMessage(event.capture());
+        assertEquals("MEMBER_REMOVED", json.readTree(event.getValue().getPayload()).get("type").asText());
+        verify(guestSocket).close(org.springframework.web.socket.CloseStatus.NORMAL);
+        clearInvocations(guestSocket);
+        rooms.seat(standing, id, 5);
+        verify(guestSocket, never()).sendMessage(any(TextMessage.class));
+        assertNotEquals(joined.myPlayerId(), rooms.join(guest, room.roomCode(), null).myPlayerId());
+    }
+
+    @Test void memberRemovalAndStartingShareTheRoomLock() throws Exception {
+        var room = rooms.create(host, 5, null);
+        id = room.roomId();
+        long target = 0;
+        for (int seat = 2; seat <= 5; seat++) {
+            long user = newMember("race" + seat);
+            target = rooms.join(user, room.roomCode(), null).myPlayerId();
+            rooms.seat(user, id, seat);
+        }
+        long playerId = target;
+        var result = race(() -> games.start(host, id), () -> rooms.removeMember(host, id, playerId));
+        if (result[0] instanceof GameService.GameState) {
+            assertEquals("INVALID_PHASE", result[1]);
+            assertTrue(repo.gamePlayer(id, playerId).isPresent());
+        } else {
+            assertEquals("SEATS_INCOMPLETE", result[0]);
+            assertInstanceOf(RoomService.RoomView.class, result[1]);
+            assertTrue(repo.gamePlayer(id, playerId).isEmpty());
+        }
+    }
+
+    @Test void lastRealParticipantClosesSettlementAndKeepsReplayAndStats() throws Exception {
+        start(5, new RoomRules("DARK", 3, "RANDOM"));
+        long watcher = newMember("watch-close");
+        var room = rooms.current(host);
+        rooms.join(watcher, room.roomCode(), null);
+        for (int i = 0; i < 3; i++) { propose(); vote(false); }
+        assertEquals("FINISHED", state().phase());
+        var jwt = mock(JwtService.class);
+        var json = new ObjectMapper();
+        var socket = new AvalonWebSocketHandler(jwt, repo, json);
+        observeRoomEvents(socket);
+        var watching = connect(socket, jwt, watcher);
+        rooms.leave(host, id);
+        long newOwner = repo.game(id, false).orElseThrow().ownerUserId();
+        assertNotEquals(host, newOwner);
+        assertNotEquals(watcher, newOwner);
+        for (var player : players.subList(1, players.size())) rooms.leave(player.userId(), id);
+        assertNull(rooms.current(watcher));
+        assertEquals("CLOSED", repo.game(id, false).orElseThrow().status());
+        assertEquals("INVITE_EXPIRED", assertThrows(BusinessException.class,
+                () -> rooms.join(newMember("late-watch"), room.roomCode(), room.roomRootId(), true)).getCode());
+        assertEquals(5, history.replay(host, id).players().size());
+        var me = new com.avalon.game.me.MeService(repo, context.getBean(JdbcTemplate.class));
+        assertEquals(1, me.stats(host).totalGames());
+        assertEquals(0, me.stats(watcher).totalGames());
+        var messages = ArgumentCaptor.forClass(TextMessage.class);
+        verify(watching, atLeastOnce()).sendMessage(messages.capture());
+        assertTrue(messages.getAllValues().stream().anyMatch(m -> m.getPayload().contains("ROOM_CLOSED")));
+    }
+
+    @Test void standingAndBotManagementUseRoomPermissions() {
+        var room = rooms.create(host, 5, null);
+        long guest = newMember("unseat-in-prod");
+        rooms.join(guest, room.roomCode(), null);
+        rooms.seat(guest, room.roomId(), 2);
+        var stood = rooms.stand(host, room.roomId());
+        assertTrue(stood.host());
+        assertTrue(stood.testFeatures());
+        assertNull(stood.mySeatNo());
+        assertEquals(2, stood.currentPlayers());
+        assertNull(rooms.stand(host, room.roomId()).mySeatNo());
+        assertNull(rooms.stand(guest, room.roomId()).mySeatNo());
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () -> rooms.addBot(guest, room.roomId())).getCode());
+        var updated = rooms.addBot(host, room.roomId());
+        var bot = updated.players().stream().filter(RoomService.PlayerView::isBot).findFirst().orElseThrow();
+        assertEquals(3, updated.currentPlayers());
+        assertEquals("FORBIDDEN", assertThrows(BusinessException.class, () -> rooms.removeBot(guest, room.roomId(), bot.playerId())).getCode());
+        assertEquals(2, rooms.removeBot(host, room.roomId(), bot.playerId()).currentPlayers());
+        assertEquals(3, rooms.seat(host, room.roomId(), 3).mySeatNo());
+    }
+
     private long newMember(String name) {
         return repo.insertUser("WECHAT", name, name);
     }

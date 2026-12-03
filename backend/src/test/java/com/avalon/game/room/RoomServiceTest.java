@@ -238,7 +238,10 @@ class RoomServiceTest {
     private void prepareFinishedGame(GamePlayerRow leaving, List<GamePlayerRow> remaining, long owner) {
         when(repository.game(1, true)).thenReturn(Optional.of(game("FINISHED", owner)));
         when(repository.player(1, leaving.userId())).thenReturn(Optional.of(leaving));
-        when(repository.players(1)).thenReturn(remaining);
+        when(repository.players(1)).thenReturn(remaining.stream().map(p ->
+                new GamePlayerRow(p.id(), p.gameId(), p.userId(), p.seatNo(), p.nickname(),
+                        com.avalon.game.game.GameTypes.Role.LOYAL_SERVANT, com.avalon.game.game.GameTypes.Alignment.GOOD,
+                        true, p.online(), null)).toList());
     }
     private GameRow game(String status,long owner) {
         Phase phase="PLAYING".equals(status)?Phase.TEAM_BUILDING:"FINISHED".equals(status)?Phase.FINISHED:null;

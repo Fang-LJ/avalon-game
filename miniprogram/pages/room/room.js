@@ -73,8 +73,9 @@ Page({
     rulesWarning: '',
     lobbyRoleText: '',
     busy: false,
-    botAdding: false,
-    botRemoving: false,
+    lobbyMutation: '',
+    canManageBots: false,
+    showAddBot: false,
     copiedRoomCode: '',
     error: '',
     timeline: { missions: [], proposals: [] },
@@ -146,8 +147,8 @@ Page({
   },
   handleRoomEvent(event) {
     if (!this.active) return;
-    if (event.type === 'ROOM_CLOSED' && event.roomId === this.data.roomId) {
-      this.exitClosedRoom();
+    if (event.roomId === this.data.roomId && ['ROOM_CLOSED', 'MEMBER_REMOVED'].includes(event.type)) {
+      this.exitClosedRoom(event.type === 'MEMBER_REMOVED' ? '你已被移出房间' : '房间已关闭');
       return;
     }
     if (event.type === 'CONNECTED' && event.roomId === this.data.roomId && this.data.spectator) {
@@ -176,12 +177,12 @@ Page({
       if (this.active) this.refresh();
     });
   },
-  exitClosedRoom() {
+  exitClosedRoom(message = '房间已关闭') {
     if (!this.active) return;
     this.dismissRoomConfirmation();
     this.stop();
     this.resetRoundResult();
-    wx.showToast({ title: '房间已关闭', icon: 'none' });
+    wx.showToast({ title: message, icon: 'none' });
     wx.reLaunch({ url: '/pages/index/index' });
   },
   onPullDownRefresh() {
@@ -223,7 +224,7 @@ Page({
       room = await api.currentRoom();
       if (!currentRead()) return;
       if (!room) {
-        this.exitClosedRoom();
+        this.exitClosedRoom(error.code === 'FORBIDDEN' ? '你已离开房间' : '房间已关闭');
         return;
       }
     }
@@ -278,8 +279,11 @@ Page({
       });
     }
     const spectator = room.memberMode === 'SPECTATOR';
+    const canManageBots = this.mayManageBots(room);
     this.setData({
       spectator,
+      canManageBots,
+      showAddBot: canManageBots && room.seatedPlayers < room.maxPlayers && room.currentPlayers < room.maxRoomMembers,
       moreMenuOpen: !spectator && this.data.moreMenuOpen && room.roomId === this.data.roomId && room.status === this.data.room?.status,
       room,
       roomId: room.roomId,
@@ -765,36 +769,64 @@ Page({
     const sheet = this.data.roleGuessSheet;
     if (!e || sheet && e.detail && e.detail.scope === sheet.scope) this.setData({ roleGuessSheet: null });
   },
+  lobbyAvailable() {
+    const { room, game, busy, lobbyMutation, ruleEditor, ruleSaving, roomConfirmation } = this.data;
+    return this.active !== false && room?.status === 'WAITING' && !game && !busy && !lobbyMutation &&
+      !ruleEditor && !ruleSaving && !roomConfirmation;
+  },
   handleLobbySeat(e) {
-    if (this.data.room?.status !== 'WAITING' || this.data.game || this.data.busy || this.data.botAdding || this.data.botRemoving || this.data.ruleEditor) return;
-    const detail = e.detail || {};
-    if (detail.empty)
-      return this.run(() => api.seat(this.data.roomId, Number(detail.seatNo)));
-    const room = this.data.room;
-    const player = (room.players || []).find(p => p.playerId === Number(detail.playerId));
-    if (room.testFeatures && room.host && player && player.isBot) {
-      const roomId = room.roomId;
-      wx.showActionSheet({
-        itemList: [`移除${player.seatNo}号机器人`],
-        success: result => {
-          if (result.tapIndex === 0 && this.data.roomId === roomId)
-            this.removeBot(player.playerId);
-        },
-      });
-      return;
+    if (!this.lobbyAvailable()) return;
+    const { room } = this.data, detail = e.detail || {};
+    if (detail.empty) {
+      const seatNo = Number(detail.seatNo);
+      return this.runLobbyMutation('seat', () => api.seat(room.roomId, seatNo));
     }
-    if (room.testFeatures && detail.me)
+    const player = room.players.find(p => p.playerId === Number(detail.playerId) && p.seatNo != null);
+    if (!player) return;
+    if (player.playerId === room.myPlayerId) {
       wx.showActionSheet({
         itemList: ['起立'],
-        success: (result) => {
-          if (result.tapIndex === 0)
-            this.standUp();
+        success: result => {
+          if (result.tapIndex === 0 && this.data.roomId === room.roomId) this.standUp();
         },
       });
+    } else if (room.host && !player.isBot) {
+      this.showRoomConfirmation({
+        title: player.seatNo + '号 · ' + player.nickname, confirmText: '移除成员', dangerFilled: true,
+        success: ({ confirm }) => {
+          if (confirm && this.data.roomId === room.roomId) this.confirmMemberRemoval(player.playerId);
+        },
+      });
+    } else if (player.isBot && this.data.canManageBots) {
+      wx.showActionSheet({
+        itemList: ['移除' + player.seatNo + '号机器人'],
+        success: result => {
+          if (result.tapIndex === 0 && this.data.roomId === room.roomId) this.removeBot(player.playerId);
+        },
+      });
+    }
+  },
+  confirmMemberRemoval(playerId) {
+    if (!this.lobbyAvailable() || !this.data.room.host) return;
+    const { roomId, players } = this.data.room;
+    const target = players.find(p => p.playerId === playerId && p.seatNo != null && !p.me && !p.isBot);
+    if (!target) return;
+    const seatNo = target.seatNo;
+    this.showRoomConfirmation({
+      title: '移除成员？', content: '确定将' + seatNo + '号玩家移出房间？',
+      confirmText: '确认移除', dangerFilled: true,
+      success: ({ confirm }) => {
+        if (confirm && this.data.roomId === roomId)
+          return this.runLobbyMutation('member', room => {
+            if (room.host && room.players.some(p => p.playerId === playerId && p.seatNo === seatNo))
+              return api.removeMember(roomId, playerId);
+          });
+      },
+    });
   },
   openLobbyRules() {
-    const { room, game, busy, botAdding, botRemoving, ruleSaving } = this.data;
-    if (!room?.host || room.status !== 'WAITING' || game || busy || botAdding || botRemoving || ruleSaving) return;
+    const { room } = this.data;
+    if (!this.lobbyAvailable() || !room.host) return;
     const ruleEditor = readRoomRules(room);
     if (!ruleEditor) {
       this.setData({ rulesWarning: '配置无法获取，请刷新后重试' });
@@ -812,8 +844,8 @@ Page({
     if (!this.data.ruleSaving) this.setData({ ruleEditor: null, ruleSaveError: '' });
   },
   async saveLobbyRules() {
-    const { room, ruleEditor, ruleSaving, game, busy, botAdding, botRemoving } = this.data;
-    if (!room?.host || room.status !== 'WAITING' || game || busy || botAdding || botRemoving || !ruleEditor || ruleSaving) return;
+    const { room, ruleEditor, ruleSaving, game, busy, lobbyMutation } = this.data;
+    if (!room?.host || room.status !== 'WAITING' || game || busy || lobbyMutation || !ruleEditor || ruleSaving) return;
     const roomId = room.roomId;
     const current = () => this.active !== false && this.data.roomId === roomId;
     this.setData({ ruleSaving: true, ruleSaveError: '' });
@@ -835,12 +867,12 @@ Page({
     }
   },
   returnLobbyHome() {
-    if (this.data.room?.status !== 'WAITING' || this.data.game) return;
+    if (!this.lobbyAvailable()) return;
     wx.reLaunch({ url: '/pages/index/index' });
   },
   confirmLobbyLeave() {
-    const { room, game, busy } = this.data;
-    if (room?.status !== 'WAITING' || game || busy) return;
+    const { room } = this.data;
+    if (!this.lobbyAvailable()) return;
     this.showRoomConfirmation({
       title: '退出房间？', content: '退出后将释放你的座位。', confirmText: '确认退出',
       success: ({ confirm }) => {
@@ -849,14 +881,9 @@ Page({
     });
   },
   standUp() {
-    const { room, game, busy, botAdding } = this.data;
-    if (!room?.testFeatures || game || busy || botAdding || this.data.botRemoving || room.status !== 'WAITING' || room.mySeatNo == null) return;
-    const roomId = room.roomId;
-    return this.run(() => {
-      const current = this.data.room;
-      if (this.active !== false && this.data.roomId === roomId && !this.data.game &&
-          current && current.status === 'WAITING' && current.mySeatNo != null)
-        return api.stand(roomId);
+    if (!this.lobbyAvailable() || this.data.room.mySeatNo == null) return;
+    return this.runLobbyMutation('seat', room => {
+      if (room.mySeatNo != null) return api.stand(room.roomId);
     });
   },
   togglePlayer(e) {
@@ -892,7 +919,7 @@ Page({
     this.decoratePlayers();
   },
   async run(task) {
-    if (this.data.busy || this.data.sceneResult || this.data.moreMenuOpen || this.data.botAdding || this.data.botRemoving) return;
+    if (this.data.busy || this.data.sceneResult || this.data.moreMenuOpen || this.data.lobbyMutation) return;
     this.setData({ busy: true });
     try {
       await this.refreshing;
@@ -911,13 +938,14 @@ Page({
     }
   },
   startGame() {
-    const { room, game, ruleEditor, ruleSaving } = this.data;
-    if (!room?.host || !room.canStart || game || ruleEditor || ruleSaving) return;
-    const start = (confirmTransfer) => this.run(() => {
-      const current = this.data.room;
-      if (current?.roomId === room.roomId && current.host && current.canStart && current.status === 'WAITING')
-        return api.start(room.roomId, confirmTransfer);
-    });
+    if (!this.lobbyAvailable() || !this.data.room.canStart) return;
+    const { room } = this.data;
+    const start = confirmTransfer => {
+      if (this.data.roomId !== room.roomId) return;
+      return this.runLobbyMutation('start', current => {
+        if (current.host && current.canStart) return api.start(room.roomId, confirmTransfer);
+      });
+    };
     if (room.mySeatNo != null) return start(false);
     this.showRoomConfirmation({
       title: '移交房主并开局？', content: '房主权限将随机移交给一名已入座的真人玩家。', confirmText: '确认开局',
@@ -947,48 +975,45 @@ Page({
       },
     });
   },
-  async runLobbyBotMutation(task, adding) {
-    const { room, game, busy, botAdding, botRemoving } = this.data;
-    if (this.active === false || !room || !room.host || game || busy || botAdding || botRemoving ||
-        room.status !== 'WAITING') return;
-    const roomId = room.roomId, epoch = this.stateEpoch || 0;
-    const current = () => this.active !== false && this.data.roomId === roomId &&
-      (this.stateEpoch || 0) === epoch;
-    // Bot requests lock other mutations without toggling their visible loading state.
-    this.setData({ botAdding: adding, botRemoving: !adding });
+  async runLobbyMutation(kind, task) {
+    if (!this.lobbyAvailable()) return;
+    const { roomId } = this.data;
+    const epoch = this.stateEpoch || 0;
+    const currentRoom = () => this.active !== false && this.data.roomId === roomId && (this.stateEpoch || 0) === epoch;
+    this.setData({ lobbyMutation: kind });
     try {
       await this.refreshing;
-      const latest = this.data.room;
-      if (!current() || this.data.game || !latest || !latest.host || latest.status !== 'WAITING') return;
-      const request = task(latest, roomId);
+      if (!currentRoom() || this.data.room?.status !== 'WAITING' || this.data.game) return;
+      const request = task(this.data.room);
       if (!request) return;
       await request;
-      // Do not reuse a poll/socket GET that started before the mutation completed.
-      if (current()) await this.refreshAfterMutation();
+      if (currentRoom()) await this.refreshAfterMutation();
     } catch (_) {
-      /* Request helper reports failures; keep the roster authoritative and allow retry. */
+      /* Request helper reports failures. */
     } finally {
-      this.setData({ botAdding: false, botRemoving: false });
+      this.setData({ lobbyMutation: '' });
     }
   },
+  mayManageBots(room) {
+    return room?.testFeatures === true && room.host && room.status === 'WAITING';
+  },
   addBot() {
-    const { room } = this.data;
-    if (!room?.testFeatures || room.seatedPlayers >= room.maxPlayers || room.currentPlayers >= room.maxRoomMembers) return;
-    return this.runLobbyBotMutation((current, roomId) => {
-      if (current.seatedPlayers < current.maxPlayers) return api.addBot(roomId);
-    }, true);
+    if (!this.data.showAddBot) return;
+    return this.runLobbyMutation('bot', room => {
+      if (this.mayManageBots(room) && room.seatedPlayers < room.maxPlayers && room.currentPlayers < room.maxRoomMembers)
+        return api.addBot(room.roomId);
+    });
   },
   removeBot(playerId) {
-    const { room } = this.data;
-    if (!room?.testFeatures || !room.players.some(p => p.playerId === playerId && p.isBot)) return;
-    return this.runLobbyBotMutation((current, roomId) => {
-      if (current.players.some(p => p.playerId === playerId && p.isBot))
-        return api.removeBot(roomId, playerId);
-    }, false);
+    if (!this.data.canManageBots) return;
+    return this.runLobbyMutation('bot', room => {
+      if (this.mayManageBots(room) && room.players.some(p => p.playerId === playerId && p.isBot))
+        return api.removeBot(room.roomId, playerId);
+    });
   },
   endGame() {
     const { room, game, busy } = this.data;
-    if (!room || !room.host || busy || this.data.roomConfirmation || this.roomConfirmationOpen || this.data.botAdding || this.data.botRemoving || (game && game.phase === 'FINISHED')) return;
+    if (!room || !room.host || busy || this.data.roomConfirmation || this.roomConfirmationOpen || this.data.lobbyMutation || (game && game.phase === 'FINISHED')) return;
     const roomId = room.roomId;
     const gameId = game?.gameId;
     this.roomConfirmationOpen = true;
@@ -1246,7 +1271,7 @@ Page({
   leaveRoom() {
     const { game, roomId } = this.data;
     if (!this.data.room || (!this.data.spectator && game && !['ROLE_CONFIRM', 'FINISHED'].includes(game.phase))) return;
-    if (this.data.busy || this.data.botAdding || this.data.botRemoving) return;
+    if (this.data.busy || this.data.lobbyMutation) return;
     this.setData({ busy: true });
     api
       .leaveRoom(roomId)
